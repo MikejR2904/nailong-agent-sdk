@@ -14,6 +14,7 @@ import inspect
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any, Protocol
 
 from ..foundations.contracts import AgentDefinition, ScopedAgentTask
@@ -36,17 +37,62 @@ _AUTHORITY_RANK = {
 }
 
 
+class VerificationStatus(StrEnum):
+    """What a check established: a claim holds, is violated, or could not be decided."""
+
+    PASS = "pass"
+    FAIL = "fail"
+    UNKNOWN = "unknown"
+
+
 @dataclass(frozen=True)
 class VerificationDecision:
-    """The only acceptance result a verification gate may return."""
+    """The only acceptance result a verification gate may return.
+
+    ``unknown`` marks a check that could not reach a verdict, such as a missing reference or an
+    unavailable checker. It is never accepted, so ``passed`` is False, but it is recorded as
+    different from a violation the check established.
+    """
 
     passed: bool
     reason: str | None = None
     verifier_id: str | None = None
     authority: TelemetryAuthority | None = None
     evidence: Mapping[str, Any] | None = None
+    unknown: bool = False
+
+    @classmethod
+    def undetermined(
+        cls,
+        reason: str,
+        *,
+        verifier_id: str | None = None,
+        authority: TelemetryAuthority | None = None,
+        evidence: Mapping[str, Any] | None = None,
+    ) -> VerificationDecision:
+        """A check that could not decide, with the reason it could not."""
+
+        return cls(
+            False,
+            reason,
+            verifier_id=verifier_id,
+            authority=authority,
+            evidence=evidence,
+            unknown=True,
+        )
+
+    @property
+    def status(self) -> VerificationStatus:
+        if self.passed:
+            return VerificationStatus.PASS
+        return VerificationStatus.UNKNOWN if self.unknown else VerificationStatus.FAIL
 
     def __post_init__(self) -> None:
+        if self.passed and self.unknown:
+            raise ValueError(
+                "A verification decision cannot be both passed and unknown: a check that could "
+                "not decide is not accepted."
+            )
         if self.verifier_id is not None:
             _check_verifier_id(self.verifier_id)
         if self.authority is not None and not isinstance(self.authority, TelemetryAuthority):
@@ -143,7 +189,12 @@ class StatusIsCompleteGate:
 
 
 class AllOfVerificationGate:
-    """Accept only when every member gate accepts, recording each member's outcome."""
+    """Accept only when every member gate accepts, recording each member's outcome.
+
+    The verdict names one authority only when every member that ran declared the same one; a
+    conjunction of different deciders has no single authority, so the field is left empty and
+    each member's authority is in the evidence.
+    """
 
     def __init__(
         self,
@@ -196,28 +247,26 @@ class AllOfVerificationGate:
                 index, name, decision.authority or _declared(gate, "authority")
             )
             outcomes.append((name, decision, authority))
-            if not decision.passed and self.stop_at_first_failure:
+            if decision.status is VerificationStatus.FAIL and self.stop_at_first_failure:
                 break
-        failures = [(name, item) for name, item, _authority in outcomes if not item.passed]
+        violations = _reasons(outcomes, VerificationStatus.FAIL, "rejected")
+        undecided = _reasons(outcomes, VerificationStatus.UNKNOWN, "could not decide")
         declared_authorities = [
             authority for _name, _item, authority in outcomes if authority is not None
         ]
-        reason = None
-        if failures:
-            reason = "; ".join(
-                f"{name}: {item.reason or 'rejected'}"[:_MEMBER_REASON_CHARS]
-                for name, item in failures
-            )
         return VerificationDecision(
-            not failures,
-            reason,
+            not violations and not undecided,
+            "; ".join(violations or undecided) or None,
             verifier_id=self.verifier_id,
             authority=(
-                max(declared_authorities, key=_AUTHORITY_RANK.__getitem__)
+                declared_authorities[0]
                 if declared_authorities
+                and len(declared_authorities) == len(outcomes)
+                and len(set(declared_authorities)) == 1
                 else None
             ),
             evidence=_composite_evidence(outcomes, len(self._members)),
+            unknown=bool(undecided) and not violations,
         )
 
     def _member_authority(self, index: int, name: str, value: Any) -> TelemetryAuthority | None:
@@ -415,6 +464,18 @@ def _declared_problem(gate: Any) -> str | None:
     return None
 
 
+def _reasons(
+    outcomes: Sequence[tuple[str, VerificationDecision, TelemetryAuthority | None]],
+    status: VerificationStatus,
+    fallback: str,
+) -> list[str]:
+    return [
+        f"{name}: {item.reason or fallback}"[:_MEMBER_REASON_CHARS]
+        for name, item, _authority in outcomes
+        if item.status is status
+    ]
+
+
 def _composite_evidence(
     outcomes: Sequence[tuple[str, VerificationDecision, TelemetryAuthority | None]], total: int
 ) -> dict[str, Any]:
@@ -422,6 +483,7 @@ def _composite_evidence(
         {
             "verifier_id": clip_evidence_text(name, _MEMBER_NAME_CHARS),
             "passed": item.passed,
+            "status": item.status.value,
             "reason": clip_evidence_text(item.reason or "", _MEMBER_EVIDENCE_CHARS) or None,
             "authority": authority.value if authority else None,
         }

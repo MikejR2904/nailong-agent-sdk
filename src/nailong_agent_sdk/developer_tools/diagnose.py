@@ -358,6 +358,12 @@ def _verification(event: TelemetryEvent) -> list[DiagnosisFinding]:
     details = _details(event)
     if details.get("passed") is not False:
         return []
+    undetermined = details.get("verdict") == "unknown"
+    default = (
+        "The verification gate could not decide whether the output is acceptable."
+        if undetermined
+        else "The verification gate rejected the output."
+    )
     return [
         DiagnosisFinding(
             sequence=event.sequence,
@@ -365,11 +371,11 @@ def _verification(event: TelemetryEvent) -> list[DiagnosisFinding]:
             iteration=_iteration(event),
             severity="error",
             code=_code(details.get("failure_code")),
-            message=_text(details.get("reason"), "The verification gate rejected the output."),
+            message=_text(details.get("reason"), default),
             subject=_code(details.get("gate_id")),
             details={
                 key: details[key]
-                for key in ("verifier_id", "verifier_kind", "output_digest")
+                for key in ("verifier_id", "verifier_kind", "output_digest", "verdict")
                 if key in details
             },
         )

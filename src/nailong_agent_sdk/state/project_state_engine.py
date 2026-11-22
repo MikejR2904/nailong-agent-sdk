@@ -403,24 +403,26 @@ class ProjectStateReducer:
         )
 
 
-_ARTIFACT_WRITE_TOOLS: dict[str, str | None] = {
-    "write_draft": None,
-    "edit_draft": "artifact",
-    "notebook_edit": "artifact",
-}
+_WRITE_RECORD_FIELDS = ("artifact_id", "relative_path", "sha256", "occurrence_id")
+
+
+def _write_record(output: Any) -> dict[str, Any] | None:
+    for candidate in (output, output.get("artifact") if isinstance(output, dict) else None):
+        if isinstance(candidate, dict) and all(
+            isinstance(candidate.get(name), str) for name in _WRITE_RECORD_FIELDS
+        ):
+            return candidate
+    return None
 
 
 def _artifact_from_result(
     call: ToolCall,
     result: ToolExecutionResult,
 ) -> dict[str, Any] | None:
-    if call.name not in _ARTIFACT_WRITE_TOOLS or result.status != "succeeded":
+    if result.status != "succeeded":
         return None
-    if not isinstance(result.output, dict):
-        return None
-    nested_key = _ARTIFACT_WRITE_TOOLS[call.name]
-    record = result.output if nested_key is None else result.output.get(nested_key)
-    if not isinstance(record, dict):
+    record = _write_record(result.output)
+    if record is None:
         return None
     artifact_id = record.get("artifact_id")
     relative_path = record.get("relative_path")

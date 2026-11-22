@@ -218,6 +218,12 @@ class FileToolResultJournal(InMemoryToolResultJournal):
                 return index.stem
         return None
 
+    def run_ids(self) -> list[str]:
+        directory = self._root / _RUN_INDEX_DIRECTORY
+        if not directory.is_dir():
+            return []
+        return sorted(index.stem for index in directory.glob("*.handles"))
+
     def handles_of(self, run_id: str) -> list[str]:
         index = self._index_path(run_id)
         if not index.is_file():

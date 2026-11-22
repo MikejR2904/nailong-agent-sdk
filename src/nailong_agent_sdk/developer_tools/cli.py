@@ -10,7 +10,7 @@ import os
 import sqlite3
 import sys
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import yaml
@@ -46,14 +46,22 @@ from ..observability.run_checkpoints import (
 from ..observability.telemetry_store import TelemetryStore
 from ..observability.trace_context import graph_run_trace_id
 from ..state.run_state_store import RunStateStore
+from ..tools.artifacts import ArtifactStore
+from ..tools.policy import SideEffectClass
 from .attribute_defect import attribute_defect, content_check
 from .attribute_failure import attribute_failure
 from .attribute_result import attribute_result_defect, result_check
 from .attribute_root_cause import attribute_root_cause, text_checks
 from .catalog import build_public_api_catalog, write_public_api_catalog
+from .decision_trace import verify_decisions
 from .diagnose import diagnose_run
 from .inspect import inspect_run, verify_project_evidence
+from .model_record import verify_model_record
 from .quality import RuffUnavailableError, check_source_quality
+from .requirement_trace import ApprovedAssumption, verify_requirements
+from .state_repair import StateGate, assess_state_repairs
+from .trace_artifacts import DEFAULT_MAX_DEPTH as DEFAULT_TRACE_DEPTH
+from .trace_artifacts import trace_artifact, verify_traceability
 from .validate import supported_contract_types, validate_contract_file
 
 EXIT_OK = 0
@@ -84,6 +92,12 @@ def main(argv: list[str] | None = None) -> int:
         "attribute-defect": lambda: _attribute_defect(arguments),
         "attribute-result": lambda: _attribute_result(arguments),
         "attribute-root-cause": lambda: _attribute_root_cause(arguments),
+        "trace-artifact": lambda: _trace_artifact(arguments),
+        "verify-traceability": lambda: _verify_traceability(arguments),
+        "verify-requirements": lambda: _verify_requirements(arguments),
+        "verify-decisions": lambda: _verify_decisions(arguments),
+        "assess-repairs": lambda: _assess_repairs(arguments),
+        "verify-model-record": lambda: verify_model_record(arguments.run_root, arguments.run_id),
         "verify-evidence": lambda: _verify_evidence(arguments),
         "quality": lambda: _quality(arguments),
         "prune-runs": lambda: _prune_runs(arguments),
@@ -131,6 +145,95 @@ def _parser() -> argparse.ArgumentParser:
     validate = subparsers.add_parser("validate", help="Validate a JSON/YAML SDK contract.")
     validate.add_argument("artifact_type", choices=supported_contract_types())
     validate.add_argument("path", type=Path)
+
+    trace = subparsers.add_parser(
+        "trace-artifact",
+        help="Trace an artifact, by id or path, back through its writes to its sources.",
+    )
+    trace.add_argument("run_root", type=Path)
+    trace.add_argument("workspace", type=Path)
+    trace.add_argument("artifact")
+    trace.add_argument("--max-depth", type=int, default=DEFAULT_TRACE_DEPTH)
+
+    traceability = subparsers.add_parser(
+        "verify-traceability",
+        help="Check that a run root's records leave no dangling read, ambiguity or orphan.",
+    )
+    traceability.add_argument("run_root", type=Path)
+    traceability.add_argument("workspace", type=Path)
+    traceability.add_argument("--run", action="append", dest="runs", metavar="RUN_ID")
+    traceability.add_argument("--max-depth", type=int, default=DEFAULT_TRACE_DEPTH)
+
+    requirements = subparsers.add_parser(
+        "verify-requirements",
+        help="Check that every atom a run wrote serves a requirement of the catalog frozen for it "
+        "or a declared assumption; requirement predicates are code, so without them each "
+        "requirement link is reported as untestable; reads only.",
+    )
+    requirements.add_argument("run_root", type=Path)
+    requirements.add_argument("workspace", type=Path)
+    requirements.add_argument("run_id")
+    requirements.add_argument(
+        "--path",
+        action="append",
+        dest="paths",
+        metavar="PATH",
+        help="An artifact path to check; repeatable. Default: every artifact a tool call wrote.",
+    )
+    requirements.add_argument(
+        "--approvals",
+        type=Path,
+        help="A JSON file mapping an assumption id to its approval: text_sha256, scope_sha256 and "
+        "approved_by.",
+    )
+
+    decisions = subparsers.add_parser(
+        "verify-decisions",
+        help="Check that each consequential call was declared first, that the call that ran is "
+        "the declared one, that the observations cited were recorded before the declaration, "
+        "that the call ended as expected and that a changed conclusion revised the earlier one; "
+        "conclusion and effect checks are code, so without them those links are reported as "
+        "untestable; reads only.",
+    )
+    decisions.add_argument("run_root", type=Path)
+    decisions.add_argument("run_id")
+    decisions.add_argument(
+        "--required-from",
+        choices=[item.value for item in SideEffectClass],
+        help="The lowest side-effect class whose calls needed a declaration. Default: the class "
+        "recorded in the run's ledger.",
+    )
+
+    model_record = subparsers.add_parser(
+        "verify-model-record",
+        help="Check that a run's recorded model turns are chained, that every stored body hashes "
+        "to its name and that each tool result a request showed the model is the one the journal "
+        "holds; reads only.",
+    )
+    model_record.add_argument("run_root", type=Path)
+    model_record.add_argument("run_id")
+
+    repairs = subparsers.add_parser(
+        "assess-repairs",
+        help="Ask which restorations of an earlier artifact version would have made a text check "
+        "pass on the final state, by replaying the journaled later writes of the path; no model "
+        "runs; reads only.",
+    )
+    repairs.add_argument("run_root", type=Path)
+    repairs.add_argument("workspace", type=Path)
+    repairs.add_argument("run_id")
+    repairs.add_argument(
+        "--path",
+        action="append",
+        dest="paths",
+        metavar="PATH",
+        help="An artifact path the check applies to; repeatable. Default: every artifact.",
+    )
+    flawed = repairs.add_mutually_exclusive_group(required=True)
+    flawed.add_argument("--contains", help="An artifact is defective when it contains this text.")
+    flawed.add_argument("--lacks", help="An artifact is defective when it lacks this text.")
+    flawed.add_argument("--matches", help="An artifact is defective when this regex matches.")
+    repairs.add_argument("--max-size", type=int, choices=[1, 2], default=2)
 
     inspect = subparsers.add_parser("inspect-run", help="Verify and summarize a durable run.")
     inspect.add_argument("run_root", type=Path)
@@ -245,6 +348,35 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="When no content check is given, list the runs that wrote the artifacts the failing "
         "run read as unchecked candidates, earliest first; needs --workspace.",
+    )
+    cause.add_argument(
+        "--include-verdicts",
+        action="store_true",
+        help="Add the verdicts of the run's output gates: a gate that rejected or could not "
+        "decide, and any input it recorded as differing from its approved version.",
+    )
+    cause.add_argument(
+        "--include-approvals",
+        action="store_true",
+        help="Tie each candidate that names a tool call to the approval that governed it and "
+        "list refused approvals as candidates.",
+    )
+    cause.add_argument(
+        "--assess-repairs",
+        action="store_true",
+        help="For each artifact the artifact check finds defective, replay the journaled later "
+        "writes with its last clean version restored and say whether the artifact check then "
+        "passes on every artifact of the final state; needs an artifact check and --artifact. No "
+        "model runs.",
+    )
+    cause.add_argument(
+        "--orchestration",
+        action="append",
+        default=[],
+        metavar="ORCHESTRATION_ID",
+        help="An orchestration whose delegation events to read, so a candidate written by one of "
+        "its workers shows who delegated to it and what was granted beyond the delegator; "
+        "repeatable.",
     )
     cause.add_argument(
         "--related-run",
@@ -500,6 +632,70 @@ def _validate(arguments: argparse.Namespace) -> object:
     return validate_contract_file(arguments.path, arguments.artifact_type)
 
 
+def _trace_artifact(arguments: argparse.Namespace) -> object:
+    return trace_artifact(
+        arguments.run_root, arguments.workspace, arguments.artifact, max_depth=arguments.max_depth
+    )
+
+
+def _verify_traceability(arguments: argparse.Namespace) -> object:
+    return verify_traceability(
+        arguments.run_root,
+        arguments.workspace,
+        run_ids=arguments.runs,
+        max_depth=arguments.max_depth,
+    )
+
+
+def _verify_requirements(arguments: argparse.Namespace) -> object:
+    approvals = None
+    if arguments.approvals is not None:
+        loaded = json.loads(arguments.approvals.read_text(encoding="utf-8"))
+        if not isinstance(loaded, dict):
+            raise ValueError(
+                f'"{arguments.approvals}" must hold a JSON object mapping assumption ids to '
+                "approvals."
+            )
+        approvals = {name: ApprovedAssumption.model_validate(item) for name, item in loaded.items()}
+    return verify_requirements(
+        arguments.run_root,
+        arguments.workspace,
+        arguments.run_id,
+        paths=arguments.paths,
+        approvals=approvals,
+    )
+
+
+def _verify_decisions(arguments: argparse.Namespace) -> object:
+    required = (
+        SideEffectClass(arguments.required_from) if arguments.required_from is not None else None
+    )
+    return verify_decisions(arguments.run_root, arguments.run_id, required_from=required)
+
+
+def _assess_repairs(arguments: argparse.Namespace) -> object:
+    is_defective, _description = content_check(
+        contains=arguments.contains, lacks=arguments.lacks, matches=arguments.matches
+    )
+    store = ArtifactStore(arguments.workspace, read_only=True)
+    chosen = set(arguments.paths) if arguments.paths else set(store.paths())
+    latest = {path: store.history(path)[-1] for path in store.paths()}
+
+    def gate(state: Mapping[str, bytes]) -> bool:
+        return not any(
+            is_defective(content, latest[path]) for path, content in state.items() if path in chosen
+        )
+
+    return assess_state_repairs(
+        arguments.run_root,
+        arguments.workspace,
+        arguments.run_id,
+        gate,
+        is_defective=is_defective,
+        max_size=arguments.max_size,
+    )
+
+
 def _inspect_run(arguments: argparse.Namespace) -> object:
     return inspect_run(arguments.run_root, arguments.run_id)
 
@@ -561,6 +757,15 @@ def _attribute_root_cause(arguments: argparse.Namespace) -> object:
             "--artifact-contains, --artifact-lacks, --artifact-matches or --artifact-sha256."
         )
     result_check_function = result_check(**result_given)[0] if result_given else None
+    state_gate: StateGate | None = None
+    if arguments.assess_repairs:
+        if content_check_for_lineage is None:
+            raise ValueError("--assess-repairs needs an artifact check to decide what passes.")
+        lineage_check = content_check_for_lineage
+
+        def state_gate(state: Mapping[str, bytes]) -> bool:
+            return not any(lineage_check(path, content) for path, content in state.items())
+
     return attribute_root_cause(
         arguments.run_root,
         arguments.run_id,
@@ -576,6 +781,10 @@ def _attribute_root_cause(arguments: argparse.Namespace) -> object:
         verify_records=arguments.verify_records,
         related_runs=arguments.related_run,
         trace_unchecked=arguments.trace_unchecked,
+        include_verdicts=arguments.include_verdicts,
+        include_approvals=arguments.include_approvals,
+        orchestration_ids=arguments.orchestration,
+        state_gate=state_gate,
     )
 
 

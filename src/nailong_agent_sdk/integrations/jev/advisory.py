@@ -140,4 +140,5 @@ def _fallback(passed: bool, reason: str, evidence: dict[str, str]) -> Verificati
         verifier_id=JEV_ADVISORY_VERIFIER_ID,
         authority=TelemetryAuthority.DETERMINISTIC,
         evidence=evidence,
+        unknown=not passed,
     )

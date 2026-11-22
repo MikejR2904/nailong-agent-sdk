@@ -11,6 +11,7 @@ from typing import Any, cast
 from nailong_agent_sdk import ContextProjectionPolicy
 from nailong_agent_sdk.starter import (
     Agent,
+    EffectRecorder,
     Forge,
     FunctionTool,
     McpTools,
@@ -21,6 +22,7 @@ from nailong_agent_sdk.starter import (
     dev_tools,
     notebook_tools,
 )
+from nailong_agent_sdk.tools.authorization_policy import AuthorizationPolicy
 
 from .agent_files import BackgroundAgents, ScopedApprover
 from .apply_patch import patch_tool
@@ -128,12 +130,29 @@ class Parts:
     notes: NotesStore | None = None
     debug: DebugLog | None = None
     extra_dirs: dict[str, Path] = field(default_factory=dict)
+    policy: AuthorizationPolicy | None = None
     json_schema: dict[str, Any] | None = None
     system_append: str | None = None
     repeat_guard: RepeatGuard = field(default_factory=RepeatGuard)
     fallbacks: list[ModelSetup] = field(default_factory=list)
     exporter: TelemetryExport | None = None
     skill_scope: SkillScope = field(default_factory=SkillScope)
+
+
+def authorization_policy(config: CliConfig) -> AuthorizationPolicy | None:
+    """The policy named by the user's ``authorization_policy`` setting, or None; the error names
+    the file."""
+
+    if not config.authorization_policy:
+        return None
+    return AuthorizationPolicy.load(Path(config.authorization_policy).expanduser())
+
+
+def effect_recorder(parts: Any) -> EffectRecorder:
+    """Record the file changes of commands and MCP tools in the workspace, like the write tools."""
+
+    roots = {"project": parts.config.project, **parts.extra_dirs}
+    return EffectRecorder(roots, parts.config.workspace)
 
 
 def context_policy(config: CliConfig) -> ContextProjectionPolicy:
@@ -198,6 +217,8 @@ class AgentBuilder:
             deadline_seconds=parts.config.run_deadline_seconds or None,
             workspace=parts.config.workspace,
             name="nailong",
+            authorization_policy=parts.policy,
+            effects=effect_recorder(parts),
         )
         self._built.append(agent)
         parts.current_agent = agent
@@ -325,6 +346,7 @@ class AgentBuilder:
                 allow_commands=not planning,
                 protected=PROTECTED,
                 extra_roots=parts.extra_dirs or None,
+                record_writes=parts.config.workspace,
                 **parts.sandbox_kwargs,
             ),
             todo_tool(parts.todos, parts.console),
@@ -366,7 +388,7 @@ class AgentBuilder:
             tools.append(core_tools(project, only=("web_search",), needs_approval=True))
         if not planning:
             tools.append(notebook_tools(project, protected=PROTECTED))
-            tools.append(patch_tool(project, PROTECTED))
+            tools.append(patch_tool(project, PROTECTED, record_writes=parts.config.workspace))
             tools.extend(parts.mcp_groups)
             if parts.forge is not None:
                 tools.append(parts.forge)
@@ -410,6 +432,7 @@ class AgentBuilder:
                         allow_commands=level == "all",
                         protected=PROTECTED,
                         extra_roots=parts.extra_dirs or None,
+                        record_writes=parts.config.workspace,
                         **(parts.sandbox_kwargs if level == "all" else {}),
                     ),
                     *(parts.discoveries.tools(f"sub-{name}") if parts.discoveries else []),
@@ -423,6 +446,8 @@ class AgentBuilder:
             max_steps=spec.get("steps") or parts.config.max_steps,
             workspace=parts.config.workspace,
             name=f"sub-{name}",
+            authorization_policy=parts.policy,
+            effects=effect_recorder(parts),
         )
 
     def _background_agents(self, setup: ModelSetup) -> BackgroundAgents:

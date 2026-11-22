@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -16,9 +16,22 @@ from ..state.elastic import ELASTIC_REQUEST_TOOL_NAME
 from ..state.planning import PlanTask
 from .approvals import ApprovalRegistry
 from .artifacts import ArtifactStore
-from .authorization import CapabilityToolAuthorizer
+from .authorization import DEFAULT_APPROVAL_BINDING, ApprovalBinding, CapabilityToolAuthorizer
+from .authorization_policy import EffectivePolicy
 from .core import CoreToolDispatcher, CoreToolServices, HumanQuestionResponder, WebSearchClient
+from .decision_declaration import (
+    DECISION_CAPABILITY,
+    DECISION_DIFFERS,
+    DECISION_NOT_DECLARED,
+    DECLARE_DECISION_TOOL,
+    DeclarationBook,
+    PairingKind,
+    describe_action,
+    requires_declaration,
+    unbound_arguments,
+)
 from .policy import CapabilityPolicy, SideEffectClass
+from .requirement_support import RequirementCatalog
 from .result_cache import ToolResultCache
 from .supervisor import ProcessExecutionRecord, ProcessExitKind, ProcessSupervisor
 from .tools import ToolExecutor, ToolInvocationContext
@@ -47,14 +60,23 @@ class HarnessExecutionContext:
     trace_parent: str | None = None
     bind_approvals_to_arguments: bool = False
     single_use_capabilities: frozenset[str] = frozenset()
+    approval_binding: Mapping[SideEffectClass, ApprovalBinding] = DEFAULT_APPROVAL_BINDING
+    approval_max_age_seconds: float | None = None
+    requirements: RequirementCatalog | None = None
+    authorization_policy: EffectivePolicy | None = None
+    decision_requirement: SideEffectClass | None = None
 
 
 @dataclass(frozen=True)
 class RegisteredTool:
+    """A tool the harness may run; ``target_arguments`` names the arguments that hold the paths
+    it changes, which approvals bind to and path rules match."""
+
     name: str
     capability: str
     side_effect: SideEffectClass
     command_template: str | None = None
+    target_arguments: tuple[str, ...] = ()
 
 
 HarnessToolHandler = Callable[[HarnessExecutionContext, dict[str, Any]], Awaitable[Any]]
@@ -89,9 +111,15 @@ class HarnessToolRegistry:
             RegisteredTool("read_artifact", "artifact.read", SideEffectClass.READ_ONLY),
             RegisteredTool("grep_artifact", "artifact.read", SideEffectClass.READ_ONLY),
             RegisteredTool("get_tool_result", "evidence.read", SideEffectClass.READ_ONLY),
-            RegisteredTool("write_draft", "draft.write", SideEffectClass.MUTATING),
-            RegisteredTool("edit_draft", "draft.write", SideEffectClass.MUTATING),
-            RegisteredTool("notebook_edit", "draft.write", SideEffectClass.MUTATING),
+            RegisteredTool(
+                "write_draft", "draft.write", SideEffectClass.MUTATING, target_arguments=("path",)
+            ),
+            RegisteredTool(
+                "edit_draft", "draft.write", SideEffectClass.MUTATING, target_arguments=("path",)
+            ),
+            RegisteredTool(
+                "notebook_edit", "draft.write", SideEffectClass.MUTATING, target_arguments=("path",)
+            ),
             RegisteredTool("diff_declared_artifacts", "artifact.diff", SideEffectClass.READ_ONLY),
             RegisteredTool("web_fetch", "web.research", SideEffectClass.READ_ONLY),
             RegisteredTool("render_pdf_page", "web.research", SideEffectClass.READ_ONLY),
@@ -103,6 +131,8 @@ class HarnessToolRegistry:
                 ELASTIC_REQUEST_TOOL_NAME, "graph.elastic.request", SideEffectClass.READ_ONLY
             ),
             RegisteredTool("run_registered_command", "process.execute", SideEffectClass.PROCESS),
+            RegisteredTool("declare_support", "requirements.declare", SideEffectClass.READ_ONLY),
+            RegisteredTool(DECLARE_DECISION_TOOL, DECISION_CAPABILITY, SideEffectClass.READ_ONLY),
         ]
 
     @classmethod
@@ -139,6 +169,7 @@ class HarnessToolExecutor(ToolExecutor):
         self._context = context
         self._cache = cache
         self._authorizer = CapabilityToolAuthorizer(registry.resolve, context)
+        self._decisions = DeclarationBook()
         self._core = CoreToolDispatcher(
             CoreToolServices(
                 root=context.run_root,
@@ -153,6 +184,8 @@ class HarnessToolExecutor(ToolExecutor):
                 result_journal=context.result_journal,
                 search_client=context.search_client,
                 ask_human=context.ask_human,
+                requirements=context.requirements,
+                decisions=self._decisions,
                 pdf_image_cache=(
                     context.pdf_image_cache if context.pdf_image_cache is not None else {}
                 ),
@@ -189,6 +222,9 @@ class HarnessToolExecutor(ToolExecutor):
         registered = self._registry.resolve(tool.name)
         if registered is None:
             raise RuntimeError(f'Tool "{tool.name}" was authorized but is no longer registered.')
+        undeclared = self._without_declaration(registered, invocation)
+        if undeclared is not None:
+            return undeclared
 
         cache = self._cache
         cacheable = (
@@ -218,6 +254,53 @@ class HarnessToolExecutor(ToolExecutor):
                     iteration=invocation.iteration,
                 )
         return result
+
+    def _without_declaration(
+        self, registered: RegisteredTool, invocation: ToolInvocationContext
+    ) -> ToolExecutionResult | None:
+        required = self._context.decision_requirement
+        if registered.name == DECLARE_DECISION_TOOL or not requires_declaration(
+            registered.side_effect, required
+        ):
+            return None
+        call = invocation.call
+        pairing = self._decisions.pair(
+            registered.name, call.arguments, registered.side_effect, registered.target_arguments
+        )
+        if pairing.kind is PairingKind.MATCHED:
+            return None
+        attempted = describe_action(registered.name, call.arguments)
+        if pairing.declaration is None:
+            code = DECISION_NOT_DECLARED
+            message = (
+                f"Tool {attempted} is {registered.side_effect.value} and needs a declared "
+                f'decision first: call "{DECLARE_DECISION_TOOL}" with this tool and its target, '
+                "then repeat the call."
+            )
+        else:
+            declared = pairing.declaration
+            code = DECISION_DIFFERS
+            message = (
+                f'Decision "{declared.id}" declares '
+                f"{describe_action(declared.action.tool, declared.action.arguments)} but this "
+                f"call is {attempted}: make the declared call, or declare this one first."
+            )
+            left_out = unbound_arguments(
+                declared.action, call.arguments, registered.side_effect, registered.target_arguments
+            )
+            if declared.action.tool == registered.name and left_out:
+                message += (
+                    f" A {registered.side_effect.value} call must declare its arguments {left_out}."
+                )
+        failure = AgentFailure(
+            code=code,
+            message=message,
+            details={
+                "tool": registered.name,
+                "required_from": required.value if required is not None else None,
+            },
+        )
+        return ToolExecutionResult(status="failed", error=message, failure=failure)
 
     async def _invoke(
         self,
@@ -304,6 +387,8 @@ class HarnessToolExecutor(ToolExecutor):
             "sleep",
             "brief",
             "ask_human_question",
+            "declare_support",
+            DECLARE_DECISION_TOOL,
         }:
             return await self._core.execute(tool.name, arguments, writer=writer)
 

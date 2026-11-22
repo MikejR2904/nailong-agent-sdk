@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from nailong_agent_sdk.starter import FunctionTool, tool
+from nailong_agent_sdk.starter import FunctionTool, tool, writer_manifest
+from nailong_agent_sdk.tools.artifacts import ArtifactStore
 from nailong_agent_sdk.tools.policy import sensitive_pattern_for
 
 MAX_PATCH_CHARS = 200_000
@@ -217,7 +218,23 @@ def apply_planned(planned: dict[Path, str | None]) -> None:
             os.replace(temporary, path)
 
 
-def patch_tool(project: Path, protected: tuple[str, ...] = ()) -> FunctionTool:
+def _record(planned: dict[Path, str | None], project: Path, record_writes: Path | None) -> None:
+    if record_writes is None:
+        return
+    root = project.resolve()
+    store = ArtifactStore(record_writes, files_root=root)
+    for path, content in planned.items():
+        relative = path.relative_to(root).as_posix()
+        manifest = writer_manifest("apply_patch")
+        if content is None:
+            store.record_deletion(relative, manifest=manifest)
+        else:
+            store.register_existing(relative, kind="file", manifest=manifest)
+
+
+def patch_tool(
+    project: Path, protected: tuple[str, ...] = (), *, record_writes: Path | None = None
+) -> FunctionTool:
     def apply_patch(patch: str) -> dict[str, Any]:
         """Change one or more files at once with a patch.
 
@@ -235,6 +252,7 @@ def patch_tool(project: Path, protected: tuple[str, ...] = ()) -> FunctionTool:
         operations = parse_patch(patch)
         planned = plan_patch(project, operations, protected)
         apply_planned(planned)
+        _record(planned, project, record_writes)
         root = project.resolve()
         return {
             "changed": [

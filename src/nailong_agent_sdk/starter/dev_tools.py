@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from ..foundations.atomic_io import replace_atomic, unique_temporary_path
-from ..tools.policy import sensitive_pattern_for
+from ..tools.artifacts import ArtifactStore
+from ..tools.policy import SideEffectClass, sensitive_pattern_for
 from ..tools.sandbox import DockerSandbox, SandboxBackend
 from ..tools.sandbox_models import (
     DockerSandboxOptions,
@@ -26,7 +27,8 @@ from .core_tools import (
     core_tools,
     multi_root_read_tools,
 )
-from .tools import FunctionTool, tool
+from .effects import write_stores
+from .tools import FunctionTool, tool, writer_manifest
 
 MAX_FILE_BYTES = 1_000_000
 _SHELL_TEMPLATE = "shell"
@@ -49,7 +51,12 @@ def dev_tools(
     max_file_bytes: int = MAX_FILE_BYTES,
     protected: Sequence[str] = (),
     extra_roots: Mapping[str, Path] | None = None,
+    record_writes: Path | None = None,
 ) -> list[FunctionTool | CoreTools | MultiRootCoreTools]:
+    """The read, write and command tools for one project. With ``record_writes`` every file
+    the write tools save is also recorded as an artifact version under that directory, with the
+    run and call that wrote it, so the writes can be traced like the harness's own."""
+
     base = root.resolve()
     if not base.is_dir():
         raise ValueError(f"The project directory {base} does not exist.")
@@ -60,7 +67,8 @@ def dev_tools(
         multi_root_read_tools(roots) if extra_roots else core_tools(base)
     ]
     if allow_writes:
-        tools += _write_tools(roots, approve_writes, max_file_bytes, frozenset(protected))
+        stores = write_stores(roots, record_writes) if record_writes is not None else {}
+        tools += _write_tools(roots, approve_writes, max_file_bytes, frozenset(protected), stores)
     if allow_commands:
         backend = sandbox or (
             DockerSandbox(DockerSandboxOptions(image=docker_image)) if docker_image else None
@@ -103,7 +111,16 @@ def _write_tools(
     needs_approval: bool,
     max_file_bytes: int,
     protected: frozenset[str],
+    stores: Mapping[str, ArtifactStore],
 ) -> list[FunctionTool]:
+    def save(root: str, target: Path, text: str, tool_name: str) -> None:
+        store = stores.get(root or PRIMARY_ROOT)
+        if store is None:
+            _write_bytes(target, text.encode("utf-8"))
+            return
+        relative = target.relative_to(_root_for(roots, root)).as_posix()
+        store.write_text(relative, text, kind="file", manifest=writer_manifest(tool_name))
+
     def write_file(path: str, content: str, root: str = "") -> dict[str, Any]:
         target = _confined(_root_for(roots, root), path, protected)
         data = content.encode("utf-8")
@@ -112,7 +129,7 @@ def _write_tools(
                 f'"{path}" would be {len(data)} bytes; the limit for one write is {max_file_bytes}.'
             )
         existed = target.exists()
-        _write_bytes(target, data)
+        save(root, target, content, "write_file")
         return {"path": path, "bytes": len(data), "created": not existed}
 
     def edit_file(
@@ -140,7 +157,7 @@ def _write_tools(
             raise ValueError(
                 f'The edited "{path}" would be {len(data)} bytes; the limit is {max_file_bytes}.'
             )
-        _write_bytes(target, data)
+        save(root, target, updated, "edit_file")
         return {"path": path, "replacements": found if replace_all else 1}
 
     return [
@@ -151,6 +168,8 @@ def _write_tools(
                 "the added directory named by root)."
             ),
             needs_approval=needs_approval,
+            side_effect=SideEffectClass.MUTATING,
+            target_arguments=("path",),
         ),
         tool(
             edit_file,
@@ -159,6 +178,8 @@ def _write_tools(
                 "unless replace_all is set."
             ),
             needs_approval=needs_approval,
+            side_effect=SideEffectClass.MUTATING,
+            target_arguments=("path",),
         ),
     ]
 
@@ -214,6 +235,7 @@ def _command_tool(
             "combined output. Output and run time are limited."
         ),
         needs_approval=needs_approval,
+        side_effect=SideEffectClass.PROCESS,
     )
 
 

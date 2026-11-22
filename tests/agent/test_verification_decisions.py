@@ -252,7 +252,7 @@ def test_all_of_can_collect_every_rejection():
     assert completed(result)["evidence"]["evaluated"] == 2
 
 
-def test_the_composite_declares_its_least_deterministic_member():
+def test_a_composite_names_an_authority_only_when_its_members_share_one():
     gate = AllOfVerificationGate(
         [
             CallableVerificationGate(lambda ctx: True, authority=TelemetryAuthority.DETERMINISTIC),
@@ -261,7 +261,12 @@ def test_the_composite_declares_its_least_deterministic_member():
     )
     registry = VerificationGateRegistry()
     registry.register("mixed", gate)
-    assert completed(run_gate(registry, "mixed"))["verifier_kind"] == "model-mediated"
+    mixed = completed(run_gate(registry, "mixed"))
+    assert "verifier_kind" not in mixed
+    assert [row["authority"] for row in mixed["evidence"]["members"]] == [
+        "deterministic",
+        "model-mediated",
+    ]
     human = AllOfVerificationGate(
         [
             CallableVerificationGate(lambda ctx: True, authority=TelemetryAuthority.MODEL_MEDIATED),
@@ -269,7 +274,15 @@ def test_the_composite_declares_its_least_deterministic_member():
         ]
     )
     registry.register("with-person", human)
-    assert completed(run_gate(registry, "with-person"))["verifier_kind"] == "human"
+    assert "verifier_kind" not in completed(run_gate(registry, "with-person"))
+    people = AllOfVerificationGate(
+        [
+            CallableVerificationGate(lambda ctx: True, authority=TelemetryAuthority.HUMAN),
+            CallableVerificationGate(lambda ctx: True, authority=TelemetryAuthority.HUMAN),
+        ]
+    )
+    registry.register("two-people", people)
+    assert completed(run_gate(registry, "two-people"))["verifier_kind"] == "human"
 
 
 def test_a_member_that_raises_is_named_by_index_and_verifier():

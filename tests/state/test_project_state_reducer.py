@@ -138,25 +138,31 @@ def test_capacity_eviction_rules_and_error_message():
         pytest.fail("question capacity was never enforced")
 
 
+def write_record(artifact_id, relative_path):
+    return {
+        "artifact_id": artifact_id,
+        "relative_path": relative_path,
+        "sha256": artifact_id.removeprefix("sha256:"),
+        "occurrence_id": f"occ-{artifact_id}",
+    }
+
+
 def test_tool_outcome_tracks_artifacts_from_every_write_tool():
     handle = ToolResultHandle(handle_id="handle-1", content_hash="h", byte_count=1, truncated=False)
     results = {
         "write_draft": ToolExecutionResult(
-            status="succeeded", output={"artifact_id": "sha256:a", "relative_path": "a.md"}
+            status="succeeded", output=write_record("sha256:a", "a.md")
         ),
         "edit_draft": ToolExecutionResult(
             status="succeeded",
-            output={
-                "replacements": 1,
-                "artifact": {"artifact_id": "sha256:b", "relative_path": "a.md"},
-            },
+            output={"replacements": 1, "artifact": write_record("sha256:b", "a.md")},
         ),
         "notebook_edit": ToolExecutionResult(
             status="succeeded",
-            output={
-                "cell_index": 0,
-                "artifact": {"artifact_id": "sha256:c", "relative_path": "n.ipynb"},
-            },
+            output={"cell_index": 0, "artifact": write_record("sha256:c", "n.ipynb")},
+        ),
+        "save_constraints": ToolExecutionResult(
+            status="succeeded", output=write_record("sha256:d", "top.sdc")
         ),
     }
     tracked = {}
@@ -166,6 +172,17 @@ def test_tool_outcome_tracks_artifacts_from_every_write_tool():
         )
         tracked[name] = "artifact" in transition_.payload
     assert all(tracked.values()), tracked
+
+
+def test_a_read_that_returns_an_artifact_id_is_not_taken_for_a_write():
+    handle = ToolResultHandle(handle_id="handle-1", content_hash="h", byte_count=1, truncated=False)
+    read = ToolExecutionResult(
+        status="succeeded", output={"artifact_id": "sha256:a", "content": "x"}
+    )
+    transition_ = ProjectStateReducer.tool_transition(
+        ToolCall(id="c-read", name="read_artifact"), read, handle
+    )
+    assert "artifact" not in transition_.payload
 
 
 def draft_outcome(relative_path="a.md", artifact_id="sha256:a", status="in-progress"):

@@ -1,4 +1,9 @@
-"""Asking before a write or a command, and remembering the answer only as the user chose."""
+"""Asking before a write or a command, and remembering the answer only as the user chose.
+
+Every answer is a ``Decision`` naming who decided: the person at the terminal or the client, or
+the setting that decided for them (a deny or allow rule, the permission mode, a hook, a saved or
+session-wide answer), so the recorded approval says which one it was.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +13,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from nailong_agent_sdk.starter import ApprovalRequest, Refusal
+from nailong_agent_sdk.observability.telemetry_models import DecisionSource, TelemetryAuthority
+from nailong_agent_sdk.starter import ApprovalRequest, Decision
 
 from .apply_patch import patch_paths
 from .commandline import allowed_by, denied_by, is_read_only_command
@@ -20,6 +26,14 @@ from .rules import PermissionRules
 NOT_SANDBOXED = "NOT SANDBOXED"
 COMMAND_TOOLS = frozenset({"run_command", "start_background", "shell_open", "shell_run"})
 _DIFF_LINES = 40
+_PERSON = DecisionSource(authority=TelemetryAuthority.HUMAN, identifier="the person")
+_CLIENT = DecisionSource(authority=TelemetryAuthority.HUMAN, identifier="the client's user")
+
+
+def _setting(identifier: str, rule: str) -> DecisionSource:
+    return DecisionSource(
+        authority=TelemetryAuthority.DETERMINISTIC, identifier=identifier, rule=rule[:128]
+    )
 
 
 class Approver:
@@ -58,7 +72,7 @@ class Approver:
     def session_tools(self) -> set[str]:
         return self._session_tools
 
-    async def __call__(self, request: ApprovalRequest) -> bool | Refusal:
+    async def __call__(self, request: ApprovalRequest) -> Decision:
         subject = subject_of(request)
         unsandboxed = request.tool in COMMAND_TOOLS and self._sandbox == NOT_SANDBOXED
         if unsandboxed and self._require_sandbox:
@@ -66,58 +80,74 @@ class Approver:
                 request,
                 "require_sandbox is on in your settings and commands are not sandboxed here; "
                 'choose a sandbox ("docker", or "auto" where bubblewrap or Seatbelt exists)',
+                _setting("settings", "require_sandbox"),
             )
         attended = self._console.interactive
         if _matches(self._deny, request.tool, subject, denied_by):
-            return self._refuse(request, "a --disallow rule forbids it")
+            return self._refuse(
+                request, "a --disallow rule forbids it", _setting("command line", "--disallow")
+            )
         if unsandboxed and not attended and not self._allow_unsandboxed:
             return self._refuse(
-                request, "no sandbox is active and --allow-unsandboxed was not given"
+                request,
+                "no sandbox is active and --allow-unsandboxed was not given",
+                _setting("command line", "unsandboxed-unattended"),
             )
         verdict = self._rules.decide(request.tool, subject) if self._rules is not None else None
         if verdict is not None and verdict.action == "deny":
             return self._refuse(
-                request, f"a deny rule forbids it ({verdict.pattern} from {verdict.source})"
+                request,
+                f"a deny rule forbids it ({verdict.pattern} from {verdict.source})",
+                _setting(str(verdict.source), f"deny {verdict.pattern}"),
             )
         forced_ask = verdict is not None and verdict.action == "ask"
         if not forced_ask and _fingerprint(request.tool, request.arguments) in self._hook_allowed:
             self._hook_allowed.discard(_fingerprint(request.tool, request.arguments))
-            return True
+            return Decision(True, _setting("hook", "hook-allow"))
         if verdict is not None and verdict.action == "allow":
-            return True
+            return Decision(True, _setting(str(verdict.source), f"allow {verdict.pattern}"))
         if not forced_ask:
-            if self._mode.value == "bypass" and (not unsandboxed or self._allow_unsandboxed):
-                return True
-            if self._mode.value in {"accept-edits", "auto"} and request.tool in EDIT_TOOLS:
-                return True
-            if (
-                self._mode.value == "auto"
-                and request.tool == "run_command"
-                and is_read_only_command(subject)
-            ):
-                return True
+            mode = self._mode.value
+            if mode == "bypass" and (not unsandboxed or self._allow_unsandboxed):
+                return Decision(True, _setting("permission mode", "mode bypass"))
+            if mode in {"accept-edits", "auto"} and request.tool in EDIT_TOOLS:
+                return Decision(True, _setting("permission mode", f"mode {mode} edits"))
+            if mode == "auto" and request.tool == "run_command" and is_read_only_command(subject):
+                return Decision(True, _setting("permission mode", "mode auto read-only command"))
             if _matches(self._allow, request.tool, subject, allowed_by):
-                return True
+                return Decision(True, _setting("command line", "--allow"))
             if self._store.allows(self._project, request.tool, subject):
-                return True
+                return Decision(True, _setting("saved permissions", f"always {request.tool}"))
             if request.tool in self._session_tools and not unsandboxed:
-                return True
+                return Decision(True, _setting("session", f"session {request.tool}"))
         remote = self._console.remote_approval
         if not attended and remote is None:
-            return self._refuse(request, "it needs approval and there is no terminal")
+            return self._refuse(
+                request,
+                "it needs approval and there is no terminal",
+                _setting("nailong-cli", "unattended"),
+            )
         if self.lifecycle is not None and self.lifecycle.has("permission_asked"):
             await self.lifecycle.run("permission_asked", tool=request.tool, subject=subject)
         if not attended:
             assert remote is not None
             answered = await asyncio.to_thread(self._ask_remote, remote, request, subject)
+            who = _CLIENT
         else:
             answered = await asyncio.to_thread(self._ask, request, subject, unsandboxed)
-        return answered or Refusal(
+            who = _PERSON
+        if isinstance(answered, Decision):
+            return answered
+        if answered:
+            return Decision(True, who)
+        return Decision(
+            False,
+            who,
             "The person declined it. Do not retry it or try another way to do the same thing; "
-            "carry on without it, or say plainly what you could not do."
+            "carry on without it, or say plainly what you could not do.",
         )
 
-    def _ask_remote(self, remote, request: ApprovalRequest, subject: str) -> bool | Refusal:
+    def _ask_remote(self, remote, request: ApprovalRequest, subject: str) -> bool | Decision:
         asked = {
             "tool": request.tool,
             "subject": subject,
@@ -127,7 +157,9 @@ class Approver:
             allowed = remote(asked)
         except Exception as error:
             return self._refuse(
-                request, f"the client could not be asked ({type(error).__name__}: {error})"
+                request,
+                f"the client could not be asked ({type(error).__name__}: {error})",
+                _setting("nailong-cli", "client-unreachable"),
             )
         return allowed
 
@@ -158,11 +190,13 @@ class Approver:
                 return True
             return False
 
-    def _refuse(self, request: ApprovalRequest, reason: str) -> Refusal:
+    def _refuse(self, request: ApprovalRequest, reason: str, source: DecisionSource) -> Decision:
         self._console.line(f"Refused {request.tool}: {reason}.")
-        return Refusal(
+        return Decision(
+            False,
+            source,
             f"Refused: {reason}. Do not retry it or try another way to do the same thing; "
-            "carry on without it, or finish and say plainly what you could not do or check."
+            "carry on without it, or finish and say plainly what you could not do or check.",
         )
 
     def _ask(self, request: ApprovalRequest, subject: str, unsandboxed: bool) -> bool:

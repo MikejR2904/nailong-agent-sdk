@@ -296,6 +296,7 @@ def run_sdk_chain(case: ChainCase, run_dir: Path) -> dict[str, Any]:
         "approved_capabilities": [],
         "approval_mode": "wait",
         "approval_timeout_seconds": APPROVAL_TIMEOUT,
+        "approval_binding": {"mutating": "capability"},
     }
     options = TaskRunOptions.model_validate(
         {

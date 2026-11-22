@@ -35,6 +35,7 @@ _INDEX_MARKER = ".indexed"
 _WRITE_LOG = "writes.jsonl"
 _WRITE_LOCK = ".write.lock"
 MAX_LISTED_PATHS = 200
+DELETED_KIND = "deleted"
 _TAILS: dict[str, tuple[int, int, str | None]] = {}
 
 
@@ -97,14 +98,23 @@ class ArtifactStore:
     registration additionally receives a unique immutable occurrence record, so the
     same bytes written by separate runs cannot overwrite historical attribution. All
     writes are also appended to one log, under a lock that orders concurrent writers,
-    so the versions of a path and who wrote each can be read back in order.
+    so the versions of a path and who wrote each can be read back in order. ``files_root``
+    keeps the records under ``run_root`` while the files they track live elsewhere, such as a
+    project directory that should not hold the store.
     """
 
-    def __init__(self, run_root: Path, *, read_only: bool = False, durable: bool = False) -> None:
-        self._root = run_root.resolve()
+    def __init__(
+        self,
+        run_root: Path,
+        *,
+        read_only: bool = False,
+        durable: bool = False,
+        files_root: Path | None = None,
+    ) -> None:
+        self._root = (files_root or run_root).resolve()
         self._read_only = read_only
         self._durable = durable
-        self._manifest_root = self._root / ".agent-artifacts"
+        self._manifest_root = run_root.resolve() / ".agent-artifacts"
         self._content_root = self._manifest_root / "content"
         self._occurrence_root = self._manifest_root / "occurrences"
         self._history_root = self._manifest_root / "history"
@@ -153,6 +163,20 @@ class ArtifactStore:
         content = target.read_bytes()
         with self._lock:
             return self._register(target, relative_path, content, kind, manifest or {})
+
+    def record_deletion(
+        self, relative_path: str, *, manifest: dict[str, Any] | None = None
+    ) -> ArtifactRecord:
+        """Record that a tracked file was deleted, as an empty version of kind ``deleted``.
+
+        The file itself is not touched; the caller deleted it. The version keeps the path's
+        history continuous, so a later read of the path is not matched to the last content.
+        """
+
+        self._require_writable("record_deletion")
+        target = self._resolve_relative(relative_path)
+        with self._lock:
+            return self._register(target, relative_path, b"", DELETED_KIND, manifest or {})
 
     def read_text(self, artifact_id: str) -> str:
         record = self.get(artifact_id)
@@ -212,8 +236,11 @@ class ArtifactStore:
             if self._history_key_for(item.relative_path) == key
         ]
 
-    def verify_history(self) -> HistoryCheck:
-        return _check_log(self._write_log)
+    def verify_history(self, *, accept_unchained_prefix: bool = False) -> HistoryCheck:
+        """Check the write log; records without an integrity hash fail it unless the caller
+        knows the log predates the chain and accepts an unchained prefix."""
+
+        return _check_log(self._write_log, accept_unchained_prefix=accept_unchained_prefix)
 
     def sync_log(self) -> None:
         """Force the write log to stable storage, so an anchor taken next covers only what a
@@ -531,7 +558,7 @@ def _versions_in_log(path: Path, key: str) -> list[ArtifactVersion]:
     return versions
 
 
-def _check_log(path: Path) -> HistoryCheck:
+def _check_log(path: Path, *, accept_unchained_prefix: bool = False) -> HistoryCheck:
     records = chained = previous_sequence = 0
     previous_hash: str | None = None
     for number, line in enumerate(_complete_lines(path), start=1):
@@ -542,7 +569,9 @@ def _check_log(path: Path) -> HistoryCheck:
         except ValueError as error:
             problem: str | None = f"is not a write record: {type(error).__name__}: {error}"
         else:
-            problem = _record_problem(record, previous_sequence, previous_hash, chained)
+            problem = _record_problem(
+                record, previous_sequence, previous_hash, chained, accept_unchained_prefix
+            )
         if problem is not None:
             return HistoryCheck(
                 ok=False,
@@ -561,7 +590,11 @@ def _check_log(path: Path) -> HistoryCheck:
 
 
 def _record_problem(
-    record: Any, previous_sequence: int, previous_hash: str | None, chained: int
+    record: Any,
+    previous_sequence: int,
+    previous_hash: str | None,
+    chained: int,
+    accept_unchained_prefix: bool = False,
 ) -> str | None:
     if not isinstance(record, dict):
         return "is not a write record: a JSON object was expected"
@@ -572,6 +605,12 @@ def _record_problem(
     if stored is None:
         if chained:
             return "has no integrity_hash although the records before it are chained"
+        if not accept_unchained_prefix:
+            return (
+                "has no integrity_hash, so it can be rewritten or removed undetected; a log is "
+                "accepted without hashes only when the caller passes accept_unchained_prefix=True "
+                "for a log known to predate the chain"
+            )
         return None
     if record.get("previous_hash") != previous_hash:
         return (

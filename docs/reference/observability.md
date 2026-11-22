@@ -953,7 +953,7 @@ Three independent records of a run, all written outside the model's context: the
 
 ### `observability/telemetry_models.py` - telemetry event, context, actor and metric contracts
 
-*275 lines · depends on: `foundations/contracts.py`, `foundations/errors.py`, `foundations/text.py`, `observability/trace_context.py` · used by: `agent/base_agent/agent.py`, `agent/graph_agent_executor.py`, `agent/orchestrator/orchestrator.py`, `agent/retention.py`, `agent/runtime.py`, `agent/task_runner.py`, `agent/verification.py`, `developer_tools/diagnose.py` (+20 more) · re-exported at the package root: 13 name(s)*
+*278 lines · depends on: `foundations/contracts.py`, `foundations/errors.py`, `foundations/text.py`, `observability/trace_context.py` · used by: `agent/base_agent/agent.py`, `agent/graph_agent_executor.py`, `agent/orchestrator/orchestrator.py`, `agent/retention.py`, `agent/runtime.py`, `agent/task_runner.py`, `agent/verification.py`, `developer_tools/diagnose.py` (+20 more) · re-exported at the package root: 13 name(s)*
 
 **Role in the workflow.** The typed shapes persisted by `TelemetryStore`. They deliberately carry structured outcomes, timings, authority, links and hashes only; hidden reasoning is rejected at validation.
 
@@ -968,7 +968,7 @@ Three independent records of a run, all written outside the model's context: the
 - `_is_stored_record(info: ValidationInfo) -> bool` - True when the validation context marks the record as read back from storage. · *Called by:* `observability/telemetry_models.py::TelemetryContext.span_ids_are_w3c_span_ids`, `observability/telemetry_models.py::TelemetryContext.trace_id_is_a_w3c_trace_id`
 - **class `TelemetryActor`** *(pydantic model; bases: StrictModel)* - The emitter: a kind (for example `agent`), an identifier and an optional role. · *Instantiated by:* `base_agent/agent.py::BaseAgent._run.emit`, `base_agent/agent.py::BaseAgent._terminate`, `orchestrator/orchestrator.py::Orchestrator._emit`, `agent/runtime.py::AgentRuntimeServices._record_checkpoint_failure` (+7 more)
   - fields: `kind`, `identifier`, `role`
-- **class `DecisionSource`** *(pydantic model; bases: StrictModel)* - Who made a decision and in what class: the authority class and an optional identifier (1 to 128 well-formed characters). Passed to the calls that record an approval or a plan decision; without one the record names no decider. · *Instantiated by:* `agent/task_runner.py::<module>`, `mcp/authority.py::DecisionReceipt.source`
+- **class `DecisionSource`** *(pydantic model; bases: StrictModel)* - Who made a decision and in what class: the authority class, an optional identifier and an optional `rule` naming the rule the decision was made under (each 1 to 128 well-formed characters). Passed to the calls that record an approval or a plan decision; without one the record names no decider. · *Instantiated by:* `agent/task_runner.py::<module>`, `mcp/authority.py::DecisionReceipt.source`
   - fields: `authority`, `identifier`
   - `DecisionSource.identifier_is_well_formed(value: str | None, info: ValidationInfo) -> str | None` *(classmethod)* - Rejects an identifier with control or unpaired-surrogate characters.
   - `DecisionSource.fields() -> dict[str, str]` - The `decision_authority` and, when named, `decided_by` fields recorded on the approval, the controller event and the telemetry payload.

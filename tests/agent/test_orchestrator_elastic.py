@@ -115,6 +115,15 @@ def test_an_orchestrated_agent_requests_exploration_and_resumes_with_the_finding
         assert join.execution_task.instructions == root_task.instructions
         assert "four dividers" in " ".join(prompts["join:node:single-plan"])
         assert "Declared scope: clock tree" in " ".join(prompts["elastic:node:single-plan:probe"])
+        [delegated] = [
+            event.payload
+            for event in services.telemetry.list_events(record.orchestration_id, limit=200)
+            if event.event_type == "orchestration.delegated" and event.payload.get("elastic")
+        ]
+        assert delegated["delegator_identity"] == root.agent_identity
+        assert delegated["agent_identity"] == child.assignment.agent_identity
+        assert (delegated["request_id"], delegated["scope"]) == ("probe", "clock tree")
+        assert delegated["max_elastic_nodes"] == record.execution_plan.max_elastic_nodes
         items = {
             w.work_item_id: w.status.value
             for w in orchestrator.controller_runtime()

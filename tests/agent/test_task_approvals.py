@@ -86,8 +86,11 @@ def test_a_run_that_waits_for_approval_continues_when_the_caller_approves(tmp_pa
     assert [(e.event_type, e.status) for e in events] == [
         ("approval.requested", "pending"),
         ("approval.decided", "approved"),
+        ("approval.used", "used"),
     ]
-    requested, decision = (event.payload for event in events)
+    requested, decision, used = (event.payload for event in events)
+    assert used["tool"] == "write_draft" and used["binding"] == "target"
+    assert used["side_effect"] == "mutating" and used["tool_call_id"] == "c1"
     assert requested["approval_id"] == request.approval_id
     assert requested["capability"] == "draft.write" and requested["tool"] == "write_draft"
     assert requested["timeout_seconds"] == 300.0

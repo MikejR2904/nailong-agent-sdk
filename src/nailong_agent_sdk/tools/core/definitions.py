@@ -275,6 +275,113 @@ def core_tool_definitions() -> list[ToolDefinition]:
             },
         ),
         definition(
+            "declare_support",
+            "For an artifact you wrote, declare the goal the write served and what each of its "
+            "atoms serves: requirement ids, ids of assumptions you declare with it, or none. Give "
+            "only artifact_id to list its atoms, the requirements and the open questions.",
+            {
+                "type": "object",
+                "properties": {
+                    "artifact_id": {"type": "string"},
+                    "goal": {"type": "string"},
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "atom": {"type": "string"},
+                                "support": {"type": "array", "items": {"type": "string"}},
+                                "observations": {"type": "array", "items": {"type": "string"}},
+                            },
+                            "required": ["atom", "support"],
+                            "additionalProperties": False,
+                        },
+                    },
+                    "assumptions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "resolves": {"type": "string"},
+                                "text": {"type": "string"},
+                            },
+                            "required": ["id", "resolves", "text"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["artifact_id"],
+                "additionalProperties": False,
+            },
+            write=True,
+        ),
+        definition(
+            "declare_decision",
+            "Before a consequential call, declare the decision: the goal it serves, the journal "
+            "handles of the observations you relied on, the conclusion you drew (a subject and "
+            "the value you settled on), the call you will make (tool and the arguments that "
+            "identify its target) and how you expect it to end. Name in serves the requirement "
+            "ids of the run's catalog the decision serves, and in assumes any choice the request "
+            "left open that it settles (an id, the open question it resolves and the text). Make "
+            "the call next; each declaration covers one call. To change a conclusion you already "
+            "declared for the same subject, cite it in revises and cite an observation made "
+            "after it.",
+            {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"},
+                    "goal": {"type": "string"},
+                    "basis": {"type": "array", "items": {"type": "string"}},
+                    "serves": {"type": "array", "items": {"type": "string"}},
+                    "assumes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "resolves": {"type": "string"},
+                                "text": {"type": "string"},
+                            },
+                            "required": ["id", "resolves", "text"],
+                            "additionalProperties": False,
+                        },
+                    },
+                    "conclusion": {
+                        "type": "object",
+                        "properties": {
+                            "subject": {"type": "string"},
+                            "value": {"type": "string"},
+                            "check": {"type": "string"},
+                        },
+                        "required": ["subject", "value"],
+                        "additionalProperties": False,
+                    },
+                    "action": {
+                        "type": "object",
+                        "properties": {
+                            "tool": {"type": "string"},
+                            "arguments": {"type": "object"},
+                        },
+                        "required": ["tool"],
+                        "additionalProperties": False,
+                    },
+                    "expect": {
+                        "type": "object",
+                        "properties": {
+                            "status": {"enum": ["succeeded", "failed"]},
+                            "check": {"type": "string"},
+                        },
+                        "additionalProperties": False,
+                    },
+                    "revises": {"type": "string"},
+                },
+                "required": ["id", "goal", "conclusion", "action"],
+                "additionalProperties": False,
+            },
+            write=True,
+        ),
+        definition(
             "notebook_edit",
             "Edit a declared notebook JSON output without executing it.",
             {

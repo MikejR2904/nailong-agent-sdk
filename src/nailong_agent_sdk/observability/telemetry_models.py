@@ -66,10 +66,16 @@ class TelemetryActor(StrictModel):
 
 
 class DecisionSource(StrictModel):
+    """Who decided: the class of decider, an identity and the rule. ``signature`` is the
+    decider's own signature over the decision, which a registry holding the decider's key checks,
+    so the identity is shown rather than claimed."""
+
     authority: TelemetryAuthority
     identifier: str | None = Field(default=None, min_length=1, max_length=MAX_DECIDER_ID_CHARS)
+    rule: str | None = Field(default=None, min_length=1, max_length=MAX_DECIDER_ID_CHARS)
+    signature: str | None = Field(default=None, min_length=1, max_length=1_024)
 
-    @field_validator("identifier")
+    @field_validator("identifier", "rule")
     @classmethod
     def identifier_is_well_formed(cls, value: str | None, info: ValidationInfo) -> str | None:
         return None if value is None else assert_well_formed_text(value, info.field_name)
@@ -78,6 +84,8 @@ class DecisionSource(StrictModel):
         recorded = {"decision_authority": self.authority.value}
         if self.identifier is not None:
             recorded["decided_by"] = self.identifier
+        if self.rule is not None:
+            recorded["decision_rule"] = self.rule
         return recorded
 
 

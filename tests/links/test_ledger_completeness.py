@@ -76,6 +76,7 @@ def test_a_task_scenario_leaves_two_complete_ledgers_and_exactly_its_artifacts(t
         assert summary.other_events == {
             "run.created": 1,
             "approval.decided": 1,
+            "approval.used": 2,
             "run.completed": 1,
         }
         assert summary.terminal_link is TerminalLinkState.LINKED

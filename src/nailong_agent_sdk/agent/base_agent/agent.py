@@ -108,7 +108,7 @@ from ..model import (
     RequestDiagnosticsSource,
     StreamingAgentModel,
 )
-from ..verification import VerificationDecision, VerificationGateRegistry
+from ..verification import VerificationDecision, VerificationGateRegistry, VerificationStatus
 from .types import (
     AgentWatchdogPolicy,
     CancellationToken,
@@ -1365,24 +1365,17 @@ class BaseAgent:
             self.profiler.finish_span(
                 verification_span,
                 ProfileSpanStatus.COMPLETED if decision.passed else ProfileSpanStatus.FAILED,
-                attributes={"passed": decision.passed},
+                attributes={"passed": decision.passed, "verdict": decision.status.value},
             )
             rejection = None
             if not decision.passed:
-                rejection = AgentFailure(
-                    code="VERIFICATION_GATE_REJECTED",
-                    message=decision.reason or "Deterministic verification gate rejected output.",
-                    details={
-                        "verification_gate_id": gate_id,
-                        "verifier_id": decision.verifier_id,
-                        "output_digest": output_digest,
-                    },
-                )
+                rejection = _verification_rejection(decision, gate_id, output_digest)
             emit(
                 "verification-completed",
                 iteration,
                 authority=decision.authority or TelemetryAuthority.DETERMINISTIC,
                 passed=decision.passed,
+                verdict=decision.status.value,
                 reason=decision.reason,
                 gate_id=gate_id,
                 output_digest=output_digest,
@@ -2700,6 +2693,26 @@ async def _interruptible(operation: Awaitable[Any], cancellation: CancellationTo
     work.cancel()
     await asyncio.gather(work, return_exceptions=True)
     raise RunCancelled
+
+
+def _verification_rejection(
+    decision: VerificationDecision, gate_id: str | None, output_digest: str
+) -> AgentFailure:
+    undetermined = decision.status is VerificationStatus.UNKNOWN
+    default = (
+        "Verification gate could not decide whether the output is acceptable."
+        if undetermined
+        else "Deterministic verification gate rejected output."
+    )
+    return AgentFailure(
+        code="VERIFICATION_GATE_UNDETERMINED" if undetermined else "VERIFICATION_GATE_REJECTED",
+        message=decision.reason or default,
+        details={
+            "verification_gate_id": gate_id,
+            "verifier_id": decision.verifier_id,
+            "output_digest": output_digest,
+        },
+    )
 
 
 def _verifier_details(

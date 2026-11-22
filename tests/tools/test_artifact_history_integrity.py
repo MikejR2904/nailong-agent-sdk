@@ -151,12 +151,27 @@ def test_a_log_from_before_the_chain_verifies_and_new_writes_chain_from_nothing(
         record.pop("integrity_hash")
         bare.append(json.dumps(record, separators=(",", ":")))
     put_lines(tmp_path, bare)
-    old = ArtifactStore(tmp_path, read_only=True).verify_history()
+    old = ArtifactStore(tmp_path, read_only=True).verify_history(accept_unchained_prefix=True)
     assert old.ok and old.records == 3 and old.chained == 0 and old.head is None
     ArtifactStore(tmp_path).write_text("a.txt", "new\n")
-    check = ArtifactStore(tmp_path, read_only=True).verify_history()
+    check = ArtifactStore(tmp_path, read_only=True).verify_history(accept_unchained_prefix=True)
     assert check.ok and check.records == 4 and check.chained == 1
     assert json.loads(log_lines(tmp_path)[3])["previous_hash"] is None
+
+
+def test_a_log_stripped_of_every_hash_fails_by_default(tmp_path):
+    written(tmp_path, 3)
+    bare = []
+    for line in log_lines(tmp_path):
+        record = json.loads(line)
+        record.pop("previous_hash")
+        record.pop("integrity_hash")
+        record["manifest"] = {"forged": True}
+        bare.append(json.dumps(record, separators=(",", ":")))
+    put_lines(tmp_path, bare)
+    check = ArtifactStore(tmp_path, read_only=True).verify_history()
+    assert not check.ok and check.broken_at == 1 and check.chained == 0
+    assert "has no integrity_hash, so it can be rewritten or removed undetected" in check.reason
 
 
 def test_an_unchained_record_after_chained_ones_is_caught(tmp_path):

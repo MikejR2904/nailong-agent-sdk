@@ -66,7 +66,9 @@ def create_mcp_server(
     register_standard_metric_definitions(telemetry)
     coordinator = HarnessCoordinator(
         resolved_run_root,
-        approval_sink=TelemetryApprovalSink(telemetry),
+        approval_sink=TelemetryApprovalSink(
+            telemetry, signer=checkpointer.signer if checkpointer is not None else None
+        ),
         anchorer=checkpointer,
     )
     project_states = FileProjectStateStore(resolved_run_root)

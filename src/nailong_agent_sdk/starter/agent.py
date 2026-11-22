@@ -40,7 +40,18 @@ from ..foundations.contracts import (
 )
 from ..memory.context_projection import ContextProjectionPolicy
 from ..memory.episode_store import InMemoryEpisodeStore
+from ..observability.telemetry_models import (
+    TelemetryActor,
+    TelemetryAuthority,
+    TelemetryContext,
+    TelemetrySeverity,
+)
+from ..tools.approval_audit import TelemetryApprovalSink
+from ..tools.authorization_policy import AuthorizationPolicy, EffectivePolicy
+from ..tools.decision_signatures import ApproverKeys
+from ..tools.tools import ToolInvocationContext
 from .checks import CHECK_GATE_ID, OutputCheck, gate_callback
+from .effects import EffectRecorder, EffectReport
 from .hooks import AfterTool, BeforeTool, after_tool_hooks, before_tool_hooks
 from .images import with_images
 from .models import ModelSetup
@@ -119,6 +130,9 @@ class Agent:
         evidence: EvidenceProfile | None = None,
         services: AgentRuntimeServices | None = None,
         name: str = "agent",
+        authorization_policy: AuthorizationPolicy | None = None,
+        effects: EffectRecorder | None = None,
+        approver_keys: ApproverKeys | None = None,
     ) -> None:
         if services is not None and evidence is not None:
             raise ValueError(
@@ -128,11 +142,24 @@ class Agent:
         self._name = name
         self._recoverable = recoverable_refusals
         self._model_class = output if isinstance(output, type) else None
+        self.services = services or AgentRuntimeServices.open(workspace, evidence=evidence)
         self._toolbox = Toolbox(
             tools,
             approve,
             guards=before_tool if recoverable_refusals else (),
             refusal_status="failed" if recoverable_refusals else "blocked",
+            approvals=TelemetryApprovalSink(
+                self.services.telemetry,
+                signer=(
+                    self.services.checkpointer.signer
+                    if self.services.checkpointer is not None
+                    else None
+                ),
+            ),
+            authorization_policy=EffectivePolicy.of(authorization_policy),
+            effects=effects,
+            on_effects=self._record_effects,
+            approver_keys=approver_keys,
         )
         self._model = _model_for(model, fallbacks)
         self._on_stream = on_stream
@@ -150,7 +177,6 @@ class Agent:
         self._memory = memory
         self._history_limit = history_limit
         self._prices = prices
-        self.services = services or AgentRuntimeServices.open(workspace, evidence=evidence)
         self._sessions = SessionStore(self.services.run_root)
         self._instructions = instructions
         self.inbox = MessageInbox()
@@ -168,6 +194,25 @@ class Agent:
     @property
     def name(self) -> str:
         return self._name
+
+    def _record_effects(self, report: EffectReport, context: ToolInvocationContext) -> None:
+        self.services.telemetry.emit(
+            "tool.effects",
+            TelemetryContext(run_id=context.task.id, task_id=context.task.id),
+            actor=TelemetryActor(kind="toolbox", identifier=self._name, role="runtime"),
+            authority=TelemetryAuthority.SYSTEM,
+            status="complete" if report.complete else "incomplete",
+            severity=TelemetrySeverity.INFO if report.complete else TelemetrySeverity.WARNING,
+            payload={
+                "tool": report.tool,
+                "tool_call_id": context.call.id,
+                "recorded": list(report.recorded),
+                "deleted": list(report.deleted),
+                "already_recorded": report.already_recorded,
+                "complete": report.complete,
+                "errors": list(report.errors),
+            },
+        )
 
     @property
     def definition(self) -> AgentDefinition:

@@ -20,10 +20,31 @@ from .attribute_failure import FailureAttribution, RootAttribution, attribute_fa
 from .attribute_lineage import ContentCheck, InputRef, OriginKind, ResultCheck, attribute_lineage
 from .attribute_result import attribute_result_defect
 from .decision_links import DecisionRef
+from .decision_records import (
+    VERIFICATION_EVENT,
+    ApprovalRecord,
+    DelegationRecord,
+    VerificationRecord,
+    approval_records,
+    delegation_records,
+    verification_records,
+)
+from .requirement_trace import RequirementProblemKind, RequirementReport
+from .state_repair import (
+    RepairStatus,
+    StateGate,
+    StateRepair,
+    StateRepairReport,
+    assess_state_repairs,
+)
 
 ROOT_CAUSE_SCHEMA_VERSION = "agent-sdk-root-cause-v1"
 DEFAULT_MAX_RUNS = 5
 MAX_CANDIDATES = 50
+UNSCOPED_NOTE = (
+    "the approval that authorized this call was not bound to its exact arguments, so it also "
+    "covered other calls of the same capability"
+)
 
 type DefectCheck = Callable[[bytes, ArtifactVersion], bool]
 _NO_VERSION = cast(ArtifactVersion, None)
@@ -37,6 +58,20 @@ class CauseKind(StrEnum):
     NODE_FAILURE = "node-failure"
     FIRST_ERROR = "first-error"
     RUN_TERMINAL = "run-terminal"
+    VERIFICATION_REJECTED = "verification-rejected"
+    REFERENCE_DEVIATION = "reference-deviation"
+    ACTION_REFUSED = "action-refused"
+    REQUIREMENT_VIOLATION = "requirement-violation"
+    REFERENCE_DRIFT = "reference-drift"
+
+
+class FaultClass(StrEnum):
+    """What kind of thing went wrong, where the records settle it."""
+
+    TOOL_RESULT = "tool-result"
+    AGENT_DECISION = "agent-decision"
+    REFERENCE = "reference"
+    UNCLASSIFIED = "unclassified"
 
 
 class CauseBasis(StrEnum):
@@ -48,16 +83,60 @@ class CauseBasis(StrEnum):
     AMBIGUOUS = "ambiguous"
 
 
-_DEPTH = {
+_DEPTH: dict[CauseKind, float] = {
     CauseKind.RECORD_INCONSISTENCY: -1,
     CauseKind.UPSTREAM_ORIGIN: 0,
+    CauseKind.REFERENCE_DEVIATION: 0.5,
+    CauseKind.REFERENCE_DRIFT: 0.5,
     CauseKind.DEFECTIVE_WRITE: 1,
+    CauseKind.REQUIREMENT_VIOLATION: 1,
     CauseKind.DEFECTIVE_RESULT: 2,
     CauseKind.NODE_FAILURE: 3,
+    CauseKind.VERIFICATION_REJECTED: 3,
+    CauseKind.ACTION_REFUSED: 3,
     CauseKind.FIRST_ERROR: 4,
     CauseKind.RUN_TERMINAL: 5,
 }
 _PRIMARY_BASES = frozenset({CauseBasis.RECORDED, CauseBasis.CHECKED_EXACT, CauseBasis.TRACED})
+_DEVIATIONS = frozenset({"changed", "missing", "outside-root"})
+_CONSEQUENTIAL = frozenset({"destructive", "process"})
+_REQUIREMENT_VIOLATIONS = frozenset(
+    {
+        RequirementProblemKind.PREDICATE_FAILED,
+        RequirementProblemKind.NO_SUPPORT,
+        RequirementProblemKind.UNDECLARED_ATOM,
+        RequirementProblemKind.NO_DECLARATION,
+        RequirementProblemKind.UNKNOWN_TARGET,
+    }
+)
+
+
+class AuthorizationRef(StrictModel):
+    """The approval decision that governed a tool call, and who made it."""
+
+    outcome: str
+    approval_id: str | None = None
+    decided_by: str | None = None
+    decision_authority: str | None = None
+    arguments_bound: bool = False
+    single_use: bool = False
+    binding: str | None = None
+    side_effect: str | None = None
+    rule_id: str | None = None
+    required_class: str | None = None
+    required_rule: str | None = None
+    unscoped: bool = False
+
+
+class DelegationRef(StrictModel):
+    """The delegation behind a worker: who delegated, and what was granted beyond the delegator."""
+
+    orchestration_id: str
+    delegator_role: str
+    profile_id: str
+    expanded_capability_ids: list[str] = Field(default_factory=list)
+    expanded_paths: list[str] = Field(default_factory=list)
+    authorized_by: str | None = None
 
 
 class RootCauseCandidate(StrictModel):
@@ -75,6 +154,11 @@ class RootCauseCandidate(StrictModel):
     input: InputRef | None = None
     evidence: list[str] = Field(default_factory=list)
     position: int | None = Field(default=None, ge=1)
+    fault_class: FaultClass = FaultClass.UNCLASSIFIED
+    authorization: AuthorizationRef | None = None
+    delegation: DelegationRef | None = None
+    counterfactual: RepairStatus | None = None
+    repair_sets: list[list[str]] = Field(default_factory=list)
 
 
 class RootCauseAnalysis(StrictModel):
@@ -85,6 +169,10 @@ class RootCauseAnalysis(StrictModel):
     evidence_intact: bool | None = None
     primary: RootCauseCandidate | None = None
     primary_reason: str
+    co_origins: list[RootCauseCandidate] = Field(default_factory=list)
+    earliest: RootCauseCandidate | None = None
+    causal_confirmed: bool = False
+    repair_report: StateRepairReport | None = None
     candidates: list[RootCauseCandidate] = Field(default_factory=list)
     candidates_omitted: int = Field(default=0, ge=0)
     not_examined: list[str] = Field(default_factory=list)
@@ -105,9 +193,19 @@ def attribute_root_cause(
     verify_records: bool = False,
     related_runs: Sequence[str] = (),
     trace_unchecked: bool = False,
+    include_verdicts: bool = False,
+    include_approvals: bool = False,
+    requirement_report: RequirementReport | None = None,
+    orchestration_ids: Sequence[str] = (),
+    state_gate: StateGate | None = None,
 ) -> RootCauseAnalysis:
     if max_runs < 1:
         raise ValueError(f"max_runs must be at least 1, got {max_runs}.")
+    if state_gate is not None and (workspace is None or not artifact_checks):
+        raise ValueError(
+            "state_gate tests restoring the artifacts the artifact checks found defective: "
+            "pass workspace and artifact_checks with it."
+        )
     if (artifact_checks or content_check is not None) and workspace is None:
         raise ValueError(
             "artifact_checks and content_check search the artifact write history, which lives "
@@ -152,6 +250,8 @@ def attribute_root_cause(
                 candidates.extend(
                     _unchecked_candidates(run_root, workspace, investigated_run, not_examined)
                 )
+    compared: set[tuple[str, str]] = set()
+    repairs: list[StateRepair] = []
     if verify_records:
         if workspace is None:
             not_examined.append(
@@ -160,24 +260,57 @@ def attribute_root_cause(
             )
         else:
             for traced_run in traced_runs:
-                candidates.extend(_record_candidates(run_root, workspace, traced_run))
+                found, examined = _record_candidates(run_root, workspace, traced_run)
+                candidates.extend(found)
+                compared |= examined
+    if include_verdicts:
+        verdicts = {run: verification_records(run_root, run) for run in traced_runs}
+        for traced_run, verdict_records in verdicts.items():
+            candidates.extend(_verdict_candidates(traced_run, verdict_records))
+        candidates.extend(_drift_candidates(verdicts))
+    if requirement_report is not None:
+        candidates.extend(_requirement_candidates(requirement_report))
+    approvals = {run: approval_records(run_root, run) for run in traced_runs if include_approvals}
+    if include_approvals and not any(approvals.values()):
+        not_examined.append(
+            "No approval event was recorded for the runs examined, so no candidate was tied to "
+            "an approval decision."
+        )
+    for refused_run, records in approvals.items():
+        candidates.extend(_refusal_candidates(refused_run, records))
     if result_check is not None:
         for traced_run in traced_runs:
             candidates.extend(_result_candidates(run_root, traced_run, result_check, not_examined))
     if workspace is not None and artifact_checks:
         for path, check in artifact_checks.items():
-            candidates.extend(_write_candidates(workspace, path, check, strategy, not_examined))
+            candidates.extend(
+                _write_candidates(workspace, path, check, strategy, not_examined, repairs)
+            )
     not_examined.append(
         "Why the model chose an action is not examined: its reasoning is not recorded, and "
-        "nothing replays a run with a different decision."
+        "no model was run again with a different decision."
     )
     if failure.evidence_intact is False:
         not_examined.append(
             "The ledgers fail their own integrity check, so every candidate rests on records "
             "that may have been altered."
         )
+    delegations = _delegations(run_root, orchestration_ids, not_examined)
+    candidates = _classified(_delegated(_authorized(candidates, approvals), delegations), compared)
     ordered = _ranked(_positioned(run_root, candidates))
+    repair_report = None
+    if state_gate is not None and workspace is not None:
+        repair_report = _assess(run_root, workspace, run_id, state_gate, repairs, not_examined)
+        ordered = _with_counterfactuals(ordered, repair_report)
     primary, reason = _primary(ordered, failure.evidence_intact)
+    co_origins = _co_origins(ordered) if primary is None else []
+    earliest = _earliest(ordered)
+    if primary is not None and earliest is not None and _origin(earliest) != _origin(primary):
+        reason += (
+            f" The earliest write among the supported candidates is {earliest.subject} (write "
+            f"{earliest.writer.write_sequence if earliest.writer else '?'}), which the ranking "
+            f"puts below because a {earliest.kind.value} ranks after a {primary.kind.value}."
+        )
     listed = ordered[:MAX_CANDIDATES]
     return RootCauseAnalysis(
         run_id=run_id,
@@ -186,6 +319,10 @@ def attribute_root_cause(
         evidence_intact=failure.evidence_intact,
         primary=primary,
         primary_reason=reason,
+        co_origins=co_origins,
+        earliest=earliest,
+        causal_confirmed=primary is not None and primary.counterfactual is RepairStatus.SUFFICIENT,
+        repair_report=repair_report,
         candidates=listed,
         candidates_omitted=len(ordered) - len(listed),
         not_examined=not_examined,
@@ -282,23 +419,26 @@ def _result_candidates(
     ]
 
 
-def _record_candidates(run_root: Path, workspace: Path, run_id: str) -> list[RootCauseCandidate]:
+def _record_candidates(
+    run_root: Path, workspace: Path, run_id: str
+) -> tuple[list[RootCauseCandidate], set[tuple[str, str]]]:
     if (
         not (run_root / ".agent-tool-results").is_dir()
         or not (workspace / ".agent-artifacts").is_dir()
     ):
-        return []
+        return [], set()
     journal = FileToolResultJournal(run_root, read_only=True)
     store = ArtifactStore(workspace, read_only=True)
     try:
         handles = journal.handles_of(run_id)
     except (OSError, ValueError):
-        return []
+        return [], set()
     versions = [version for path in store.paths() for version in store.history(path)]
     by_id: dict[str, list[ArtifactVersion]] = {}
     for version in versions:
         by_id.setdefault(version.artifact_id, []).append(version)
     found: list[RootCauseCandidate] = []
+    examined: set[tuple[str, str]] = set()
     for position, handle in enumerate(handles, start=1):
         record = journal.read(handle)
         call, result = record.get("call"), record.get("result")
@@ -340,6 +480,8 @@ def _record_candidates(run_root: Path, workspace: Path, run_id: str) -> list[Roo
                 if item.manifest.get("tool_call_id") == call_id
                 and item.manifest.get("agent_run_id") == run_id
             ]
+            if written:
+                examined.add((run_id, call_id))
             if written and all(
                 store.read_bytes(item.sha256).decode("utf-8", errors="replace")
                 != arguments["content"]
@@ -363,7 +505,7 @@ def _record_candidates(run_root: Path, workspace: Path, run_id: str) -> list[Roo
                         ],
                     )
                 )
-    return found
+    return found, examined
 
 
 def _write_candidates(
@@ -372,6 +514,7 @@ def _write_candidates(
     check: DefectCheck,
     strategy: SuffixStrategy | str,
     not_examined: list[str],
+    repairs: list[StateRepair],
 ) -> list[RootCauseCandidate]:
     try:
         found = attribute_defect(workspace, path, check, strategy=strategy)
@@ -387,6 +530,14 @@ def _write_candidates(
     ]
     if found.born_defective:
         evidence.append("the first version was already defective")
+    if found.last_clean is not None:
+        repairs.append(
+            StateRepair(
+                path=path,
+                replaced_sequence=found.introduced_by.sequence,
+                with_sequence=found.last_clean.sequence,
+            )
+        )
     return [
         _candidate(
             CauseKind.DEFECTIVE_WRITE,
@@ -492,6 +643,275 @@ def _unchecked_candidates(
     return found
 
 
+def _verdict_candidates(run_id: str, records: list[VerificationRecord]) -> list[RootCauseCandidate]:
+    found: list[RootCauseCandidate] = []
+    for record in records:
+        if record.verdict == "pass":
+            continue
+        gate = record.gate_id or "unnamed gate"
+        outcome = "could not decide" if record.verdict == "unknown" else "rejected the output"
+        code = f" ({record.failure_code})" if record.failure_code else ""
+        found.append(
+            _candidate(
+                CauseKind.VERIFICATION_REJECTED,
+                CauseBasis.RECORDED,
+                gate,
+                run_id,
+                f'Verification gate "{gate}" {outcome}{code}: '
+                f"{record.reason or 'no reason recorded'}",
+                evidence=_verdict_evidence(record),
+            )
+        )
+        found.extend(_deviation_candidates(record, gate, run_id))
+    return found
+
+
+def _requirement_candidates(report: RequirementReport) -> list[RootCauseCandidate]:
+    return [
+        _candidate(
+            CauseKind.REQUIREMENT_VIOLATION,
+            CauseBasis.CHECKED_EXACT,
+            f"{problem.path} {problem.atom_id or problem.requirement_id or ''}".strip(),
+            problem.run_id,
+            problem.detail,
+            writer=problem.writer,
+            evidence=[f"requirement check: {problem.kind.value}"],
+        )
+        for problem in report.problems
+        if problem.kind in _REQUIREMENT_VIOLATIONS
+        and problem.status.value == "fail"
+        and problem.writer is not None
+    ]
+
+
+def _drift_candidates(
+    verdicts: Mapping[str, list[VerificationRecord]],
+) -> list[RootCauseCandidate]:
+    seen: dict[tuple[str, str, str], dict[str, list[str]]] = {}
+    for run_id, records in verdicts.items():
+        for record in records:
+            reference = record.reference
+            if reference is None or not {"origin", "version", "sha256"} <= reference.keys():
+                continue
+            label = (record.gate_id or "unnamed gate", reference["origin"], reference["version"])
+            seen.setdefault(label, {}).setdefault(reference["sha256"], []).append(run_id)
+    return [
+        _candidate(
+            CauseKind.REFERENCE_DRIFT,
+            CauseBasis.RECORDED,
+            gate,
+            None,
+            f'Gate "{gate}" was checked against reference {origin} {version} with '
+            f"{len(digests)} different contents, so the reference changed without its version "
+            "changing: "
+            + "; ".join(f"{sha[:12]} in {', '.join(runs)}" for sha, runs in digests.items()),
+            evidence=[f"{len(digests)} digests recorded for one origin and version label"],
+        )
+        for (gate, origin, version), digests in sorted(seen.items())
+        if len(digests) > 1
+    ]
+
+
+def _delegations(
+    run_root: Path, orchestration_ids: Sequence[str], not_examined: list[str]
+) -> dict[str, DelegationRecord]:
+    found: dict[str, DelegationRecord] = {}
+    for orchestration_id in orchestration_ids:
+        records = delegation_records(run_root, orchestration_id)
+        if not records:
+            not_examined.append(
+                f'Orchestration "{orchestration_id}" recorded no delegation event, so no worker '
+                "was tied to a delegator."
+            )
+        found.update({record.agent_identity: record for record in records})
+    return found
+
+
+def _delegated(
+    candidates: list[RootCauseCandidate], delegations: Mapping[str, DelegationRecord]
+) -> list[RootCauseCandidate]:
+    tied: list[RootCauseCandidate] = []
+    for item in candidates:
+        identity = item.writer.agent_identity if item.writer is not None else None
+        record = delegations.get(identity) if identity is not None else None
+        if record is None:
+            tied.append(item)
+            continue
+        ref = DelegationRef(
+            orchestration_id=record.orchestration_id,
+            delegator_role=record.delegator_role,
+            profile_id=record.profile_id,
+            expanded_capability_ids=record.expanded_capability_ids,
+            expanded_paths=record.expanded_paths,
+            authorized_by=record.authorized_by,
+        )
+        beyond = [*record.expanded_capability_ids, *record.expanded_paths]
+        notes = (
+            [
+                f"this worker held {beyond} beyond the delegator grant for role "
+                f'"{record.delegator_role}", authorized by {record.authorized_by or "nobody named"}'
+            ]
+            if beyond
+            else []
+        )
+        tied.append(
+            item.model_copy(update={"delegation": ref, "evidence": [*item.evidence, *notes]})
+        )
+    return tied
+
+
+def _verdict_evidence(record: VerificationRecord) -> list[str]:
+    lines = [
+        f"telemetry event {record.sequence} {VERIFICATION_EVENT}",
+        f"verdict: {record.verdict}",
+    ]
+    if record.reference is not None:
+        reference = record.reference
+        digest = reference.get("sha256", "")[:12]
+        lines.append(
+            f"checked against reference {reference.get('origin', '?')} "
+            f"{reference.get('version', '?')} (sha256 {digest})"
+        )
+    return lines
+
+
+def _deviation_candidates(
+    record: VerificationRecord, gate: str, run_id: str
+) -> list[RootCauseCandidate]:
+    return [
+        _candidate(
+            CauseKind.REFERENCE_DEVIATION,
+            CauseBasis.RECORDED,
+            problem["path"],
+            run_id,
+            f'Gate "{gate}" recorded that input "{problem["path"]}" was {problem["state"]} '
+            "against its approved version when the output was checked.",
+            evidence=[f"telemetry event {record.sequence} {VERIFICATION_EVENT}"],
+        )
+        for problem in record.problems
+        if problem.get("state") in _DEVIATIONS
+    ]
+
+
+def _refusal_candidates(run_id: str, records: list[ApprovalRecord]) -> list[RootCauseCandidate]:
+    return [
+        _candidate(
+            CauseKind.ACTION_REFUSED,
+            CauseBasis.RECORDED,
+            f"{record.tool or record.capability} call {record.tool_call_id}",
+            run_id,
+            f'The "{record.capability}" approval for call "{record.tool_call_id}" was '
+            f"{record.kind}{_decider(record)}: {record.reason or 'no reason recorded'}",
+            evidence=[f"telemetry event {record.sequence} approval.{record.kind}"],
+            authorization=_authorization(record),
+        )
+        for record in records
+        if record.refusing and record.tool_call_id is not None
+    ]
+
+
+def _decider(record: ApprovalRecord) -> str:
+    if record.decided_by is None:
+        return ""
+    kind = f" {record.decision_authority}" if record.decision_authority else ""
+    rule = f" under rule {record.rule_id}" if record.rule_id else ""
+    return f" by{kind} {record.decided_by}{rule}"
+
+
+def _authorization(record: ApprovalRecord) -> AuthorizationRef:
+    return AuthorizationRef(
+        outcome="authorized" if record.authorizing else record.kind,
+        approval_id=record.approval_id,
+        decided_by=record.decided_by,
+        decision_authority=record.decision_authority,
+        arguments_bound=record.arguments_bound,
+        single_use=record.single_use,
+        binding=record.binding,
+        side_effect=record.side_effect,
+        rule_id=record.rule_id,
+        required_class=record.required_class,
+        required_rule=record.required_rule,
+        unscoped=_unscoped(record),
+    )
+
+
+def _unscoped(record: ApprovalRecord) -> bool:
+    exact = record.binding == "arguments" if record.binding is not None else record.arguments_bound
+    return record.authorizing and record.side_effect in _CONSEQUENTIAL and not exact
+
+
+def _call_of(item: RootCauseCandidate) -> tuple[str, str] | None:
+    if item.writer is not None and item.writer.agent_run_id and item.writer.tool_call_id:
+        return item.writer.agent_run_id, item.writer.tool_call_id
+    if item.run_id is not None and item.decision is not None and item.decision.tool_call_id:
+        return item.run_id, item.decision.tool_call_id
+    return None
+
+
+def _authorized(
+    candidates: list[RootCauseCandidate], approvals: Mapping[str, list[ApprovalRecord]]
+) -> list[RootCauseCandidate]:
+    tied: list[RootCauseCandidate] = []
+    for item in candidates:
+        call = _call_of(item)
+        if item.authorization is not None or call is None:
+            tied.append(item)
+            continue
+        run_id, call_id = call
+        matching = [
+            record for record in approvals.get(run_id, []) if record.tool_call_id == call_id
+        ]
+        chosen = next((record for record in matching if record.authorizing), None)
+        chosen = chosen or next(iter(matching), None)
+        if chosen is None:
+            tied.append(item)
+            continue
+        ref = _authorization(chosen)
+        notes = [UNSCOPED_NOTE] if ref.unscoped else []
+        tied.append(
+            item.model_copy(update={"authorization": ref, "evidence": [*item.evidence, *notes]})
+        )
+    return tied
+
+
+def _classified(
+    candidates: list[RootCauseCandidate], compared: set[tuple[str, str]]
+) -> list[RootCauseCandidate]:
+    altered = {
+        (item.writer.agent_run_id, item.writer.tool_call_id)
+        for item in candidates
+        if item.kind is CauseKind.RECORD_INCONSISTENCY and item.writer is not None
+    }
+    return [
+        item.model_copy(update={"fault_class": _fault_class(item, altered, compared)})
+        for item in candidates
+    ]
+
+
+def _fault_class(
+    item: RootCauseCandidate,
+    altered: set[tuple[str | None, str | None]],
+    compared: set[tuple[str, str]],
+) -> FaultClass:
+    if item.kind in {CauseKind.RECORD_INCONSISTENCY, CauseKind.DEFECTIVE_RESULT}:
+        return FaultClass.TOOL_RESULT
+    if item.kind in {CauseKind.REFERENCE_DEVIATION, CauseKind.REFERENCE_DRIFT}:
+        return FaultClass.REFERENCE
+    writer = item.writer
+    if (
+        item.kind
+        in {CauseKind.DEFECTIVE_WRITE, CauseKind.UPSTREAM_ORIGIN, CauseKind.REQUIREMENT_VIOLATION}
+        and writer is not None
+        and writer.tool == "write_draft"
+    ):
+        call = (writer.agent_run_id, writer.tool_call_id)
+        if call in altered:
+            return FaultClass.TOOL_RESULT
+        if call in compared:
+            return FaultClass.AGENT_DECISION
+    return FaultClass.UNCLASSIFIED
+
+
 def _candidate(
     kind: CauseKind,
     basis: CauseBasis,
@@ -505,6 +925,7 @@ def _candidate(
     origin_input: InputRef | None = None,
     evidence: list[str] | None = None,
     position: int | None = None,
+    authorization: AuthorizationRef | None = None,
 ) -> RootCauseCandidate:
     return RootCauseCandidate(
         rank=1,
@@ -519,7 +940,53 @@ def _candidate(
         input=origin_input,
         evidence=evidence or [],
         position=position,
+        authorization=authorization,
     )
+
+
+def _assess(
+    run_root: Path,
+    workspace: Path,
+    run_id: str,
+    gate: StateGate,
+    repairs: list[StateRepair],
+    not_examined: list[str],
+) -> StateRepairReport | None:
+    if not repairs:
+        not_examined.append(
+            "A state gate was given but no defective artifact had a clean earlier version to "
+            "restore, so no restoration was tried."
+        )
+        return None
+    try:
+        return assess_state_repairs(run_root, workspace, run_id, gate, repairs=repairs)
+    except ValueError as error:
+        not_examined.append(f"Restorations were not replayed: {error}")
+        return None
+
+
+def _with_counterfactuals(
+    candidates: list[RootCauseCandidate], report: StateRepairReport | None
+) -> list[RootCauseCandidate]:
+    if report is None:
+        return candidates
+    alone = {
+        outcome.repairs[0].path: outcome.status
+        for outcome in report.outcomes
+        if len(outcome.repairs) == 1
+    }
+    sets = [[item.path for item in family] for family in report.minimal_sufficient]
+    tagged: list[RootCauseCandidate] = []
+    for item in candidates:
+        if item.kind is CauseKind.DEFECTIVE_WRITE and item.subject in alone:
+            item = item.model_copy(
+                update={
+                    "counterfactual": alone[item.subject],
+                    "repair_sets": [family for family in sets if item.subject in family],
+                }
+            )
+        tagged.append(item)
+    return tagged
 
 
 def _positioned(run_root: Path, candidates: list[RootCauseCandidate]) -> list[RootCauseCandidate]:
@@ -551,7 +1018,7 @@ def _positioned(run_root: Path, candidates: list[RootCauseCandidate]) -> list[Ro
 
 
 def _depth(item: RootCauseCandidate, candidates: list[RootCauseCandidate]) -> float:
-    depth = float(_DEPTH[item.kind])
+    depth = _DEPTH[item.kind]
     if item.kind is not CauseKind.DEFECTIVE_RESULT or item.position is None:
         return depth
     for other in candidates:
@@ -570,14 +1037,27 @@ def _ranked(candidates: list[RootCauseCandidate]) -> list[RootCauseCandidate]:
     ordered = sorted(
         candidates,
         key=lambda item: (
-            item.basis not in _PRIMARY_BASES,
-            _depth(item, candidates),
-            -(item.responsibility or 0.0),
+            *_evidence_key(item, candidates),
             item.writer.written_at_utc if item.writer is not None else "",
             item.subject,
         ),
     )
     return [item.model_copy(update={"rank": position}) for position, item in enumerate(ordered, 1)]
+
+
+def _evidence_key(
+    item: RootCauseCandidate, candidates: list[RootCauseCandidate]
+) -> tuple[bool, float, float]:
+    return (
+        item.basis not in _PRIMARY_BASES,
+        _depth(item, candidates),
+        -(item.responsibility or 0.0),
+    )
+
+
+def _origin(item: RootCauseCandidate) -> tuple[str, ...]:
+    call = _call_of(item)
+    return call if call is not None else (item.run_id or "", item.subject)
 
 
 def _primary(
@@ -591,6 +1071,16 @@ def _primary(
             f"The best-supported candidate rests on {first.basis.value} evidence, which is not "
             "enough to name an origin; the candidates are listed for a person to judge."
         )
+    top = _evidence_key(first, ordered)
+    tied = [item for item in ordered if _evidence_key(item, ordered) == top]
+    origins = {_origin(item) for item in tied}
+    if len(origins) > 1:
+        named = ", ".join(sorted({item.subject for item in tied})[:5])
+        return None, (
+            f"{len(origins)} different origins are equally supported (same basis strength, "
+            f"depth and responsibility: {named}); the evidence does not single one out, so "
+            "none is named."
+        )
     stem = (
         "Ranked by how far upstream the evidence reaches among recorded, exactly checked and "
         "traced candidates; this orders facts and does not prove that one caused the stop."
@@ -598,6 +1088,30 @@ def _primary(
     if intact is False:
         stem += " The ledgers fail their integrity check."
     return first, stem
+
+
+def _co_origins(ordered: list[RootCauseCandidate]) -> list[RootCauseCandidate]:
+    if not ordered or ordered[0].basis not in _PRIMARY_BASES:
+        return []
+    top = _evidence_key(ordered[0], ordered)
+    found: dict[tuple[str, ...], RootCauseCandidate] = {}
+    for item in ordered:
+        if _evidence_key(item, ordered) == top:
+            found.setdefault(_origin(item), item)
+    return list(found.values()) if len(found) > 1 else []
+
+
+def _earliest(ordered: list[RootCauseCandidate]) -> RootCauseCandidate | None:
+    written = [item for item in ordered if item.basis in _PRIMARY_BASES and item.writer is not None]
+    if not written:
+        return None
+    return min(
+        written,
+        key=lambda item: (
+            item.writer.write_sequence if item.writer is not None else 0,
+            item.position or 0,
+        ),
+    )
 
 
 def _summary(

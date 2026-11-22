@@ -54,12 +54,15 @@ from ..graph_agent_executor import GraphAgentBinding, GraphAgentExecutor
 from ..runtime import AgentRuntimeServices
 from .models import (
     AgentExecutionProfile,
+    GrantExpansion,
     OrchestrationPolicy,
     OrchestrationRecord,
     OrchestrationRequest,
     OrchestrationStatus,
     UserModelSelection,
     WorkerAssignment,
+    orchestration_digest,
+    plan_digest,
 )
 from .state_store import OrchestrationStateStore
 
@@ -224,6 +227,7 @@ class Orchestrator:
                 "jev_advisory_used": advice is not None,
             },
         )
+        self._emit_delegations(record)
         return record
 
     @_serialized
@@ -270,13 +274,24 @@ class Orchestrator:
                 else "Approved orchestration architecture selection.",
             )
         self._controller_runtime.submit_plan(controller_id, record.execution_plan)
-        updated = record.model_copy(update={"status": OrchestrationStatus.AWAITING_PLAN_APPROVAL})
+        presented = orchestration_digest(record)
+        updated = record.model_copy(
+            update={
+                "status": OrchestrationStatus.AWAITING_PLAN_APPROVAL,
+                "plan_digest_presented": presented,
+                "plan_digest_approved": None,
+            }
+        )
         self._store.save(updated)
         self._emit(
             updated,
             "orchestration.plan-presented",
             updated.status.value,
-            {"controller_id": controller_id, "plan_id": record.execution_plan.plan_id},
+            {
+                "controller_id": controller_id,
+                "plan_id": record.execution_plan.plan_id,
+                "plan_digest": presented,
+            },
         )
         return updated
 
@@ -299,17 +314,29 @@ class Orchestrator:
             raise ValueError("The orchestration is not awaiting a plan decision.")
         if record.controller_id is None:
             raise ValueError("Approval requires a bound controller.")
+        if approved:
+            self._require_plan_intact(record, record.plan_digest_presented, "approving")
         self._controller_runtime.approve_plan(record.controller_id, approved, reason, source=source)
         decided_by = source.fields() if source is not None else {}
         authority = source.authority if source is not None else TelemetryAuthority.DETERMINISTIC
         if approved:
-            updated = record.model_copy(update={"status": OrchestrationStatus.APPROVED})
+            updated = record.model_copy(
+                update={
+                    "status": OrchestrationStatus.APPROVED,
+                    "plan_digest_approved": record.plan_digest_presented,
+                }
+            )
             self._store.save(updated)
             self._emit(
                 updated,
                 "orchestration.plan-decision",
                 "approved",
-                {"controller_id": updated.controller_id, "reason": reason, **decided_by},
+                {
+                    "controller_id": updated.controller_id,
+                    "reason": reason,
+                    "plan_digest": updated.plan_digest_approved,
+                    **decided_by,
+                },
                 authority=authority,
             )
             return updated
@@ -609,6 +636,7 @@ class Orchestrator:
                     skill_ids=selected_skills,
                     allowed_tool_names=sorted(profile.allowed_tool_names),
                     capability_ids=sorted(profile.capability_grant.capabilities),
+                    delegation_expansion=self._expansion_for(profile.profile_id),
                     agent_identity=identity,
                 )
             )
@@ -618,6 +646,33 @@ class Orchestrator:
                         "Execution task references a task absent from the original plan."
                     )
         return assignments
+
+    def _expansion_for(self, profile_id: str) -> GrantExpansion | None:
+        return next(
+            (item for item in self._policy.grant_expansions if item.profile_id == profile_id),
+            None,
+        )
+
+    def _emit_delegations(self, record: OrchestrationRecord) -> None:
+        grant = self._policy.delegator_grant
+        if grant is None:
+            return
+        for assignment in record.assignments:
+            expansion = assignment.delegation_expansion
+            self._emit(
+                record,
+                "orchestration.delegated",
+                record.status.value,
+                {
+                    "delegator_role": grant.role,
+                    "agent_identity": assignment.agent_identity,
+                    "profile_id": assignment.profile_id,
+                    "capability_ids": assignment.capability_ids,
+                    "expanded_capability_ids": sorted(expansion.capabilities) if expansion else [],
+                    "expanded_paths": sorted(expansion.allowed_paths) if expansion else [],
+                    "authorized_by": expansion.authorized_by if expansion else None,
+                },
+            )
 
     def _profile_for(
         self,
@@ -670,11 +725,48 @@ class Orchestrator:
             f'Profile "{profile.profile_id}" has no user-selected model for tier "{tier.value}".'
         )
 
+    def _require_plan_intact(
+        self, record: OrchestrationRecord, expected: str | None, action: str
+    ) -> None:
+        if expected is None:
+            return
+        problems: list[str] = []
+        current = orchestration_digest(record)
+        if current != expected:
+            problems.append(
+                f"the plan and its assignments now hash to {current[:12]}, not the "
+                f"{expected[:12]} that was presented"
+            )
+        held = (
+            None
+            if record.controller_id is None
+            else self._controller_runtime.get_controller(record.controller_id).plan
+        )
+        if held is not None and plan_digest(held) != plan_digest(record.execution_plan):
+            problems.append(
+                f"the controller holds a plan that hashes to {plan_digest(held)[:12]}, not the "
+                f"{plan_digest(record.execution_plan)[:12]} of the orchestration record"
+            )
+        if not problems:
+            return
+        self._emit(
+            record,
+            "orchestration.plan-changed",
+            "refused",
+            {"action": action, "expected": expected, "found": current, "problems": problems},
+        )
+        raise ValueError(
+            f'Refusing {action} orchestration "{record.orchestration_id}": '
+            + "; ".join(problems)
+            + "."
+        )
+
     def _build_bindings(
         self,
         record: OrchestrationRecord,
         factory: GraphAgentBindingFactory,
     ) -> dict[str, GraphAgentBinding]:
+        self._require_plan_intact(record, record.plan_digest_approved, "running")
         profiles = {profile.profile_id: profile for profile in self._policy.profiles}
         models = {model.model_key: model for model in self._policy.models}
         skills = {skill.id: skill for skill in self._policy.skills}
@@ -759,6 +851,24 @@ class Orchestrator:
         )
         binding = factory(context)
         self._validate_binding(binding, context)
+        if spec.role is ElasticNodeRole.CHILD and spec.request is not None:
+            self._emit(
+                record,
+                "orchestration.delegated",
+                record.status.value,
+                {
+                    "delegator_identity": root.agent_identity,
+                    "agent_identity": identity,
+                    "profile_id": root.profile_id,
+                    "capability_ids": root.capability_ids,
+                    "elastic": True,
+                    "parent_node_id": spec.parent_node_id,
+                    "request_id": spec.request.request_id,
+                    "scope": spec.request.scope,
+                    "max_elastic_depth": record.execution_plan.max_elastic_depth,
+                    "max_elastic_nodes": record.execution_plan.max_elastic_nodes,
+                },
+            )
         return _with_selected_skills(binding, skills)
 
     def _validate_elastic_caps(self, plan: Plan) -> None:

@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import inspect
 import typing
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,16 +21,24 @@ from ..foundations.contracts import (
     ToolExecutionResult,
 )
 from ..foundations.detached import abandoned_calls, run_detached_tracked
+from ..tools.policy import SideEffectClass
+from ..tools.tools import ToolInvocationContext
 
 _VALUE_KEYS = frozenset({"default", "const", "enum", "examples"})
 
 
 @dataclass(frozen=True)
 class FunctionTool:
+    """A function the model may call. ``side_effect`` says how much harm it can do (unknown when
+    None, unless the tool is read-only) and ``target_arguments`` names the arguments holding the
+    paths it changes; an authorization policy reads both."""
+
     definition: ToolDefinition
     function: Callable[..., Any]
     arguments: type[BaseModel]
     needs_approval: bool
+    side_effect: SideEffectClass | None = None
+    target_arguments: tuple[str, ...] = ()
 
     @property
     def name(self) -> str:
@@ -59,6 +68,27 @@ class FunctionTool:
             return ToolExecutionResult(status="failed", error=message)
 
 
+CURRENT_CALL: ContextVar[ToolInvocationContext | None] = ContextVar(
+    "nailong_current_tool_call", default=None
+)
+
+
+def writer_manifest(tool_name: str) -> dict[str, Any]:
+    """The writer of a file a tool saves: the agent, run, call and iteration of the call running
+    now, or only the tool when it runs outside an agent's call."""
+
+    context = CURRENT_CALL.get()
+    if context is None:
+        return {"tool": tool_name}
+    return {
+        "agent_identity": context.agent_identity,
+        "agent_run_id": context.task.id,
+        "tool": tool_name,
+        "tool_call_id": context.call.id,
+        "iteration": context.iteration,
+    }
+
+
 def tool(
     function: Callable[..., Any] | None = None,
     *,
@@ -66,6 +96,8 @@ def tool(
     description: str | None = None,
     read_only: bool = False,
     needs_approval: bool = False,
+    side_effect: SideEffectClass | None = None,
+    target_arguments: Sequence[str] = (),
 ) -> Any:
     def build(target: Callable[..., Any]) -> FunctionTool:
         tool_name = name or target.__name__
@@ -83,7 +115,14 @@ def tool(
             episode_kind=EpisodeKind.EXPLORATORY if read_only else EpisodeKind.ACTION,
             concurrency=ToolConcurrency.PARALLEL_SAFE if read_only else ToolConcurrency.SERIAL,
         )
-        return FunctionTool(definition, target, arguments, needs_approval)
+        return FunctionTool(
+            definition,
+            target,
+            arguments,
+            needs_approval,
+            SideEffectClass.READ_ONLY if read_only else side_effect,
+            tuple(target_arguments),
+        )
 
     return build if function is None else build(function)
 

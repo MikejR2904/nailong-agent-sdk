@@ -45,9 +45,13 @@ from ..tools.approvals import (
     ApprovalStatus,
 )
 from ..tools.artifacts import ArtifactStore
+from ..tools.authorization import DEFAULT_APPROVAL_BINDING, ApprovalBinding
+from ..tools.authorization_policy import AuthorizationPolicy, Deriver, EffectivePolicy
 from ..tools.core import DuckDuckGoHtmlClient, core_tool_definitions
-from ..tools.policy import CapabilityGrant, CapabilityPolicy
+from ..tools.decision_declaration import DECISION_CAPABILITY, DECLARE_DECISION_TOOL
+from ..tools.policy import CapabilityGrant, CapabilityPolicy, SideEffectClass
 from ..tools.registry import HarnessExecutionContext, HarnessToolExecutor, HarnessToolRegistry
+from ..tools.requirement_support import RequirementCatalog, freeze_catalog
 from ..tools.supervisor import CommandTemplate, ProcessSupervisor
 from ..tools.tools import (
     InMemoryTaskToolExecutor,
@@ -57,7 +61,9 @@ from ..tools.tools import (
     ToolInvocationContext,
 )
 from .base_agent import AgentWatchdogPolicy, CancellationToken, PostToolHook, PreToolHook
+from .definition_digest import definition_digests
 from .model import AgentModel, FailoverAgentModel, ScriptedModel
+from .model_recording import MODEL_TURN_EVENT, ModelTurnStore, record_model_turns
 from .openai_compatible import (
     AsyncJsonHttpTransport,
     HttpxAsyncJsonTransport,
@@ -67,8 +73,9 @@ from .openai_compatible import (
     StreamingJsonHttpTransport,
 )
 from .periodic_checkpoints import PeriodicCheckpoints
+from .references import ApprovedInputs, ApprovedInputsGate
 from .runtime import AgentRuntimeServices
-from .verification import VerificationGateRegistry
+from .verification import VerificationContext, VerificationGateRegistry, VerificationStatus
 
 
 class TaskOptionError(ValueError):
@@ -96,9 +103,22 @@ class PermissionOptions(StrictModel):
     approval_timeout_seconds: float = Field(default=300.0, gt=0, le=86_400)
     single_use_capabilities: list[str] = Field(default_factory=list)
     bind_approvals_to_arguments: bool = False
+    approval_binding: dict[str, Literal["capability", "target", "arguments"]] = Field(
+        default_factory=dict
+    )
+    approval_max_age_seconds: float | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def lists_are_consistent(self) -> PermissionOptions:
+        unknown_classes = sorted(
+            set(self.approval_binding) - {item.value for item in SideEffectClass}
+        )
+        if unknown_classes:
+            valid = ", ".join(item.value for item in SideEffectClass)
+            raise ValueError(
+                f"permissions.approval_binding names unknown side-effect classes "
+                f"{unknown_classes}; use {valid}."
+            )
         require_unique(self.capabilities, "permissions.capabilities")
         require_unique(self.allowed_paths, "permissions.allowed_paths")
         require_unique(self.approved_capabilities, "permissions.approved_capabilities")
@@ -131,6 +151,12 @@ class TaskRunOptions(RuntimeOptions):
     web_search: Literal["duckduckgo-html"] | None = None
     traceparent: str | None = None
     checkpoint_interval_seconds: float | None = Field(default=None, gt=0, le=86_400)
+    requirements: RequirementCatalog | None = None
+    authorization_policy: AuthorizationPolicy | None = None
+    approved_inputs: ApprovedInputs | None = None
+    approved_definition_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    decision_requirement: SideEffectClass | None = None
+    record_model_turns: bool = False
 
     @field_validator("traceparent")
     @classmethod
@@ -157,6 +183,8 @@ class TaskRunOptions(RuntimeOptions):
             "command_templates": bool(self.command_templates),
             "mcp_servers": bool(self.mcp_servers),
             "web_search": self.web_search is not None,
+            "requirements": self.requirements is not None,
+            "decision_requirement": self.decision_requirement is not None,
         }
         if self.permissions is None:
             given = [name for name, present in needing_permissions.items() if present]
@@ -177,6 +205,30 @@ class TaskRunOptions(RuntimeOptions):
                         f"does; raise {name} or lower permissions.approval_timeout_seconds."
                     )
         granted = set(self.permissions.capabilities)
+        if self.requirements is not None:
+            absent = []
+            if "declare_support" not in self.builtin_tools:
+                absent.append('builtin_tools must list "declare_support"')
+            if "requirements.declare" not in granted:
+                absent.append('permissions.capabilities must grant "requirements.declare"')
+            if absent:
+                raise ValueError(
+                    "requirements need the agent to be able to declare support: "
+                    + "; ".join(absent)
+                    + "."
+                )
+        if self.decision_requirement is not None:
+            absent = []
+            if DECLARE_DECISION_TOOL not in self.builtin_tools:
+                absent.append(f'builtin_tools must list "{DECLARE_DECISION_TOOL}"')
+            if DECISION_CAPABILITY not in granted:
+                absent.append(f'permissions.capabilities must grant "{DECISION_CAPABILITY}"')
+            if absent:
+                raise ValueError(
+                    "decision_requirement needs the agent to be able to declare decisions: "
+                    + "; ".join(absent)
+                    + "."
+                )
         for server in self.mcp_servers:
             if f"mcp.{server.name}" not in granted:
                 raise ValueError(
@@ -218,8 +270,12 @@ class AgentTaskRunner:
         process_options_hint: str = "",
         transport: JsonHttpTransport | AsyncJsonHttpTransport | None = None,
         streaming_transport: StreamingJsonHttpTransport | None = None,
+        authorization_policy: AuthorizationPolicy | None = None,
+        authorization_derive: Deriver | None = None,
     ) -> None:
         self._services = services
+        self._authorization_policy = authorization_policy
+        self._authorization_derive = authorization_derive
         self._allow_process_options = allow_process_options
         self._process_options_hint = process_options_hint
         self._transport = transport or HttpxAsyncJsonTransport()
@@ -309,6 +365,11 @@ class AgentTaskRunner:
             TelemetryApprovalSink(
                 self._services.telemetry,
                 kinds=_AUDITED_APPROVAL_EVENTS,
+                signer=(
+                    self._services.checkpointer.signer
+                    if self._services.checkpointer is not None
+                    else None
+                ),
             ),
         )
         with self._running_lock:
@@ -326,6 +387,7 @@ class AgentTaskRunner:
                 trace_id=caller.trace_id if caller else new_trace_id(),
                 span_id=caller.parent_span_id if caller else None,
             )
+            self._check_definition(definition, options, context)
             run_definition, executor = self._prepare_tools(
                 definition,
                 task,
@@ -337,7 +399,17 @@ class AgentTaskRunner:
                 approved_by=approved_by,
                 approval_reason=approval_reason,
             )
+            run_definition, verification_gates = self._with_approved_inputs(
+                run_definition, task, options, verification_gates, context
+            )
             agent_model = model or self._model_for(run_definition, options)
+            if options.record_model_turns:
+                agent_model = record_model_turns(
+                    agent_model,
+                    ModelTurnStore(self._services.run_root),
+                    task.id,
+                    lambda envelope: self._emit(MODEL_TURN_EVENT, context, "recorded", envelope),
+                )
             permissions = options.permissions
             self._emit(
                 "run.created",
@@ -524,6 +596,39 @@ class AgentTaskRunner:
                 "mcp__<server>__<tool>."
             )
         workspace = self._workspace(task.id, options.workspace)
+        if options.requirements is not None:
+            try:
+                frozen = freeze_catalog(workspace, task.id, options.requirements)
+            except ValueError as error:
+                raise TaskOptionError(str(error)) from error
+            self._emit(
+                "requirements.frozen",
+                telemetry_context,
+                "frozen",
+                {
+                    "catalog_id": frozen.catalog.catalog_id,
+                    "digest": frozen.digest,
+                    "frozen_at": frozen.frozen_at,
+                    "requirements": len(frozen.catalog.requirements),
+                    "questions": len(frozen.catalog.questions),
+                },
+            )
+        if options.decision_requirement is not None:
+            self._emit(
+                "decisions.required",
+                telemetry_context,
+                "required",
+                {"required_from": options.decision_requirement.value},
+            )
+        effective = EffectivePolicy.of(
+            self._authorization_policy,
+            options.authorization_policy,
+            derive=self._authorization_derive,
+        )
+        if effective is not None:
+            self._announce_policy(
+                telemetry_context, self._authorization_policy, options.authorization_policy
+            )
         approvals = token.approvals
         approval_ids: dict[str, str] = {}
         reason = approval_reason or _RUN_OPTIONS_REASON
@@ -574,6 +679,17 @@ class AgentTaskRunner:
             search_client=DuckDuckGoHtmlClient() if options.web_search else None,
             bind_approvals_to_arguments=permissions.bind_approvals_to_arguments,
             single_use_capabilities=single_use,
+            approval_binding={
+                **DEFAULT_APPROVAL_BINDING,
+                **{
+                    SideEffectClass(name): ApprovalBinding(level)
+                    for name, level in permissions.approval_binding.items()
+                },
+            },
+            approval_max_age_seconds=permissions.approval_max_age_seconds,
+            requirements=options.requirements,
+            authorization_policy=effective,
+            decision_requirement=options.decision_requirement,
         )
         harness = HarnessToolExecutor(registry, context)
         executor: ToolExecutor = harness
@@ -678,6 +794,81 @@ class AgentTaskRunner:
             bindings=[binding, *binding.fallbacks],
         )
 
+    def _check_definition(
+        self, definition: AgentDefinition, options: TaskRunOptions, context: TelemetryContext
+    ) -> None:
+        approved = options.approved_definition_sha256
+        if approved is None:
+            return
+        found = definition_digests(definition)["definition_sha256"]
+        self._emit(
+            "definition.checked",
+            context,
+            "matched" if found == approved else "differs",
+            {"approved": approved, "found": found},
+        )
+        if found != approved:
+            raise TaskOptionError(
+                f"The agent definition hashes to {found[:12]} but the approved definition is "
+                f"{approved[:12]}, so it is not the one that was approved."
+            )
+
+    def _with_approved_inputs(
+        self,
+        definition: AgentDefinition,
+        task: ScopedAgentTask,
+        options: TaskRunOptions,
+        registry: VerificationGateRegistry | None,
+        context: TelemetryContext,
+    ) -> tuple[AgentDefinition, VerificationGateRegistry | None]:
+        approved = options.approved_inputs
+        if approved is None:
+            return definition, registry
+        workspace = self._workspace(task.id, options.workspace)
+        gate = ApprovedInputsGate(
+            workspace, approved.files, origin=approved.origin, version=approved.version
+        )
+        start = gate.verify(VerificationContext(output=None, definition=definition, task=task))
+        self._emit(
+            "inputs.checked",
+            context,
+            "matched" if start.passed else start.status.value,
+            {"stage": "start", "reason": start.reason, "evidence": dict(start.evidence or {})},
+        )
+        if start.status is not VerificationStatus.PASS:
+            raise TaskOptionError(
+                f"The approved inputs do not hold before the run starts: {start.reason}"
+            )
+        gates = registry or VerificationGateRegistry()
+        own = f"approved-inputs:{task.id}"
+        gates.register(own, gate, replace=True)
+        existing = definition.verification_gate_id
+        if existing is None:
+            return definition.model_copy(update={"verification_gate_id": own}), gates
+        combined = f"{existing}+{own}"
+        gates.register_all_of(combined, [existing, own], replace=True, stop_at_first_failure=False)
+        return definition.model_copy(update={"verification_gate_id": combined}), gates
+
+    def _announce_policy(
+        self,
+        context: TelemetryContext,
+        service: AuthorizationPolicy | None,
+        run: AuthorizationPolicy | None,
+    ) -> None:
+        in_force = [
+            {
+                "source": source,
+                "policy_id": policy.policy_id,
+                "version": policy.version,
+                "sha256": policy.digest,
+                "rules": len(policy.rules),
+                "default_required": policy.default_required.value,
+            }
+            for source, policy in (("service", service), ("run", run))
+            if policy is not None
+        ]
+        self._emit("authorization.policy-applied", context, "applied", {"policies": in_force})
+
     def _emit(
         self,
         event_type: str,
@@ -701,15 +892,18 @@ _AUDITED_APPROVAL_EVENTS = frozenset(
     {
         ApprovalEventKind.REVOKED,
         ApprovalEventKind.CONSUMED,
+        ApprovalEventKind.USED,
         ApprovalEventKind.EXPIRED,
         ApprovalEventKind.DENIED,
     }
 )
 _RUN_OPTIONS_SOURCE = DecisionSource(
-    authority=TelemetryAuthority.DETERMINISTIC, identifier="run-options"
+    authority=TelemetryAuthority.DETERMINISTIC, identifier="run-options", rule="run-options"
 )
 _RUN_OPTIONS_REASON = "Approved by the caller in the run options."
-_EXPIRY_SOURCE = DecisionSource(authority=TelemetryAuthority.SYSTEM, identifier="approval-timeout")
+_EXPIRY_SOURCE = DecisionSource(
+    authority=TelemetryAuthority.SYSTEM, identifier="approval-timeout", rule="approval-timeout"
+)
 
 
 def _decision_payload(request: ApprovalRequest) -> dict[str, Any]:

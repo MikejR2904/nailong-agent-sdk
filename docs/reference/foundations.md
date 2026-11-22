@@ -435,6 +435,21 @@ Layer 0 of the package: nothing here imports from another SDK folder. It holds t
 
 ---
 
+### `foundations/proportions.py` - confidence intervals for a proportion and for a difference
+
+*41 lines · depends on: nothing in the package · used by: `agent/model_replay.py`, `developer_tools/replay_repair.py` · not re-exported at the package root*
+
+**Role in the workflow.** Replays are few and stochastic, so a pass rate needs an interval that behaves at small counts and at 0 and 1.
+
+**Algorithms & invariants.** Wilson's score interval does not collapse at the extremes; Newcombe's difference interval combines the two Wilson intervals without a normal approximation to either proportion.
+
+**Contents**
+
+- `wilson_interval(successes: int, trials: int, z: float=Z_95) -> tuple[float, float]` - The 95% Wilson score interval for successes out of trials; (0, 1) when nothing was tried.
+- `newcombe_difference(first: tuple[int, int], second: tuple[int, int], z: float=Z_95) -> tuple[float, float, float]` - The difference of two proportions with the Newcombe interval built from their Wilson intervals.
+
+---
+
 ### `foundations/record_locks.py` - per-record cross-process locks, re-entrant for the holding thread
 
 *62 lines · depends on: `foundations/atomic_io.py`, `foundations/identifiers.py` · used by: `agent/orchestrator/state_store.py`, `state/orchestration.py`, `state/project_state_store.py`, `state/run_state_store.py` · not re-exported at the package root*

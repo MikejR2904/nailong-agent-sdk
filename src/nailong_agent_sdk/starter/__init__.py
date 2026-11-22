@@ -13,6 +13,7 @@ from .cancel import CancelToken
 from .checks import OutputCheck
 from .core_tools import CoreTools, core_tools
 from .dev_tools import dev_tools
+from .effects import EffectRecorder, EffectReport
 from .forge import Forge, Reviewer, ToolProposal
 from .hooks import AfterTool, BeforeTool, ToolEvent
 from .mcp_tools import McpTools, connect_mcp
@@ -29,8 +30,8 @@ from .skill_files import (
     skill_file_text,
 )
 from .skills import skill
-from .toolbox import ApprovalRequest, Approver, Refusal, Toolbox, ToolGroup
-from .tools import FunctionTool, tool
+from .toolbox import ApprovalRequest, Approver, Decision, Refusal, Toolbox, ToolGroup
+from .tools import FunctionTool, tool, writer_manifest
 
 __all__ = [
     "OPENAI_COMPATIBLE_BASE_URLS",
@@ -42,6 +43,9 @@ __all__ = [
     "BeforeTool",
     "CancelToken",
     "CoreTools",
+    "Decision",
+    "EffectRecorder",
+    "EffectReport",
     "Forge",
     "FunctionTool",
     "McpTools",
@@ -73,4 +77,5 @@ __all__ = [
     "skill_context_of",
     "skill_file_text",
     "tool",
+    "writer_manifest",
 ]

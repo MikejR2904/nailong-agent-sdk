@@ -1,6 +1,7 @@
 import asyncio
 
 from nailong_agent_sdk.starter import Refusal, Toolbox, tool
+from tests.support.tools import invocation
 
 
 def risky() -> str:
@@ -21,7 +22,9 @@ def test_a_refusal_is_false_and_carries_its_reason():
 
 def test_the_reason_is_added_to_the_declined_result_the_model_reads():
     result = asyncio.run(
-        box_that_answers(Refusal("Nobody can approve this run."))._refusal("risky", {})
+        box_that_answers(Refusal("Nobody can approve this run."))._refusal(
+            "risky", {}, invocation("risky", {})
+        )
     )
     assert result is not None
     assert result.error == (
@@ -30,10 +33,12 @@ def test_the_reason_is_added_to_the_declined_result_the_model_reads():
 
 
 def test_a_plain_no_keeps_the_old_message_and_a_yes_lets_the_call_through():
-    declined = asyncio.run(box_that_answers(False)._refusal("risky", {}))
+    declined = asyncio.run(box_that_answers(False)._refusal("risky", {}, invocation("risky", {})))
     assert declined is not None
     assert declined.error == 'Tool "risky" was declined by the approve= callback.'
-    assert asyncio.run(box_that_answers(True)._refusal("risky", {})) is None
+    assert (
+        asyncio.run(box_that_answers(True)._refusal("risky", {}, invocation("risky", {}))) is None
+    )
 
 
 def test_a_guard_can_edit_the_arguments_the_tool_then_receives():

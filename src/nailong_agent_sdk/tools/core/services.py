@@ -26,8 +26,19 @@ from ...foundations.paths import relative_to_base
 from ...foundations.text import split_lines
 from ...foundations.version import http_user_agent
 from ...memory.context_projection import ToolResultJournal
-from ..artifacts import ArtifactStore
+from ..artifacts import ArtifactStore, ArtifactVersion
+from ..decision_declaration import DECLARE_DECISION_TOOL, DecisionDeclaration, DeclarationBook
 from ..policy import sensitive_pattern_for
+from ..requirement_support import (
+    MAX_ATOMS,
+    MAX_LISTED,
+    RequirementCatalog,
+    SupportDeclaration,
+    catalog_summary,
+    describe_atoms,
+    segment,
+    validate_declaration,
+)
 from .helpers import (
     _bounded_float,
     _bounded_int,
@@ -117,6 +128,8 @@ class CoreToolServices:
     result_journal: ToolResultJournal | None = None
     search_client: WebSearchClient | None = None
     ask_human: HumanQuestionResponder | None = None
+    requirements: RequirementCatalog | None = None
+    decisions: DeclarationBook | None = None
     max_read_bytes: int = 512_000
     max_web_chars: int = 20_000
     write_manifest: dict[str, Any] | None = None
@@ -197,6 +210,10 @@ class CoreToolDispatcher:
             return self._read_artifact(arguments)
         if name == "grep_artifact":
             return self._grep_artifact(arguments)
+        if name == "declare_support":
+            return self._declare_support(arguments)
+        if name == DECLARE_DECISION_TOOL:
+            return self._declare_decision(arguments)
         if name == "get_tool_result":
             return self._read_result(arguments)
         if name == "web_fetch":
@@ -379,6 +396,78 @@ class CoreToolDispatcher:
             "content": self._services.artifacts.read_text(artifact_id),
         }
 
+    def _declare_support(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        catalog = self._services.requirements
+        if catalog is None:
+            raise ValueError(
+                "No requirement catalog was frozen for this run, so there is nothing to declare "
+                "support against; pass one in the run options."
+            )
+        artifact_id = _required_text(arguments, "artifact_id")
+        store = self._services.artifacts
+        version = _version_of(store, artifact_id, self._services.write_manifest)
+        atoms = segment(version.relative_path, store.read_bytes(version.sha256))
+        if atoms is None:
+            raise ValueError(
+                f'Artifact "{version.relative_path}" cannot be cut into atoms: it is not UTF-8 '
+                f"text, is invalid JSON or CSV, or has more than {MAX_ATOMS} atoms."
+            )
+        if not {"entries", "assumptions", "goal"} & arguments.keys():
+            return {
+                "artifact_id": artifact_id,
+                "path": version.relative_path,
+                "atoms": describe_atoms(atoms),
+                **catalog_summary(catalog),
+            }
+        declaration = SupportDeclaration.model_validate(
+            {
+                "artifact_id": artifact_id,
+                "goal": arguments.get("goal"),
+                "entries": arguments.get("entries", []),
+                "assumptions": arguments.get("assumptions", []),
+            }
+        )
+        validate_declaration(declaration, catalog, atoms)
+        declared = {entry.atom for entry in declaration.entries}
+        missing = [atom.atom_id for atom in atoms if atom.atom_id not in declared]
+        return {
+            "artifact_id": artifact_id,
+            "path": version.relative_path,
+            "atoms": len(atoms),
+            "declared": len(declared),
+            "goal_declared": declaration.goal is not None,
+            "missing": missing[:MAX_LISTED],
+            "missing_count": len(missing),
+            "status": "complete" if not missing else "incomplete",
+        }
+
+    def _declare_decision(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        book = self._services.decisions
+        if book is None:
+            raise ValueError(
+                "Decision declaration is not enabled for this run, so there is nothing to "
+                "declare a decision against; enable it in the run options."
+            )
+        declaration = DecisionDeclaration.model_validate(arguments)
+        journal = self._services.result_journal
+        for handle in declaration.basis:
+            if journal is None:
+                raise ValueError("No result journal is available to check the observations cited.")
+            try:
+                journal.read(handle)
+            except (OSError, ValueError, KeyError) as error:
+                raise ValueError(
+                    f'Decision "{declaration.id}" cites observation "{handle}", which this run '
+                    f"did not record ({type(error).__name__})."
+                ) from error
+        book.declare(declaration)
+        return {
+            "id": declaration.id,
+            "status": "declared",
+            "action": declaration.action.model_dump(mode="json"),
+            "unused_declarations": len(book.unused()),
+        }
+
     def _grep_artifact(self, arguments: dict[str, Any]) -> dict[str, Any]:
         artifact_id = _required_text(arguments, "artifact_id")
         needle = _required_text(arguments, "needle")
@@ -514,3 +603,32 @@ class CoreToolDispatcher:
             )
         document.setdefault("cells", [])
         return document
+
+
+def _version_of(
+    store: ArtifactStore, artifact_id: str, owner: dict[str, Any] | None
+) -> ArtifactVersion:
+    found = [
+        version
+        for path in store.paths()
+        for version in store.history(path)
+        if version.artifact_id == artifact_id
+    ]
+    if not found:
+        raise ValueError(f'No artifact with id "{artifact_id}" has been written in this run.')
+    if not owner:
+        raise ValueError(
+            "This tool executor has no writer identity, so it cannot tell which artifacts its "
+            "node wrote."
+        )
+    mine = [
+        version
+        for version in found
+        if all(version.manifest.get(key) == owner.get(key) for key in ("run_id", "node_id"))
+    ]
+    if not mine:
+        raise ValueError(
+            f'Artifact "{found[-1].relative_path}" was written by another run or node, so '
+            "this node cannot declare support for it."
+        )
+    return mine[-1]
