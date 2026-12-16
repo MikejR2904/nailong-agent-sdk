@@ -1603,6 +1603,7 @@ class BaseAgent:
                 "iteration": iteration,
                 "tool_call_id": _span_attribute_text(call.id),
                 "gen_ai.operation.name": "execute_tool",
+                "gen_ai.tool.type": "function",
                 "gen_ai.tool.name": _span_attribute_text(call.name),
                 "gen_ai.tool.call.id": _span_attribute_text(call.id),
             },
@@ -1914,6 +1915,9 @@ class BaseAgent:
                         "arguments": effective_call.arguments,
                         "result": result.model_dump(mode="json"),
                         "result_handle_id": outcome.observation.result.handle.handle_id
+                        if outcome.observation.result is not None
+                        else None,
+                        "result_content_hash": outcome.observation.result.handle.content_hash
                         if outcome.observation.result is not None
                         else None,
                     }
@@ -2272,6 +2276,29 @@ class BaseAgent:
                 },
             )
 
+        if usage.reported_cost is None:
+            record_metric_unavailable(
+                self.telemetry,
+                telemetry_context,
+                "model.provider_reported_cost",
+                "currency",
+                "Selected provider did not report a cost for this response.",
+                details={"iteration": iteration, "request_id": usage.request_id},
+            )
+        else:
+            record_metric_value(
+                self.telemetry,
+                telemetry_context,
+                "model.provider_reported_cost",
+                usage.reported_cost,
+                "currency",
+                details={
+                    "iteration": iteration,
+                    "request_id": usage.request_id,
+                    "kind": "provider-reported",
+                },
+            )
+
         if usage.context_window_tokens is None or usage.input_tokens is None:
             record_metric_unavailable(
                 self.telemetry,
@@ -2480,12 +2507,13 @@ class BaseAgent:
                     "model.provider_reasoning_tokens",
                     "model.provider_context_window_tokens",
                     "model.provider_remaining_context_tokens",
+                    "model.provider_reported_cost",
                 ):
                     record_metric_unavailable(
                         self.telemetry,
                         telemetry_context,
                         metric_id,
-                        "tokens",
+                        "currency" if metric_id == "model.provider_reported_cost" else "tokens",
                         "Selected model adapter did not return provider usage.",
                         source_event_id=profile_event.event_id,
                     )
@@ -2511,6 +2539,7 @@ class BaseAgent:
                 terminal_reason=reason,
                 source_event_id=profile_event.event_id,
             )
+            self.telemetry.commit_metrics(telemetry_context.run_id)
             if self.audit_logs is not None:
                 self.audit_logs.append(
                     telemetry_context.run_id,
@@ -2788,6 +2817,13 @@ def _model_turn_attributes(response: Any) -> dict[str, Any]:
         "gen_ai.usage.input_tokens": usage.input_tokens,
         "gen_ai.usage.output_tokens": usage.output_tokens,
         "gen_ai.response.id": _span_attribute_text(usage.request_id) if usage.request_id else None,
+        "gen_ai.response.model": usage.response_model,
+        "gen_ai.response.finish_reasons": (
+            [usage.finish_reason] if usage.finish_reason is not None else None
+        ),
+        "nailong.usage.reasoning_tokens": usage.reasoning_tokens,
+        "nailong.usage.cached_input_tokens": usage.cached_input_tokens,
+        "nailong.usage.reported_cost": usage.reported_cost,
     }
     return {name: value for name, value in reported.items() if value is not None}
 

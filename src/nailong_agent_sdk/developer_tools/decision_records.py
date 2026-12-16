@@ -36,6 +36,8 @@ class VerificationRecord(StrictModel):
     failure_code: str | None = None
     reference: dict[str, str] | None = None
     problems: list[dict[str, str]] = Field(default_factory=list)
+    occurred_at_utc: str | None = None
+    calibration_sha256: str | None = None
 
 
 class ApprovalRecord(StrictModel):
@@ -132,6 +134,8 @@ def verification_records(run_root: Path, run_id: str) -> list[VerificationRecord
                 failure_code=_text(details.get("failure_code")),
                 reference=_reference(evidence.get("reference")),
                 problems=_problems(evidence.get("problems")),
+                occurred_at_utc=event.occurred_at_utc,
+                calibration_sha256=_calibration(evidence.get("calibration")),
             )
         )
     return found
@@ -201,6 +205,12 @@ def _texts(value: object) -> list[str]:
     if not isinstance(value, list):
         return []
     return [item for item in value if isinstance(item, str)]
+
+
+def _calibration(value: object) -> str | None:
+    if isinstance(value, dict) and isinstance(value.get("sha256"), str):
+        return value["sha256"]
+    return None
 
 
 def _reference(value: object) -> dict[str, str] | None:

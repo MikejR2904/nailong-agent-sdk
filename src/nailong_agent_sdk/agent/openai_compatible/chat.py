@@ -19,12 +19,13 @@ from pydantic import TypeAdapter, ValidationError
 from ...foundations.contracts import AgentTurn, ModelBinding
 from ...foundations.detached import run_detached
 from ...foundations.errors import AgentSdkError, InvalidModelOutputError
-from ...foundations.hashing import estimate_tokens
+from ...foundations.hashing import canonical_hash, estimate_tokens
 from ..cost_model import shared_prefix_tokens
 from ..model import (
     AgentModel,
     ModelCancellationOutcome,
     ModelContext,
+    ModelReasoning,
     ModelReasoningDelta,
     ModelStreamCompleted,
     ModelStreamListener,
@@ -60,6 +61,7 @@ from .transport import (
 
 _AGENT_TURN_ADAPTER: TypeAdapter[AgentTurn] = TypeAdapter(AgentTurn)
 _REASONING_BLOCK = re.compile(r"<(think|thinking|reasoning)>.*?</\1>", re.DOTALL | re.IGNORECASE)
+_REASONING_INNER = re.compile(r"<(think|thinking|reasoning)>(.*?)</\1>", re.DOTALL | re.IGNORECASE)
 PROVIDER_CANCEL_TIMEOUT_SECONDS = 5.0
 _DIAGNOSTIC_TASK_LIMIT = 128
 
@@ -116,6 +118,16 @@ class OpenAICompatibleAgentModel(AgentModel):
         self._cancellations: dict[str, ModelCancellationOutcome] = {}
         self._last_requests: OrderedDict[str, str] = OrderedDict()
         self._diagnostics: OrderedDict[str, RequestDiagnostics] = OrderedDict()
+        self._wire: OrderedDict[str, str] = OrderedDict()
+
+    def wire_request_sha256(self, task_id: str) -> str | None:
+        return self._wire.get(task_id)
+
+    def _remember_wire(self, task_id: str, payload: Mapping[str, Any]) -> None:
+        self._wire[task_id] = canonical_hash(payload)
+        self._wire.move_to_end(task_id)
+        while len(self._wire) > _DIAGNOSTIC_TASK_LIMIT:
+            self._wire.popitem(last=False)
 
     @property
     def tool_mode(self) -> str:
@@ -161,6 +173,7 @@ class OpenAICompatibleAgentModel(AgentModel):
     async def _next_turn_once(self, context: ModelContext) -> ModelTurnResponse:
         binding = self._require_binding(context)
         payload = self._chat_payload(context, binding)
+        self._remember_wire(context.task.id, payload)
         request = {
             "headers": self._endpoint.request_headers(context.trace_parent),
             "payload": payload,
@@ -267,6 +280,7 @@ class OpenAICompatibleAgentModel(AgentModel):
         binding = self._require_binding(context)
         payload = {**self._chat_payload(context, binding), "stream": True}
         payload["stream_options"] = {"include_usage": True}
+        self._remember_wire(context.task.id, payload)
         accumulator = _ChatStreamAccumulator()
         try:
             async for chunk in self._streaming_transport.stream_json(
@@ -305,10 +319,12 @@ class OpenAICompatibleAgentModel(AgentModel):
 
     def _turn_response_from(self, response: Mapping[str, Any]) -> ModelTurnResponse:
         turn = _agent_turn_from_chat_response(response, self._text_answer, self._prompted)
+        usage = _provider_usage(response)
         return ModelTurnResponse(
             turn=turn,
             continuation=self._continuation_from_response(response, turn),
-            usage=_provider_usage(response),
+            usage=usage,
+            reasoning=_reported_reasoning(_chat_message(response), usage),
         )
 
     async def accept_tool_results(
@@ -681,6 +697,45 @@ def _assistant_extra(message: Mapping[str, Any]) -> dict[str, Any]:
     return extra
 
 
+def _reported_reasoning(
+    message: Mapping[str, Any], usage: ProviderUsage | None
+) -> ModelReasoning | None:
+    """What the provider reported as reasoning in a message: its reasoning field, the text of
+    its reasoning details, tagged blocks in the answer; or, when it counted reasoning tokens and
+    returned no text, an opaque marker with the count."""
+
+    field_name, parts = "", []
+    for name in _REASONING_FIELDS:
+        value = message.get(name)
+        if isinstance(value, str) and value.strip():
+            field_name, parts = name, [value]
+            break
+    details = message.get("reasoning_details")
+    if not parts and isinstance(details, list):
+        texts = [
+            item[key]
+            for item in details
+            if isinstance(item, Mapping)
+            for key in ("text", "summary")
+            if isinstance(item.get(key), str) and item[key].strip()
+        ]
+        if texts:
+            field_name, parts = "reasoning_details", texts
+    content = message.get("content")
+    if isinstance(content, str):
+        blocks = [found.group(2).strip() for found in _REASONING_INNER.finditer(content)]
+        blocks = [block for block in blocks if block]
+        if blocks:
+            field_name = field_name or "content"
+            parts = [*parts, *blocks]
+    tokens = usage.reasoning_tokens if usage is not None else None
+    if parts:
+        return ModelReasoning(text="\n\n".join(parts), provider_field=field_name, tokens=tokens)
+    if tokens:
+        return ModelReasoning(text="", kind="opaque", tokens=tokens)
+    return None
+
+
 def _text_event(reasoning: bool, text: str) -> ModelTextDelta | ModelReasoningDelta:
     return ModelReasoningDelta(text=text) if reasoning else ModelTextDelta(text=text)
 
@@ -748,10 +803,14 @@ def _agent_turn_from_chat_response(
                 if found is not None:
                     raw_turn = _normalise_prompted_turn(found)
                     return _validated_turn(raw_turn)
+            wrapped = _first_json_object(content)
+            if isinstance(wrapped, dict) and "type" in wrapped:
+                return _validated_turn(wrapped)
             if text_answer is None:
                 raise InvalidModelOutputError(
                     "OPENAI_COMPATIBLE_RESPONSE_INVALID",
-                    "Model response without tool calls must be a JSON AgentTurn object.",
+                    "Model response without tool calls must be a JSON AgentTurn object: "
+                    f"{error.msg} at character {error.pos}; the reply began {content[:160]!r}.",
                 ) from error
             raw_turn = {"type": "final", "output": text_answer(content.strip())}
         if text_answer is not None and isinstance(raw_turn, dict) and "type" not in raw_turn:
@@ -776,12 +835,18 @@ def _raise_for_incomplete_completion(response: Mapping[str, Any]) -> None:
     choices = response.get("choices")
     first = choices[0] if isinstance(choices, list) and choices else None
     finish_reason = first.get("finish_reason") if isinstance(first, Mapping) else None
+    identity = {
+        key: response[field]
+        for key, field in (("response_id", "id"), ("response_model", "model"))
+        if isinstance(response.get(field), str)
+    } | ({"finish_reason": finish_reason} if isinstance(finish_reason, str) else {})
     if finish_reason == "length":
         raise AgentSdkError(
             "OPENAI_COMPATIBLE_RESPONSE_TRUNCATED",
             'The provider stopped at its output limit (finish_reason "length") before the '
             "turn was complete; raise max_tokens in the model binding parameters or ask for "
             "less output per turn.",
+            identity,
         )
     if finish_reason == "error":
         raw_error = first.get("error") if isinstance(first, Mapping) else None
@@ -793,12 +858,14 @@ def _raise_for_incomplete_completion(response: Mapping[str, Any]) -> None:
         raise AgentSdkError(
             "OPENAI_COMPATIBLE_PROVIDER_ERROR",
             f'The provider ended the turn with finish_reason "error": {detail}',
+            identity,
         )
     if finish_reason == "content_filter":
         raise AgentSdkError(
             "OPENAI_COMPATIBLE_RESPONSE_FILTERED",
             'The provider withheld the response (finish_reason "content_filter"); its content '
             "policy blocked this turn.",
+            identity,
         )
 
 
@@ -860,7 +927,29 @@ def _provider_usage(response: Mapping[str, Any]) -> ProviderUsage | None:
             else None
         ),
         request_id=response.get("id") if isinstance(response.get("id"), str) else None,
+        response_model=response.get("model") if isinstance(response.get("model"), str) else None,
+        finish_reason=_finish_reason_of(response),
+        reported_cost=_optional_cost(raw_usage.get("cost")),
     )
+
+
+def _optional_cost(value: Any) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float) or not value >= 0:
+        raise AgentSdkError(
+            "OPENAI_COMPATIBLE_RESPONSE_INVALID",
+            f"Provider usage cost must be a non-negative number when present, got {value!r}.",
+        )
+    return float(value)
+
+
+def _finish_reason_of(response: Mapping[str, Any]) -> str | None:
+    choices = response.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], Mapping):
+        return None
+    reason = choices[0].get("finish_reason")
+    return reason if isinstance(reason, str) else None
 
 
 def _optional_nonnegative_int(value: Any) -> int | None:
@@ -889,6 +978,7 @@ class _ChatStreamAccumulator:
         self._usage: dict[str, Any] | None = None
         self._finish_reason: str | None = None
         self._splitter = ReasoningSplitter()
+        self._response_model: str | None = None
         self._reasoning_parts: dict[str, list[str]] = {}
         self._reasoning_details: list[Any] = []
 
@@ -911,6 +1001,8 @@ class _ChatStreamAccumulator:
             )
         if isinstance(chunk.get("id"), str):
             self._response_id = chunk["id"]
+        if isinstance(chunk.get("model"), str):
+            self._response_model = chunk["model"]
         raw_usage = chunk.get("usage")
         if isinstance(raw_usage, Mapping):
             self._usage = dict(raw_usage)
@@ -977,18 +1069,20 @@ class _ChatStreamAccumulator:
             spoken = "".join(self._content_parts)
             if spoken.strip():
                 message["content"] = spoken
-            for field_name, parts in self._reasoning_parts.items():
-                message[field_name] = "".join(parts)
-            if self._reasoning_details:
-                message["reasoning_details"] = self._reasoning_details
         else:
             message["content"] = "".join(self._content_parts)
+        for field_name, parts in self._reasoning_parts.items():
+            message[field_name] = "".join(parts)
+        if self._reasoning_details:
+            message["reasoning_details"] = self._reasoning_details
         choice: dict[str, Any] = {"message": message}
         if self._finish_reason is not None:
             choice["finish_reason"] = self._finish_reason
         response: dict[str, Any] = {"choices": [choice]}
         if self._response_id is not None:
             response["id"] = self._response_id
+        if self._response_model is not None:
+            response["model"] = self._response_model
         if self._usage is not None:
             response["usage"] = self._usage
         return response

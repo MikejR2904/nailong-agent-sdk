@@ -20,6 +20,7 @@ from ..model import (
     AgentModel,
     ModelCancellationOutcome,
     ModelContext,
+    ModelReasoning,
     ModelStreamCompleted,
     ModelStreamListener,
     ModelTurnResponse,
@@ -304,7 +305,12 @@ class AnthropicMessagesAgentModel(AgentModel):
                 provider=self._provider,
                 state={"assistant_content": content, "tool_results": []},
             )
-        return ModelTurnResponse(turn=turn, continuation=continuation, usage=_usage(response))
+        return ModelTurnResponse(
+            turn=turn,
+            continuation=continuation,
+            usage=_usage(response),
+            reasoning=_reported_reasoning(content),
+        )
 
 
 def _content_blocks(response: Mapping[str, Any]) -> list[Any]:
@@ -415,6 +421,31 @@ def _json_turn(text: str) -> dict[str, Any]:
     return decoded
 
 
+def _reported_reasoning(content: Sequence[Any]) -> ModelReasoning | None:
+    """The thinking blocks of a response: their text, and how many came back encrypted."""
+
+    texts = [
+        block["thinking"]
+        for block in content
+        if isinstance(block, Mapping)
+        and block.get("type") == "thinking"
+        and isinstance(block.get("thinking"), str)
+        and block["thinking"].strip()
+    ]
+    withheld = sum(
+        1
+        for block in content
+        if isinstance(block, Mapping) and block.get("type") == "redacted_thinking"
+    )
+    if texts:
+        return ModelReasoning(text="\n\n".join(texts), provider_field="thinking", withheld=withheld)
+    if withheld:
+        return ModelReasoning(
+            text="", kind="opaque", provider_field="redacted_thinking", withheld=withheld
+        )
+    return None
+
+
 def _usage(response: Mapping[str, Any]) -> ProviderUsage | None:
     raw = response.get("usage")
     if not isinstance(raw, Mapping):
@@ -433,6 +464,10 @@ def _usage(response: Mapping[str, Any]) -> ProviderUsage | None:
         output_tokens=_counter(raw, "output_tokens"),
         cached_input_tokens=cache_read,
         request_id=request_id if isinstance(request_id, str) else None,
+        response_model=response.get("model") if isinstance(response.get("model"), str) else None,
+        finish_reason=(
+            response.get("stop_reason") if isinstance(response.get("stop_reason"), str) else None
+        ),
     )
 
 

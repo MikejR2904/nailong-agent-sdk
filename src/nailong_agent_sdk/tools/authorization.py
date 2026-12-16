@@ -184,13 +184,30 @@ class CapabilityToolAuthorizer:
         capability = registered.capability
         arguments = context.call.arguments
         single_use = capability in scope.single_use_capabilities
-        required, features = self._required(registered, tool, arguments)
+        guard = getattr(scope, "delegation", None)
+        if guard is not None:
+            held = _targets_of(registered)
+            problem = guard.admit(
+                tool=tool.name,
+                capability=capability,
+                side_effect=registered.side_effect.value,
+                paths=requested_paths(held, arguments),
+                paths_known=bool(held),
+            )
+            if problem is not None:
+                return self._denied(tool, context, capability, problem, None)
+        required, features = self._required(registered, tool, arguments, context.call.id)
+        if guard is not None:
+            required = guard.raised(required, registered.side_effect.value)
         binding = self._binding(
             registered.side_effect, single_use or (required is not None and required.bind_content)
         )
         targets = _targets_of(registered)
         digest = binding_digest(binding, tool.name, arguments, targets)
         approval = self._approval_for(capability, digest)
+        approval = self._planned(
+            approval, registered, tool, arguments, capability, digest, required
+        )
         foreign = self._foreign(approval)
         if foreign is not None:
             return self._denied(tool, context, capability, foreign, approval)
@@ -271,8 +288,51 @@ class CapabilityToolAuthorizer:
             )
         return self._denied(tool, context, capability, decision.reason, approval)
 
+    def _planned(
+        self,
+        approval: ApprovalRequest | None,
+        registered: RegisteredToolLike,
+        tool: ToolDefinition,
+        arguments: dict[str, Any],
+        capability: str,
+        digest: str | None,
+        required: Requirement | None,
+    ) -> ApprovalRequest | None:
+        plan = getattr(self._scope, "approval_plan", None)
+        if plan is None or registered.side_effect is SideEffectClass.READ_ONLY:
+            return approval
+        if (
+            approval is not None
+            and approval.status is ApprovalStatus.APPROVED
+            and self._gap(approval, required) is None
+        ):
+            return approval
+        scope = self._scope
+        targets = _targets_of(registered)
+        granted = plan.admit(
+            scope.approvals,
+            run_id=scope.run_id,
+            node_id=scope.node_id,
+            tool=tool.name,
+            capability=capability,
+            arguments=arguments,
+            paths=requested_paths(targets, arguments),
+            paths_known=bool(targets),
+            digest=digest,
+            required_class=None if required is None else required.cls.value,
+            required_rule=None if required is None else required.rule_id,
+            required_approvers=(
+                None if required is None or required.approvers is None else list(required.approvers)
+            ),
+        )
+        return approval if granted is None else granted
+
     def _required(
-        self, registered: RegisteredToolLike, tool: ToolDefinition, arguments: dict[str, Any]
+        self,
+        registered: RegisteredToolLike,
+        tool: ToolDefinition,
+        arguments: dict[str, Any],
+        call_id: str = "",
     ) -> tuple[Requirement | None, CallFeatures | None]:
         policy = self._scope.authorization_policy
         if policy is None or registered.side_effect is SideEffectClass.READ_ONLY:
@@ -286,6 +346,7 @@ class CapabilityToolAuthorizer:
             arguments=arguments,
             paths_known=bool(targets),
             role=self._scope.role,
+            call_id=call_id,
         )
         return policy.required_for(features), features
 

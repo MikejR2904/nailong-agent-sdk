@@ -5,17 +5,23 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
+import importlib
 import json
 import os
 import sqlite3
 import sys
 import urllib.parse
 from collections.abc import Callable, Mapping
+from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
+from typing import Any, cast
 
 import yaml
 
-from ..agent.evidence_profile import EvidenceProfile, EvidenceSettings
+from ..agent.evidence_profile import EvidenceProfile, EvidenceSettings, triage
+from ..agent.model_replay import load_recorded_run, measure_fidelity
 from ..agent.retention import (
     RetentionPolicy,
     export_tombstone_anchor,
@@ -24,9 +30,20 @@ from ..agent.retention import (
     verify_tombstone_anchor,
 )
 from ..agent.retention_inventory import DEFAULT_MAX_ITEMS, inventory_run_root
+from ..agent.verifier_calibration import (
+    CalibrationOutcome,
+    CalibrationRegistry,
+    CalibrationRequirements,
+    GoldItem,
+    VerifierOutcome,
+    calibrate_verifier,
+    calibration_problems,
+    fit_panel,
+)
 from ..foundations.errors import AgentSdkError
 from ..foundations.suffix_search import SuffixStrategy
 from ..observability.audit_log import AuditTranscriptStore
+from ..observability.cosigning import CosigningWitness, cosign_run, verify_cosignatures
 from ..observability.ed25519 import Ed25519Signer
 from ..observability.keyring import KeyRing
 from ..observability.otlp import (
@@ -37,31 +54,65 @@ from ..observability.otlp import (
     export_runs,
     preview_export,
 )
+from ..observability.otlp_evidence import export_evidence
 from ..observability.run_checkpoints import (
     HmacSha256Signer,
     check_run_heads,
     checkpoint_path,
     export_run_head_checkpoint,
 )
+from ..observability.sinks import FileCheckpointSink
 from ..observability.telemetry_store import TelemetryStore
 from ..observability.trace_context import graph_run_trace_id
+from ..observability.transparency import STORES, run_hashes, tree_head_name
 from ..state.run_state_store import RunStateStore
+from ..tools.approval_canary import (
+    DEFAULT_BUCKET_EDGES,
+    attention_report,
+    canary_outcomes,
+)
+from ..tools.approval_plan import ApprovalPlan, render_plan, rendered_sha256
 from ..tools.artifacts import ArtifactStore
+from ..tools.delegation_receipts import DelegationReceipt, verify_chain
 from ..tools.policy import SideEffectClass
+from ..tools.requirement_support import load_frozen_catalog
+from .assumption_audit import (
+    ModelExtractor,
+    PanelCandidate,
+    RuleExtractor,
+    audit_run,
+    estimate_families,
+    proposals_from_audit,
+    rework_plan,
+)
+from .assumption_bench import BenchSpec, TaskResult, build_tasks, score_bench
+from .assumption_extractors import ReasoningCueExtractor, StructuralExtractor
 from .attribute_defect import attribute_defect, content_check
 from .attribute_failure import attribute_failure
 from .attribute_result import attribute_result_defect, result_check
 from .attribute_root_cause import attribute_root_cause, text_checks
 from .catalog import build_public_api_catalog, write_public_api_catalog
+from .decision_sampling import sample_decision
 from .decision_trace import verify_decisions
 from .diagnose import diagnose_run
 from .inspect import inspect_run, verify_project_evidence
+from .matcher_calibration import (
+    LabelledPair,
+    MatcherCalibration,
+    calibrate_matcher,
+    pairs_from_bench,
+)
 from .model_record import verify_model_record
+from .prov_export import check_prov, export_prov
 from .quality import RuffUnavailableError, check_source_quality
+from .reasoning_retention import ReasoningRetentionPolicy, prune_reasoning
+from .reasoning_trace import locate_text, show_reasoning
+from .replay_repair import ReplayPlan, assess_replay_repair, turn_of_call
 from .requirement_trace import ApprovedAssumption, verify_requirements
 from .state_repair import StateGate, assess_state_repairs
 from .trace_artifacts import DEFAULT_MAX_DEPTH as DEFAULT_TRACE_DEPTH
 from .trace_artifacts import trace_artifact, verify_traceability
+from .trail import TrailPrediction, judge_trace, load_annotation, load_trace, run_trace, score_trail
 from .validate import supported_contract_types, validate_contract_file
 
 EXIT_OK = 0
@@ -97,7 +148,34 @@ def main(argv: list[str] | None = None) -> int:
         "verify-requirements": lambda: _verify_requirements(arguments),
         "verify-decisions": lambda: _verify_decisions(arguments),
         "assess-repairs": lambda: _assess_repairs(arguments),
+        "assess-replay-repair": lambda: asyncio.run(_assess_replay_repair(arguments)),
         "verify-model-record": lambda: verify_model_record(arguments.run_root, arguments.run_id),
+        "show-reasoning": lambda: show_reasoning(
+            arguments.run_root,
+            arguments.run_id,
+            turn=arguments.turn,
+            include_text=not arguments.no_text,
+        ),
+        "prune-reasoning": lambda: _prune_reasoning(arguments),
+        "calibrate-verifier": lambda: _calibrate_verifier(arguments),
+        "approver-report": lambda: _approver_report(arguments),
+        "audit-assumptions": lambda: _audit_assumptions(arguments),
+        "rework-plan": lambda: rework_plan(
+            arguments.run_root, arguments.workspace, arguments.run_id, arguments.assumption_id
+        ),
+        "sample-decision": lambda: asyncio.run(_sample_decision(arguments)),
+        "export-prov": lambda: _export_prov(arguments),
+        "cosign-run": lambda: _cosign_run(arguments),
+        "verify-cosignatures": lambda: _verify_cosignatures(arguments),
+        "estimate-extractor-families": lambda: _estimate_families(arguments),
+        "calibrate-matcher": lambda: _calibrate_matcher(arguments),
+        "judge-trail": lambda: _judge_trail(arguments),
+        "score-trail": lambda: _score_trail(arguments),
+        "build-assumption-bench": lambda: _build_assumption_bench(arguments),
+        "score-assumption-bench": lambda: _score_assumption_bench(arguments),
+        "verify-delegation": lambda: _verify_delegation(arguments),
+        "plan-view": lambda: _plan_view(arguments),
+        "locate-text": lambda: locate_text(arguments.run_root, arguments.run_id, arguments.needle),
         "verify-evidence": lambda: _verify_evidence(arguments),
         "quality": lambda: _quality(arguments),
         "prune-runs": lambda: _prune_runs(arguments),
@@ -106,6 +184,7 @@ def main(argv: list[str] | None = None) -> int:
         "verify-tombstones": lambda: _verify_tombstones(arguments),
         "vacuum-telemetry": lambda: _vacuum_telemetry(arguments),
         "export-otlp": lambda: _export_otlp(arguments),
+        "export-otlp-evidence": lambda: _export_otlp_evidence(arguments),
         "authority-matrix": lambda: _authority_matrix(),
         "checkpoint-run": lambda: _checkpoint_run(arguments),
         "verify-checkpoints": lambda: _verify_checkpoints(arguments),
@@ -212,6 +291,320 @@ def _parser() -> argparse.ArgumentParser:
     )
     model_record.add_argument("run_root", type=Path)
     model_record.add_argument("run_id")
+
+    reasoning = subparsers.add_parser(
+        "show-reasoning",
+        help="Print the reasoning the provider reported for each recorded turn of a run (or "
+        "one turn), with its state: reported, opaque, not recorded, or its body removed or "
+        "changed; reads only.",
+    )
+    reasoning.add_argument("run_root", type=Path)
+    reasoning.add_argument("run_id")
+    reasoning.add_argument("--turn", type=int, default=None)
+    reasoning.add_argument("--no-text", action="store_true", help="List the turns without text.")
+
+    attention = subparsers.add_parser(
+        "approver-report",
+        help="Each approver's catch rate on the decoy requests shown to them, overall and by how "
+        "many prompts they had already answered, with intervals, and whether it declines; reads "
+        "only.",
+    )
+    attention.add_argument("run_root", type=Path)
+    attention.add_argument("run_id")
+    attention.add_argument(
+        "--bucket-edge",
+        action="append",
+        dest="bucket_edges",
+        type=int,
+        help="The last prompt position of a bucket (repeatable). Default 10, 25 and 50.",
+    )
+
+    cosign = subparsers.add_parser(
+        "cosign-run",
+        help="Sign the current head of a run's telemetry and audit ledgers with the log key and "
+        "have each witness cosign it, keeping the cosignatures in --store. A witness cosigns only "
+        "a head that is the same as, or extends with a proof, the last it cosigned; a refusal "
+        "is printed and the command exits 1.",
+    )
+    cosign.add_argument("run_root", type=Path)
+    cosign.add_argument("run_id")
+    cosign.add_argument("--log-key-file", type=Path, required=True)
+    cosign.add_argument("--log-signer-id", default="log")
+    cosign.add_argument(
+        "--witness",
+        action="append",
+        default=[],
+        required=True,
+        metavar="ID=KEYFILE",
+        help="A witness: its id and the file holding its Ed25519 private key (repeatable).",
+    )
+    cosign.add_argument(
+        "--witness-state",
+        type=Path,
+        required=True,
+        help="Where witnesses remember what they cosigned; one folder per witness id.",
+    )
+    cosign.add_argument("--store", type=Path, required=True, help="Where cosignatures are kept.")
+
+    cosigned = subparsers.add_parser(
+        "verify-cosignatures",
+        help="Check that --required distinct witnesses cosigned a prefix of each of a run's "
+        "ledgers and that the prefix is still the ledger's. Exits 1 if not.",
+    )
+    cosigned.add_argument("run_root", type=Path)
+    cosigned.add_argument("run_id")
+    cosigned.add_argument("--store", type=Path, required=True)
+    cosigned.add_argument("--keyring", type=Path, required=True, help="The witnesses' keys.")
+    cosigned.add_argument("--required", type=int, default=2)
+
+    prov = subparsers.add_parser(
+        "export-prov",
+        help="Write a run's provenance as W3C PROV-JSON: model turns, tool calls, artifact "
+        "versions, approvals with who decided them, and the delegation chain as actedOnBehalfOf. "
+        "Exits 1 if the document names something it does not define.",
+    )
+    prov.add_argument("run_root", type=Path)
+    prov.add_argument("run_id")
+    prov.add_argument(
+        "--workspace", type=Path, help="Where the run kept its artifacts; omit to leave them out."
+    )
+    prov.add_argument("--out", type=Path, help="Write the document here instead of printing it.")
+
+    judge = subparsers.add_parser(
+        "judge-trail",
+        help="Ask a model about each span of a TRAIL trace (or of a recorded run, with --run-root "
+        "and a run id as TRACE) and write what it found. --ask is MODULE:ATTRIBUTE, a function "
+        "from a prompt to text, so this calls whatever model that code uses.",
+    )
+    judge.add_argument("trace", help="A trace file, or a run id with --run-root.")
+    judge.add_argument("--run-root", type=Path)
+    judge.add_argument("--ask", required=True, metavar="MODULE:ATTRIBUTE")
+    judge.add_argument("--category", action="append", required=True, dest="categories")
+
+    scored = subparsers.add_parser(
+        "score-trail",
+        help="Score predictions against TRAIL annotations: location accuracy, joint accuracy and "
+        "category-weighted F1. GOLD is a directory of annotation files; PREDICTIONS is a JSON list "
+        "of what judge-trail wrote.",
+    )
+    scored.add_argument("gold", type=Path)
+    scored.add_argument("predictions", type=Path)
+
+    families = subparsers.add_parser(
+        "estimate-extractor-families",
+        help="Group extractors whose findings coincide too often to count as independent. "
+        "PANELS is a JSON list of panels, each a list of what run_panel returned on a task that "
+        "states everything, so every finding is a false alarm. Prints name to family.",
+    )
+    families.add_argument("panels", type=Path)
+    families.add_argument("--agreement", type=float, default=0.5)
+    families.add_argument("--min-findings", type=int, default=5)
+
+    calibrate = subparsers.add_parser(
+        "calibrate-matcher",
+        help="Choose the audit's word-share thresholds from labelled pairs of texts, either a "
+        "--pairs file or the results of an assumption benchmark (--spec and --results).",
+    )
+    calibrate.add_argument("--pairs", type=Path, help="A JSON list of labelled pairs.")
+    calibrate.add_argument("--spec", type=Path)
+    calibrate.add_argument("--results", type=Path)
+    calibrate.add_argument("--min-precision", type=float)
+    calibrate.add_argument("--min-per-class", type=int, default=20)
+    calibrate.add_argument("--out", type=Path, help="Write the record here as well.")
+
+    audit = subparsers.add_parser(
+        "audit-assumptions",
+        help="List the choices a run's output makes that nothing it was given states, found by a "
+        "deterministic extractor and any model extractors you name, and compare them with the "
+        "assumptions the agent declared. Each --ask is MODULE:ATTRIBUTE, a function from a "
+        "prompt to text, so this command calls whatever model that code uses.",
+    )
+    audit.add_argument("run_root", type=Path)
+    audit.add_argument("workspace", type=Path)
+    audit.add_argument("run_id")
+    audit.add_argument("--request", type=Path, required=True, help="The text of the request.")
+    audit.add_argument("--given", type=Path, action="append", default=[], help="An input file.")
+    audit.add_argument("--ask", action="append", default=[], metavar="MODULE:ATTRIBUTE")
+    audit.add_argument("--include-numbers", action="store_true")
+    audit.add_argument(
+        "--family",
+        action="append",
+        default=[],
+        metavar="NAME=FAMILY",
+        help="Put an extractor in a family; extractors of one family count once toward the "
+        "consensus. An extractor named only by --ask is its own family.",
+    )
+    audit.add_argument(
+        "--structure",
+        action="store_true",
+        help="Add an extractor for fields and columns that nothing the agent was given mentions.",
+    )
+    audit.add_argument(
+        "--reasoning",
+        action="store_true",
+        help="Add an extractor over the sentences of the run's recorded reasoning that say the "
+        "agent is assuming, defaulting or guessing.",
+    )
+    audit.add_argument(
+        "--calibration",
+        type=Path,
+        help="A record made by calibrate-matcher; its thresholds are used and its digest reported.",
+    )
+    audit.add_argument(
+        "--without-catalog",
+        action="store_true",
+        help="Do not count the frozen catalog's stated requirements as given.",
+    )
+    audit.add_argument("--consensus", type=int, default=2)
+    audit.add_argument("--threshold", type=float, default=0.5)
+    audit.add_argument(
+        "--propose", action="store_true", help="Also print the open questions it suggests."
+    )
+
+    rework = subparsers.add_parser(
+        "rework-plan",
+        help="For a declared assumption, list the atoms and artifacts that depend on it and the "
+        "call to cut before when running the task again with it changed. Reads only.",
+    )
+    rework.add_argument("run_root", type=Path)
+    rework.add_argument("workspace", type=Path)
+    rework.add_argument("run_id")
+    rework.add_argument("assumption_id")
+
+    sampling = subparsers.add_parser(
+        "sample-decision",
+        help="Give one recorded turn's request to a model several times and report which "
+        "arguments of its calls varied. --model is MODULE:ATTRIBUTE, a model or a function that "
+        "returns one, so this command calls whatever model that code uses.",
+    )
+    sampling.add_argument("run_root", type=Path)
+    sampling.add_argument("run_id")
+    sampling.add_argument("--turn", type=int, required=True)
+    sampling.add_argument("--model", required=True, metavar="MODULE:ATTRIBUTE")
+    sampling.add_argument("-k", "--samples", type=int, default=5)
+
+    bench_build = subparsers.add_parser(
+        "build-assumption-bench",
+        help="Make the tasks of an assumption benchmark from a specification of separate facts: "
+        "one with each fact left out and one with none. Writes JSON.",
+    )
+    bench_build.add_argument("spec", type=Path)
+    bench_build.add_argument("--out", type=Path, required=True)
+    bench_build.add_argument("--no-control", action="store_true")
+
+    bench_score = subparsers.add_parser(
+        "score-assumption-bench",
+        help="Score runs of those tasks: how often the agent declared and the panel found the "
+        "left-out fact, and how often the panel raised an alarm on the fully specified task.",
+    )
+    bench_score.add_argument("spec", type=Path)
+    bench_score.add_argument("results", type=Path, help="JSON list of task results.")
+
+    delegation = subparsers.add_parser(
+        "verify-delegation",
+        help="Check a delegation chain offline against the keys of the organisations you trust: "
+        "every signature, link and narrowing, the time windows and a revocation list. Exits 1 "
+        "when it does not hold.",
+    )
+    delegation.add_argument("chain", type=Path, help="JSON list of receipts, root first.")
+    delegation.add_argument("keyring", type=Path, help="JSON key ring of trusted keys.")
+    delegation.add_argument("--at", help="ISO 8601 time to check the windows at. Default: now.")
+    delegation.add_argument(
+        "--revoked", action="append", default=[], metavar="DIGEST", help="A revoked receipt."
+    )
+
+    plan_view = subparsers.add_parser(
+        "plan-view",
+        help="Print the text an approver is shown for a plan and the digests they approve and "
+        "sign: the plan's and the text's. Reads only.",
+    )
+    plan_view.add_argument("plan", type=Path, help="JSON ApprovalPlan.")
+
+    calibrating = subparsers.add_parser(
+        "calibrate-verifier",
+        help="Build the calibration record of a verifier from labelled items and what the "
+        "verifier said about them: the raters' agreement, false accepts and rejects with "
+        "intervals, test-retest agreement and score calibration. Exits 1 when the record does not "
+        "meet the requirements file. Stores and signs the record when asked.",
+    )
+    calibrating.add_argument("gold", type=Path, help="JSON list of GoldItem.")
+    calibrating.add_argument("outcomes", type=Path, help="JSON list of VerifierOutcome.")
+    calibrating.add_argument("requirements", type=Path, help="JSON CalibrationRequirements.")
+    calibrating.add_argument("--verifier-id", required=True)
+    calibrating.add_argument("--subject-sha256", required=True)
+    calibrating.add_argument("--panel", type=Path, help="JSON map of verifier id to outcomes.")
+    calibrating.add_argument("--max-false-accept", type=float, default=None)
+    calibrating.add_argument("--resamples", type=int, default=1000)
+    calibrating.add_argument("--seed", type=int, default=0)
+    calibrating.add_argument("--out", type=Path, help="Directory to store the record in.")
+    calibrating.add_argument("--signing-key-file", type=Path)
+    calibrating.add_argument("--signer-id", default="calibrator")
+
+    pruning = subparsers.add_parser(
+        "prune-reasoning",
+        help="Remove the reasoning bodies of a finished run that nothing is likely to need, "
+        "recording each removal in the ledger; a dry run unless --apply is given. A run that did "
+        "not finish cleanly, or whose model record does not verify, is left alone.",
+    )
+    pruning.add_argument("run_root", type=Path)
+    pruning.add_argument("run_id")
+    pruning.add_argument("--apply", action="store_true", help="Remove the bodies.")
+    pruning.add_argument("--older-than-seconds", type=float, default=0.0)
+    pruning.add_argument("--keep-first", type=int, default=0, help="Turns kept at the start.")
+    pruning.add_argument("--keep-last", type=int, default=1, help="Turns kept at the end.")
+    pruning.add_argument(
+        "--keep-tool",
+        action="append",
+        dest="keep_tools",
+        metavar="TOOL",
+        help="Keep the turns that call this tool (repeatable; replaces the declaration tools).",
+    )
+    pruning.add_argument(
+        "--include-failed-runs",
+        action="store_true",
+        help="Also prune a run that did not finish cleanly.",
+    )
+    pruning.add_argument("--excerpt-chars", type=int, default=400)
+
+    locate = subparsers.add_parser(
+        "locate-text",
+        help="Find where a text first occurs in what the model was shown, what it reasoned and "
+        "what it answered, to tell an input from something the model introduced; reads only.",
+    )
+    locate.add_argument("run_root", type=Path)
+    locate.add_argument("run_id")
+    locate.add_argument("needle")
+
+    replay = subparsers.add_parser(
+        "assess-replay-repair",
+        help="Run a recorded run again to a cut with and without a change and compare how often "
+        "each passes a gate. The plan names Python code (module:attribute, a ReplayPlan or a "
+        "function that returns one) that runs the task, supplies the live model, the gate and "
+        "the change, so this command runs the code you point it at, and calls whatever model "
+        "that code uses.",
+    )
+    replay.add_argument("run_root", type=Path)
+    replay.add_argument("run_id")
+    replay.add_argument("--plan", required=True, metavar="MODULE:ATTRIBUTE")
+    where = replay.add_mutually_exclusive_group(required=True)
+    where.add_argument(
+        "--cut", type=int, help="The model turn from which the live model takes over."
+    )
+    where.add_argument(
+        "--cut-before-call",
+        metavar="CALL_ID",
+        help="Cut at the turn whose response made this tool call.",
+    )
+    replay.add_argument(
+        "--source-workspace",
+        type=Path,
+        help="The workspace the recorded run wrote, so tool results before the cut are served "
+        "from the journal and the workspace is rebuilt at the cut.",
+    )
+    replay.add_argument("--repeats", type=int, default=5)
+    replay.add_argument("--fidelity-repeats", type=int, default=3)
+    replay.add_argument("--fidelity-threshold", type=float, default=0.8)
+    replay.add_argument("--allow-effects", action="store_true")
 
     repairs = subparsers.add_parser(
         "assess-repairs",
@@ -516,6 +909,39 @@ def _parser() -> argparse.ArgumentParser:
         help="Build the requests and report what would be sent without contacting the collector.",
     )
 
+    evidence_export = subparsers.add_parser(
+        "export-otlp-evidence",
+        help="Send what proves a run (its audit transcript, its signed checkpoints and the "
+        "integrity verdict the evidence profile reaches) to an OTLP/HTTP collector as log "
+        "records, so a monitoring system can alert on a run that fails its evidence. Reads the "
+        "run root and the profile only.",
+    )
+    evidence_export.add_argument("run_root", type=Path)
+    evidence_export.add_argument(
+        "profile", type=Path, help="The evidence profile JSON the run was recorded under."
+    )
+    evidence_export.add_argument("--run-id", action="append", default=[], dest="run_ids")
+    evidence_export.add_argument("--endpoint")
+    evidence_export.add_argument("--header", action="append", default=[], metavar="NAME=VALUE")
+    evidence_export.add_argument("--timeout-seconds", type=float, default=10.0)
+    evidence_export.add_argument("--gzip", action="store_true")
+    evidence_export.add_argument(
+        "--ledger",
+        type=Path,
+        help="File that remembers what was sent; default <run-root>/.otlp-evidence-ledger.json.",
+    )
+    evidence_export.add_argument("--no-ledger", action="store_true")
+    evidence_export.add_argument(
+        "--no-audit-entries",
+        action="store_true",
+        help="Send only the checkpoints and the verdict, not the audit transcript.",
+    )
+    evidence_export.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Build the requests and report how many records would be sent, sending nothing.",
+    )
+
     subparsers.add_parser(
         "authority-matrix",
         help="Print who may perform each project-state transition and MCP operation, read "
@@ -605,6 +1031,13 @@ def _parser() -> argparse.ArgumentParser:
     evidence.add_argument("run_root", type=Path)
     evidence.add_argument("run_id")
     evidence.add_argument(
+        "--triage",
+        action="store_true",
+        help="Print the findings grouped into incidents in the order to act on them, each with "
+        "the standing of every pass (verified, not applicable, unconfigured, tolerated, "
+        "unsupported). The exit status is the same as without it.",
+    )
+    evidence.add_argument(
         "profile",
         type=Path,
         help="Evidence profile JSON; tokens are read from the environment variables it names.",
@@ -671,6 +1104,57 @@ def _verify_decisions(arguments: argparse.Namespace) -> object:
         SideEffectClass(arguments.required_from) if arguments.required_from is not None else None
     )
     return verify_decisions(arguments.run_root, arguments.run_id, required_from=required)
+
+
+async def _assess_replay_repair(arguments: argparse.Namespace) -> object:
+    plan = _load_plan(arguments.plan)
+    recorded = load_recorded_run(arguments.run_root, arguments.run_id)
+    if not recorded:
+        raise ValueError(f'No model turn was recorded for run "{arguments.run_id}".')
+    cut = arguments.cut
+    if arguments.cut_before_call is not None:
+        cut = turn_of_call(recorded, arguments.cut_before_call)
+        if cut is None:
+            raise ValueError(f'No recorded turn made call "{arguments.cut_before_call}".')
+    fidelity = await measure_fidelity(
+        arguments.run_id,
+        recorded,
+        plan.live_model(),
+        repeats=arguments.fidelity_repeats,
+        threshold=arguments.fidelity_threshold,
+    )
+    report = await assess_replay_repair(
+        arguments.run_root,
+        arguments.run_id,
+        runner=plan.runner,
+        live_model=plan.live_model,
+        gate=plan.gate,
+        intervene=plan.intervene,
+        cut=cut,
+        fidelity=fidelity,
+        repeats=arguments.repeats,
+        allow_effects=arguments.allow_effects,
+        side_effects=plan.side_effects,
+        source_workspace=arguments.source_workspace,
+        workspace_of=plan.workspace_of,
+    )
+    return {"fidelity": fidelity.model_dump(mode="json"), "replay": report.model_dump(mode="json")}
+
+
+def _load_plan(spec: str) -> ReplayPlan:
+    module_name, separator, attribute = spec.partition(":")
+    if not separator or not module_name or not attribute:
+        raise ValueError(f'--plan must be MODULE:ATTRIBUTE, got "{spec}".')
+    try:
+        found = getattr(importlib.import_module(module_name), attribute)
+    except (ImportError, AttributeError) as error:
+        raise ValueError(
+            f'--plan "{spec}" cannot be loaded: {type(error).__name__}: {error}'
+        ) from error
+    plan = found() if callable(found) and not isinstance(found, ReplayPlan) else found
+    if not isinstance(plan, ReplayPlan):
+        raise ValueError(f'--plan "{spec}" gave {type(plan).__name__}, not a ReplayPlan.')
+    return plan
 
 
 def _assess_repairs(arguments: argparse.Namespace) -> object:
@@ -891,6 +1375,82 @@ def _export_otlp(arguments: argparse.Namespace) -> object:
         store.close()
 
 
+class _CountingExporter:
+    """Stands in for the exporter on a dry run: it keeps what it is given and sends nothing."""
+
+    base_url = "dry-run://collector"
+
+    def __init__(self) -> None:
+        self.requests = 0
+        self.records = 0
+
+    def send(self, signal: str, payload: dict[str, Any]) -> None:
+        self.requests += 1
+        for resource in payload.get("resourceLogs", []):
+            for block in resource.get("scopeLogs", []):
+                self.records += len(block.get("logRecords", []))
+
+
+def _export_otlp_evidence(arguments: argparse.Namespace) -> object:
+    if not arguments.run_ids:
+        raise ValueError("Name what to export with --run-id.")
+    profile = EvidenceProfile(EvidenceSettings.load(arguments.profile))
+    checkpointer = profile.checkpointer()
+    telemetry = TelemetryStore(arguments.run_root, read_only=True)
+    audit = AuditTranscriptStore(arguments.run_root, read_only=True)
+    try:
+        if arguments.dry_run:
+            counting = _CountingExporter()
+            report = export_evidence(
+                telemetry,
+                audit,
+                arguments.run_ids,
+                cast(Any, counting),
+                checkpointer,
+                arguments.run_root,
+                audit_entries=not arguments.no_audit_entries,
+            )
+            return {
+                "dry_run": True,
+                "requests": counting.requests,
+                "records": counting.records,
+                "report": asdict(report),
+            }
+        endpoint = arguments.endpoint or os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
+        if not endpoint:
+            raise ValueError("Give --endpoint or set OTEL_EXPORTER_OTLP_ENDPOINT.")
+        headers = _headers(os.environ.get("OTEL_EXPORTER_OTLP_HEADERS", "").split(","))
+        headers.update(_headers(arguments.header))
+        exporter = OtlpHttpExporter(
+            endpoint,
+            headers=headers,
+            timeout_seconds=arguments.timeout_seconds,
+            compress=arguments.gzip,
+        )
+        ledger = (
+            None
+            if arguments.no_ledger
+            else OtlpExportLedger(
+                arguments.ledger or arguments.run_root / ".otlp-evidence-ledger.json"
+            )
+        )
+        return asdict(
+            export_evidence(
+                telemetry,
+                audit,
+                arguments.run_ids,
+                exporter,
+                checkpointer,
+                arguments.run_root,
+                ledger=ledger,
+                audit_entries=not arguments.no_audit_entries,
+            )
+        )
+    finally:
+        audit.close()
+        telemetry.close()
+
+
 def _graph_dependencies(
     run_root: Path, graph_run_ids: list[str]
 ) -> dict[str, dict[str, list[str]]]:
@@ -1009,7 +1569,8 @@ def _verify_run_evidence(arguments: argparse.Namespace) -> object:
     telemetry = TelemetryStore(arguments.run_root, read_only=True)
     audit = AuditTranscriptStore(arguments.run_root, read_only=True)
     try:
-        return profile.verify_stores(arguments.run_root, telemetry, audit, arguments.run_id)
+        report = profile.verify_stores(arguments.run_root, telemetry, audit, arguments.run_id)
+        return triage(report) if arguments.triage else report
     finally:
         telemetry.close()
         audit.close()
@@ -1032,6 +1593,325 @@ _VERDICT_FIELDS = (
     "verified",
     "clean",
 )
+
+
+def _prune_reasoning(arguments: argparse.Namespace) -> object:
+    policy = ReasoningRetentionPolicy(
+        older_than_seconds=arguments.older_than_seconds,
+        keep_first_turns=arguments.keep_first,
+        keep_last_turns=arguments.keep_last,
+        **({"keep_tools": arguments.keep_tools} if arguments.keep_tools else {}),
+        keep_failed_runs=not arguments.include_failed_runs,
+        excerpt_chars=arguments.excerpt_chars,
+    )
+    return prune_reasoning(arguments.run_root, arguments.run_id, policy, apply=arguments.apply)
+
+
+def _calibrate_verifier(arguments: argparse.Namespace) -> object:
+    gold = [GoldItem.model_validate(item) for item in _read_json_list(arguments.gold)]
+    outcomes = [
+        VerifierOutcome.model_validate(item) for item in _read_json_list(arguments.outcomes)
+    ]
+    requirements = CalibrationRequirements.model_validate_json(
+        arguments.requirements.read_text(encoding="utf-8")
+    )
+    panel = None
+    if arguments.panel is not None:
+        raw = json.loads(arguments.panel.read_text(encoding="utf-8"))
+        panel = fit_panel(
+            gold,
+            {
+                name: [VerifierOutcome.model_validate(item) for item in items]
+                for name, items in raw.items()
+            },
+        )
+    record = calibrate_verifier(
+        arguments.verifier_id,
+        arguments.subject_sha256,
+        gold,
+        outcomes,
+        resamples=arguments.resamples,
+        seed=arguments.seed,
+        max_false_accept=arguments.max_false_accept,
+        panel=panel,
+    )
+    if arguments.signing_key_file is not None:
+        key = arguments.signing_key_file.read_text(encoding="utf-8").strip()
+        record = record.signed_by(Ed25519Signer(key, signer_id=arguments.signer_id))
+    problems = calibration_problems(
+        record,
+        requirements,
+        verifier_id=arguments.verifier_id,
+        subject_sha256=arguments.subject_sha256,
+    )
+    stored = None
+    if arguments.out is not None:
+        CalibrationRegistry(arguments.out).put(record)
+        stored = str(arguments.out)
+    return CalibrationOutcome(
+        ok=not problems, problems=problems, digest=record.digest, stored_in=stored, record=record
+    )
+
+
+def _approver_report(arguments: argparse.Namespace) -> object:
+    edges = tuple(arguments.bucket_edges) if arguments.bucket_edges else DEFAULT_BUCKET_EDGES
+    return attention_report(
+        canary_outcomes(arguments.run_root, arguments.run_id),
+        bucket_edges=edges,
+        run_id=arguments.run_id,
+    )
+
+
+def _load_callable(spec: str, flag: str) -> Any:
+    module_name, separator, attribute = spec.partition(":")
+    if not separator or not module_name or not attribute:
+        raise ValueError(f'{flag} must be MODULE:ATTRIBUTE, got "{spec}".')
+    try:
+        return getattr(importlib.import_module(module_name), attribute)
+    except (ImportError, AttributeError) as error:
+        raise ValueError(
+            f'{flag} "{spec}" cannot be loaded: {type(error).__name__}: {error}'
+        ) from error
+
+
+def _cosign_run(arguments: argparse.Namespace) -> object:
+    log = Ed25519Signer(
+        arguments.log_key_file.read_text(encoding="utf-8").strip(),
+        signer_id=arguments.log_signer_id,
+    )
+    witnesses = []
+    for item in arguments.witness:
+        name, separator, path = item.partition("=")
+        if not separator or not name.strip() or not path.strip():
+            raise ValueError(f'--witness "{item}" is not ID=KEYFILE.')
+        key = Path(path).read_text(encoding="utf-8").strip()
+        witnesses.append(
+            CosigningWitness(
+                Ed25519Signer(key, signer_id=name.strip()),
+                log.verifier(),
+                arguments.witness_state / name.strip(),
+            )
+        )
+    telemetry = TelemetryStore(arguments.run_root, read_only=True)
+    audit = AuditTranscriptStore(arguments.run_root, read_only=True)
+    try:
+        results = cosign_run(telemetry, audit, arguments.run_id, log, witnesses, arguments.store)
+    finally:
+        audit.close()
+        telemetry.close()
+    refused = [
+        f"{item.witness_id} refused {kind}: {item.refusal}"
+        for kind, outcomes in results.items()
+        for item in outcomes
+        if item.cosignature is None
+    ]
+    if refused:
+        raise ValueError("; ".join(refused))
+    return {
+        kind: [item.cosignature.model_dump(mode="json") for item in outcomes if item.cosignature]
+        for kind, outcomes in results.items()
+    }
+
+
+def _verify_cosignatures(arguments: argparse.Namespace) -> object:
+    ring = KeyRing.from_file(arguments.keyring)
+    sink = FileCheckpointSink(arguments.store)
+    telemetry = TelemetryStore(arguments.run_root, read_only=True)
+    audit = AuditTranscriptStore(arguments.run_root, read_only=True)
+    try:
+        hashes = run_hashes(telemetry, audit, arguments.run_id)
+    finally:
+        audit.close()
+        telemetry.close()
+    verdicts = {}
+    for kind in STORES:
+        name = tree_head_name(arguments.run_id, kind)
+        verdicts[kind] = verify_cosignatures(
+            name, sink.read_all(name), ring, hashes[kind], arguments.required
+        )
+    failed = [f"{kind}: {item.detail}" for kind, item in verdicts.items() if not item.ok]
+    if failed:
+        raise ValueError("; ".join(failed))
+    return {kind: item.model_dump(mode="json") for kind, item in verdicts.items()}
+
+
+def _export_prov(arguments: argparse.Namespace) -> object:
+    document = export_prov(arguments.run_root, arguments.run_id, arguments.workspace)
+    check = check_prov(document)
+    if arguments.out is not None:
+        arguments.out.write_text(json.dumps(document, indent=2, sort_keys=True), encoding="utf-8")
+    if not check.ok:
+        raise ValueError(
+            f"The PROV document has {len(check.problems)} dangling reference(s): "
+            + "; ".join(item.detail for item in check.problems[:5])
+        )
+    return check if arguments.out is not None else document
+
+
+def _judge_trail(arguments: argparse.Namespace) -> object:
+    ask = _load_callable(arguments.ask, "--ask")
+    if not callable(ask):
+        raise ValueError(f'--ask "{arguments.ask}" is not a function from a prompt to text.')
+    trace = (
+        run_trace(arguments.run_root, arguments.trace)
+        if arguments.run_root is not None
+        else load_trace(Path(arguments.trace))
+    )
+    return judge_trace(trace, ask, arguments.categories)
+
+
+def _score_trail(arguments: argparse.Namespace) -> object:
+    gold = [load_annotation(item) for item in sorted(arguments.gold.glob("*.json"))]
+    if not gold:
+        raise ValueError(f"No annotation file (*.json) is in {arguments.gold}.")
+    loaded = json.loads(arguments.predictions.read_text(encoding="utf-8"))
+    items = loaded if isinstance(loaded, list) else [loaded]
+    return score_trail(gold, [TrailPrediction.model_validate(item) for item in items])
+
+
+def _calibrate_matcher(arguments: argparse.Namespace) -> object:
+    if arguments.pairs is not None:
+        loaded = json.loads(arguments.pairs.read_text(encoding="utf-8"))
+        if not isinstance(loaded, list):
+            raise ValueError(f"{arguments.pairs} must hold a list of labelled pairs.")
+        pairs = [LabelledPair.model_validate(item) for item in loaded]
+        source = f"pairs:{arguments.pairs.name}"
+    elif arguments.spec is not None and arguments.results is not None:
+        spec = BenchSpec.model_validate_json(arguments.spec.read_text(encoding="utf-8"))
+        results = [TaskResult.model_validate(item) for item in _read_json_list(arguments.results)]
+        pairs = pairs_from_bench(spec, results)
+        source = f"bench:{spec.spec_id}"
+    else:
+        raise ValueError("Give --pairs, or both --spec and --results.")
+    record = calibrate_matcher(
+        pairs,
+        min_precision=arguments.min_precision,
+        min_per_class=arguments.min_per_class,
+        source=source,
+    )
+    if arguments.out is not None:
+        arguments.out.write_text(record.model_dump_json(indent=2), encoding="utf-8")
+    return record
+
+
+def _estimate_families(arguments: argparse.Namespace) -> object:
+    loaded = json.loads(arguments.panels.read_text(encoding="utf-8"))
+    if not isinstance(loaded, list) or not all(isinstance(item, list) for item in loaded):
+        raise ValueError(f"{arguments.panels} must hold a list of panels, each a list of groups.")
+    panels = [[PanelCandidate.model_validate(group) for group in panel] for panel in loaded]
+    return estimate_families(
+        panels, agreement=arguments.agreement, min_findings=arguments.min_findings
+    )
+
+
+def _audit_assumptions(arguments: argparse.Namespace) -> object:
+    extractors: list[Any] = [RuleExtractor(include_numbers=arguments.include_numbers)]
+    for spec in arguments.ask:
+        function = _load_callable(spec, "--ask")
+        if not callable(function):
+            raise ValueError(f'--ask "{spec}" is not a function from a prompt to text.')
+        extractors.append(ModelExtractor(spec.partition(":")[2], function))
+    families = _named_families(arguments.family)
+    if arguments.structure:
+        extractors.append(StructuralExtractor())
+    if arguments.reasoning:
+        extractors.append(ReasoningCueExtractor.from_run(arguments.run_root, arguments.run_id))
+    calibration = (
+        MatcherCalibration.model_validate_json(
+            arguments.calibration.read_text(encoding="utf-8")
+        ).verified()
+        if arguments.calibration is not None
+        else None
+    )
+    frozen = load_frozen_catalog(arguments.workspace, arguments.run_id)
+    audit = audit_run(
+        arguments.run_root,
+        arguments.workspace,
+        arguments.run_id,
+        extractors,
+        request_text=arguments.request.read_text(encoding="utf-8"),
+        given=[item.read_text(encoding="utf-8") for item in arguments.given],
+        requirement_ids=[] if frozen is None else [item.id for item in frozen.catalog.requirements],
+        consensus=arguments.consensus,
+        threshold=arguments.threshold,
+        with_catalog=not arguments.without_catalog,
+        families=families,
+        thresholds=None if calibration is None else calibration.thresholds,
+        calibration_sha256=None if calibration is None else calibration.digest,
+    )
+    if not arguments.propose:
+        return audit
+    return {
+        "audit": audit.model_dump(mode="json"),
+        "proposals": [item.model_dump(mode="json") for item in proposals_from_audit(audit)],
+    }
+
+
+def _named_families(items: list[str]) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for item in items:
+        name, separator, family = item.partition("=")
+        if not separator or not name.strip() or not family.strip():
+            raise ValueError(f'--family "{item}" is not NAME=FAMILY.')
+        found[name.strip()] = family.strip()
+    return found
+
+
+async def _sample_decision(arguments: argparse.Namespace) -> object:
+    found = _load_callable(arguments.model, "--model")
+    model = found() if callable(found) and not hasattr(found, "next_turn") else found
+    if not hasattr(model, "next_turn"):
+        raise ValueError(f'--model "{arguments.model}" gave {type(model).__name__}, not a model.')
+    return await sample_decision(
+        arguments.run_root,
+        arguments.run_id,
+        arguments.turn,
+        model,
+        samples=arguments.samples,
+    )
+
+
+def _build_assumption_bench(arguments: argparse.Namespace) -> object:
+    spec = BenchSpec.model_validate_json(arguments.spec.read_text(encoding="utf-8"))
+    tasks = build_tasks(spec, control=not arguments.no_control)
+    arguments.out.write_text(
+        json.dumps([item.model_dump(mode="json") for item in tasks], indent=2), encoding="utf-8"
+    )
+    return {"spec_id": spec.spec_id, "tasks": len(tasks), "written_to": str(arguments.out)}
+
+
+def _score_assumption_bench(arguments: argparse.Namespace) -> object:
+    spec = BenchSpec.model_validate_json(arguments.spec.read_text(encoding="utf-8"))
+    results = [TaskResult.model_validate(item) for item in _read_json_list(arguments.results)]
+    return score_bench(spec, results)
+
+
+def _verify_delegation(arguments: argparse.Namespace) -> object:
+    chain = [DelegationReceipt.model_validate(item) for item in _read_json_list(arguments.chain)]
+    at = None if arguments.at is None else datetime.fromisoformat(arguments.at)
+    if at is not None and at.tzinfo is None:
+        raise ValueError(f'--at "{arguments.at}" needs a UTC offset.')
+    return verify_chain(
+        chain, KeyRing.from_file(arguments.keyring), at=at, revoked=arguments.revoked
+    )
+
+
+def _plan_view(arguments: argparse.Namespace) -> object:
+    plan = ApprovalPlan.model_validate_json(arguments.plan.read_text(encoding="utf-8"))
+    return {
+        "plan_id": plan.plan_id,
+        "plan_sha256": plan.digest,
+        "rendered_sha256": rendered_sha256(plan),
+        "total_calls": plan.total_calls,
+        "text": render_plan(plan),
+    }
+
+
+def _read_json_list(path: Path) -> list[Any]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, list):
+        raise ValueError(f'"{path}" must hold a JSON list, got {type(value).__name__}.')
+    return value
 
 
 def _exit_status(result: object) -> int:

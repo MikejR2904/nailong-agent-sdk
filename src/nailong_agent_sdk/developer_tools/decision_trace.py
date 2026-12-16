@@ -23,7 +23,7 @@ from pydantic import Field
 
 from ..agent.verification import VerificationStatus
 from ..foundations.contracts import StrictModel
-from ..foundations.hashing import canonical_hash, sha256_hex
+from ..foundations.hashing import canonical_hash
 from ..memory.context_projection import FileToolResultJournal
 from ..tools.decision_declaration import (
     DECISION_DIFFERS,
@@ -39,9 +39,15 @@ from ..tools.decision_declaration import (
 )
 from ..tools.policy import SideEffectClass
 from ..tools.registry import HarnessToolRegistry
-from ..tools.requirement_support import FrozenCatalog, QuestionPolicy, load_frozen_catalog
+from ..tools.requirement_support import (
+    FrozenCatalog,
+    QuestionPolicy,
+    assumption_digest,
+    load_frozen_catalog,
+)
 from .attribute_lineage import _entries, _Entry
 from .decision_records import decision_requirement_events
+from .reasoning_trace import MAX_REFS_PER_REPORT, ReasoningLookup, ReasoningRef
 from .requirement_trace import ApprovedAssumption, _handle_text, _meet
 
 DECISION_SCHEMA_VERSION = "agent-sdk-decision-trace-v1"
@@ -72,6 +78,7 @@ class DecisionProblemKind(StrEnum):
     UNKNOWN_QUESTION = "unknown-question"
     UNAPPROVED_ASSUMPTION = "unapproved-assumption"
     APPROVAL_STALE = "approval-stale"
+    NO_ALTERNATIVES = "no-alternatives"
 
 
 class DecisionProblem(StrictModel):
@@ -81,6 +88,7 @@ class DecisionProblem(StrictModel):
     decision_id: str | None = None
     tool_call_id: str | None = None
     position: int | None = Field(default=None, ge=1)
+    reasoning: ReasoningRef | None = None
 
 
 class DecisionResult(StrictModel):
@@ -89,8 +97,11 @@ class DecisionResult(StrictModel):
     subject: str
     tool: str
     declared_position: int = Field(ge=1)
+    declared_call_id: str | None = None
     tool_call_id: str | None = None
     status: VerificationStatus
+    declared_reasoning: ReasoningRef | None = None
+    executed_reasoning: ReasoningRef | None = None
 
 
 class DecisionReport(StrictModel):
@@ -131,6 +142,8 @@ def verify_decisions(
     target_arguments: Mapping[str, Sequence[str]] | None = None,
     workspace: Path | None = None,
     approvals: Mapping[str, ApprovedAssumption] | None = None,
+    with_reasoning: bool = True,
+    require_alternatives: bool = False,
 ) -> DecisionReport:
     """Check a run's declared decisions against its journal, reading only.
 
@@ -142,6 +155,11 @@ def verify_decisions(
     against the catalog frozen for the run: a requirement or question the catalog lacks fails, and
     an assumption that settles a must-ask question needs an approval in ``approvals`` bound to its
     text and to the decision. Without a catalog those links are undetermined.
+
+    With ``with_reasoning`` each problem, and each decision with the call that declared it and the
+    call that carried it out, carries the reasoning recorded for those turns (at most
+    ``MAX_REFS_PER_REPORT`` in all, failing items first). It shows what the agent said it was
+    doing and enters no verdict.
     """
 
     if not (run_root / ".agent-tool-results").is_dir():
@@ -173,11 +191,54 @@ def verify_decisions(
         effect_checks=effect_checks or {},
         catalog=_catalog(workspace, run_id),
         approvals=approvals or {},
+        require_alternatives=require_alternatives,
     )
     for entry in entries:
         walk.visit(entry)
     walk.finish()
-    return walk.report(source)
+    report = walk.report(source)
+    return _with_reasoning(report, run_root, run_id) if with_reasoning else report
+
+
+def _with_reasoning(report: DecisionReport, run_root: Path, run_id: str) -> DecisionReport:
+    lookup = ReasoningLookup(run_root)
+    budget = MAX_REFS_PER_REPORT
+    problems: list[DecisionProblem] = []
+    for item in report.problems:
+        ref = None
+        if budget > 0 and item.tool_call_id is not None:
+            ref = lookup.for_call(run_id, item.tool_call_id, [x for x in (item.decision_id,) if x])
+            budget -= ref is not None
+        problems.append(item if ref is None else item.model_copy(update={"reasoning": ref}))
+    decisions: list[DecisionResult] = list(report.decisions)
+    order = sorted(
+        range(len(decisions)),
+        key=lambda index: (decisions[index].status is VerificationStatus.PASS, index),
+    )
+    for index in order:
+        result = decisions[index]
+        terms = [x for x in (result.decision_id, result.tool, result.subject) if x]
+        declared = executed = None
+        if budget > 0:
+            declared = lookup.for_call(run_id, result.declared_call_id, terms)
+            budget -= declared is not None
+        if budget > 0 and result.tool_call_id != result.declared_call_id:
+            executed = lookup.for_call(run_id, result.tool_call_id, terms)
+            budget -= executed is not None
+        if declared is not None or executed is not None:
+            decisions[index] = result.model_copy(
+                update={"declared_reasoning": declared, "executed_reasoning": executed}
+            )
+    notes = list(report.not_examined)
+    if lookup.cited:
+        notes.append(
+            "Reasoning attached to a problem or a decision is what the provider reported for the "
+            "turn that issued the call; it shows what the agent said it was doing and enters no "
+            f"verdict. At most {MAX_REFS_PER_REPORT} are attached to a report."
+        )
+    return report.model_copy(
+        update={"problems": problems, "decisions": decisions, "not_examined": notes}
+    )
 
 
 @dataclass
@@ -192,6 +253,7 @@ class _Walk:
     effect_checks: Mapping[str, EffectCheck]
     catalog: FrozenCatalog | None = None
     approvals: Mapping[str, ApprovedAssumption] = field(default_factory=dict)
+    require_alternatives: bool = False
     book: DeclarationBook = field(default_factory=DeclarationBook)
     declared: dict[str, _Declared] = field(default_factory=dict)
     problems: list[DecisionProblem] = field(default_factory=list)
@@ -339,6 +401,14 @@ class _Walk:
                     item,
                 )
         for assumption in declaration.assumes:
+            if self.require_alternatives and not assumption.alternatives:
+                self._add(
+                    DecisionProblemKind.NO_ALTERNATIVES,
+                    VerificationStatus.FAIL,
+                    f'Assumption "{assumption.id}" of decision "{declaration.id}" names no '
+                    "alternative, so nobody can tell what else would also have satisfied it.",
+                    item,
+                )
             question = catalog.question(assumption.resolves)
             if question is None:
                 self._add(
@@ -360,8 +430,8 @@ class _Walk:
                     f'must-ask question "{question.id}" and nobody approved it.',
                     item,
                 )
-            elif approved.text_sha256 != sha256_hex(
-                assumption.text
+            elif approved.text_sha256 != assumption_digest(
+                assumption.text, assumption.alternatives
             ) or approved.scope_sha256 != decision_scope_digest(declaration.id):
                 self._add(
                     DecisionProblemKind.APPROVAL_STALE,
@@ -545,6 +615,7 @@ class _Walk:
                 subject=item.declaration.conclusion.subject,
                 tool=item.declaration.action.tool,
                 declared_position=item.position,
+                declared_call_id=item.call_id,
                 tool_call_id=item.matched.call_id if item.matched else None,
                 status=_meet(problem.status for problem in item.problems),
             )
@@ -575,8 +646,9 @@ class _Walk:
 
     def _not_examined(self) -> list[str]:
         notes = [
-            "Why the agent chose the declared action: its reasoning is not recorded, so a "
-            "consistent declaration shows agreement with the record, not the cause.",
+            "Why the agent chose the declared action: a consistent declaration shows agreement "
+            "with the record, not the cause, and reasoning attached to a finding is what the "
+            "provider reported, not a premise of any check.",
             "Whether a cited observation was in the model's context when it decided: the record "
             "does not say which handles the model saw.",
         ]

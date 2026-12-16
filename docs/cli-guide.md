@@ -1077,10 +1077,13 @@ and reports `[[links]]` that point nowhere. Every write is a numbered revision k
 in between is never overwritten. A page can list the project files it came from (`sources`) and
 reads as stale when one changes. `/wiki history PAGE` shows revisions; `/wiki repair` restores the
 pages, index and log from the history after a crash. Plan mode can read but not write.
+`/wiki packs` lists page sets that ship with the CLI and `/wiki install PACK` writes one into the
+project wiki without overwriting a page someone edited; the `ic-design` pack (63 pages on the
+Synopsys and Cadence flow, with the `ic-design-help` skill) is described in `docs/ic-design-wiki.md`.
 
-**Built-in skills.** `/skills` lists eight skills that ship with the CLI: `paper-summary`,
-`wiki-ingest`, `kb-answer`, `code-review`, `release-notes`, `analyze-spreadsheet`,
-`incident-notes` and `server-health-check` (typed by you only). A skill of the same name in your
+**Built-in skills.** `/skills` lists nine skills that ship with the CLI: `paper-summary`,
+`wiki-ingest`, `kb-answer`, `ic-design-help`, `code-review`, `release-notes`,
+`analyze-spreadsheet`, `incident-notes` and `server-health-check` (typed by you only). A skill of the same name in your
 project or home folder replaces the built-in one. Design notes: `docs/documents-and-knowledge.md`.
 
 ## 13. Forge

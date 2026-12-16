@@ -71,6 +71,7 @@ class AgentRuntimeServices:
     audit_logs: AuditTranscriptStore
     checkpointer: RunHeadCheckpointer | None = None
     recorder_mirror: RecorderMirror | None = None
+    minimum_retention_seconds: float | None = None
 
     @classmethod
     def open(
@@ -81,6 +82,7 @@ class AgentRuntimeServices:
         audit_max_payload_chars: int | None = None,
         checkpointer: RunHeadCheckpointer | None = LOCAL_ANCHOR,  # type: ignore[assignment]
         evidence: EvidenceProfile | None = None,
+        minimum_retention_seconds: float | None = None,
     ) -> AgentRuntimeServices:
         """Create or reopen SDK-owned durable stores below ``run_root``."""
 
@@ -114,13 +116,18 @@ class AgentRuntimeServices:
             audit_logs=audit_logs,
             checkpointer=checkpointer,
             recorder_mirror=mirror,
+            minimum_retention_seconds=(
+                minimum_retention_seconds
+                if minimum_retention_seconds is not None or evidence is None
+                else evidence.settings.minimum_retention_seconds
+            ),
         )
 
     def checkpoint_run(self, run_id: str, *, final: bool = False) -> RunHeadCheckpoint | None:
         checkpoint = None
         if self.checkpointer is not None:
             checkpoint = self.checkpointer.export(
-                self.run_root, self.telemetry, self.audit_logs, run_id
+                self.run_root, self.telemetry, self.audit_logs, run_id, incremental=not final
             )
         if self.recorder_mirror is not None:
             self.recorder_mirror.finish(run_id, final=final)
@@ -207,6 +214,7 @@ class AgentRuntimeServices:
             signer=self.checkpointer.signer
             if self.checkpointer is not None and self.checkpointer.signed_tombstones
             else None,
+            minimum_age_seconds=self.minimum_retention_seconds,
         )
 
     def create_agent(

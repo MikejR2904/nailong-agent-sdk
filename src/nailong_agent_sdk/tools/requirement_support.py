@@ -23,11 +23,11 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ..foundations.atomic_io import replace_atomic, unique_temporary_path
 from ..foundations.contracts import StrictModel
-from ..foundations.hashing import canonical_hash
+from ..foundations.hashing import canonical_hash, sha256_hex
 from ..foundations.identifiers import file_safe_name
 
 NO_SUPPORT = "none"
@@ -37,6 +37,7 @@ MAX_REQUIREMENTS = 200
 MAX_QUESTIONS = 200
 MAX_ATOMS = 2_000
 MAX_ASSUMPTIONS = 50
+MAX_ALTERNATIVES = 8
 MAX_OBSERVATIONS = 8
 MAX_TARGETS_PER_ATOM = 8
 MAX_TEXT_CHARS = 2_000
@@ -186,11 +187,26 @@ class AtomSupport(StrictModel):
 
 
 class AssumptionDeclaration(StrictModel):
-    """A choice the agent made that the request left open, and the question it settles."""
+    """A choice the agent made that the request left open, and the question it settles.
+
+    ``alternatives`` are other values that would also satisfy the request and ``consequence`` is
+    what differs if one is chosen; without them an approver sees only what was chosen.
+    """
 
     id: str = Field(pattern=ID_PATTERN)
     resolves: str = Field(pattern=ID_PATTERN)
     text: str = Field(min_length=1, max_length=MAX_TEXT_CHARS)
+    alternatives: list[str] = Field(default_factory=list, max_length=MAX_ALTERNATIVES)
+    consequence: str | None = Field(default=None, min_length=1, max_length=MAX_TEXT_CHARS)
+
+    @field_validator("alternatives")
+    @classmethod
+    def alternatives_are_distinct_texts(cls, value: list[str]) -> list[str]:
+        if any(not item.strip() or len(item) > MAX_TEXT_CHARS for item in value):
+            raise ValueError(f"Each alternative must be 1 to {MAX_TEXT_CHARS} characters of text.")
+        if len(set(value)) != len(value):
+            raise ValueError("The alternatives of an assumption must be distinct.")
+        return value
 
 
 class SupportDeclaration(StrictModel):
@@ -214,6 +230,16 @@ class SupportDeclaration(StrictModel):
         if repeated_ids:
             raise ValueError(f"Assumption ids declared more than once: {repeated_ids}.")
         return self
+
+
+def assumption_digest(text: str, alternatives: Iterable[str] = ()) -> str:
+    """The digest an approval of an assumption is bound to: its text, and its alternatives when it
+    has any, so changing the options an approver was shown makes the approval stale."""
+
+    options = list(alternatives)
+    if not options:
+        return sha256_hex(text)
+    return sha256_hex(text + "\n" + canonical_hash(options))
 
 
 def segment(path: str, content: bytes) -> list[Atom] | None:

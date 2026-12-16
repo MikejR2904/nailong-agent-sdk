@@ -18,6 +18,7 @@ from ...observability.timestamp import TimestampAuthority
 from ..run_checkpointer import RunHeadCheckpointer
 from .build import build_components
 from .checks import CHECKS, EvidenceContext, EvidenceReport
+from .checks_continuity import CONTINUITY_CHECKS
 from .settings import EvidenceSettings
 
 if TYPE_CHECKING:
@@ -94,5 +95,7 @@ class EvidenceProfile:
         run_id: str,
     ) -> EvidenceReport:
         context = EvidenceContext(self.settings, self._parts, run_root, telemetry, audit, run_id)
-        findings = [finding for check in CHECKS for finding in check(context)]
+        findings = [
+            finding for check in (*CHECKS, *CONTINUITY_CHECKS) for finding in check(context)
+        ]
         return EvidenceReport(run_id=run_id, findings=findings)

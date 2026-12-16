@@ -10,6 +10,7 @@ from tests.conftest import final, run_cli, tool_names
 EXPECTED = {
     "analyze-spreadsheet",
     "code-review",
+    "ic-design-help",
     "incident-notes",
     "kb-answer",
     "paper-summary",

@@ -408,6 +408,16 @@ STANDARD_METRIC_DEFINITIONS: tuple[MetricDefinition, ...] = (
         source_description="Provider adapter",
     ),
     _definition(
+        "model.provider_reported_cost",
+        "Provider-reported cost",
+        "currency",
+        "lower",
+        "sum(provider usage cost)",
+        aggregation="sum",
+        missing_data_rule="unavailable unless the provider reports a cost",
+        source_description="Provider adapter",
+    ),
+    _definition(
         "agent.wall_duration_ms",
         "Agent wall duration",
         "milliseconds",

@@ -55,7 +55,7 @@ repository; that run supplied it itself.
 | Look at a diagram, chart or scan | `interpret_page(path, question, page)` | Renders the page with `pypdfium2` to a PNG in the workspace and asks the **session's own model** with the image attached; fails with a named reason if the model takes no images. |
 | Search many files and cite them | `knowledge_search` and `/kb add/list/search/refresh/remove` | Files become `DocumentTree`s (the SDK type above) of ~1,000-character passages; search goes through `GroundedRetrievalService`, so every hit is verified against its stored tree and says file, location (page or lines) and source hash. `/kb` shows which sources changed since they were added. |
 | Keep what was learned | `wiki_read`, `wiki_search`, `wiki_write` and `/wiki` | Linked Markdown pages in `.nailong/wiki`; each write needs a reason, rebuilds `index.md`, appends to `log.md` and reports broken `[[links]]`. Plan mode gets the read tools only. |
-| Repeatable procedures | 8 built-in skills | `paper-summary`, `wiki-ingest`, `kb-answer`, `code-review`, `release-notes`, `analyze-spreadsheet`, `server-health-check`, `incident-notes`; each names the exact tools above and what to cite. |
+| Repeatable procedures | 9 built-in skills | `paper-summary`, `wiki-ingest`, `kb-answer`, `ic-design-help`, `code-review`, `release-notes`, `analyze-spreadsheet`, `server-health-check`, `incident-notes`; each names the exact tools above and what to cite. |
 
 The `paper-summary` skill is the CLI form of the `pdf_document_test` run: `search_document` to find
 the structure, `read_document` page by page with notes after each batch, `interpret_page` for

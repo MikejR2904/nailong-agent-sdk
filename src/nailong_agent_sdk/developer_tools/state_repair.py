@@ -31,6 +31,7 @@ from .attribute_lineage import READ_TOOLS, WRITE_TOOLS, _entries, _Entry
 
 STATE_REPAIR_SCHEMA_VERSION = "agent-sdk-state-repair-v1"
 MAX_CANDIDATES = 24
+MAX_ALTERNATIVES_PER_PATH = 8
 MAX_LISTED_OUTCOMES = 100
 MAX_LISTED_DOWNSTREAM = 20
 _ARTIFACT_ID_KEYS = ("artifact_id", "base_artifact_id", "draft_artifact_id")
@@ -133,9 +134,8 @@ def assess_state_repairs(
             f"{len(candidates) - MAX_CANDIDATES} candidate(s) beyond the limit of {MAX_CANDIDATES}."
         )
         candidates = candidates[:MAX_CANDIDATES]
-    paths = [item.path for item in candidates]
-    if len(set(paths)) != len(paths):
-        raise ValueError("At most one repair per path may be tried: two repairs share a path.")
+    if len({item.model_dump_json() for item in candidates}) != len(candidates):
+        raise ValueError("The same restoration was given twice.")
     evaluator = _Evaluator(world, gate)
     control = evaluator.control()
     outcomes: list[StateRepairOutcome] = []
@@ -358,7 +358,7 @@ def _search(
         return outcomes
     solved = {item.repairs[0].path for item in outcomes if item.status is RepairStatus.SUFFICIENT}
     for first, second in itertools.combinations(candidates, 2):
-        if first.path in solved or second.path in solved:
+        if first.path == second.path or first.path in solved or second.path in solved:
             continue
         outcomes.append(evaluator.outcome([first, second]))
     return outcomes
@@ -377,12 +377,14 @@ def _derive(
                 f'"{path}" was defective from its first version; there is no clean one to restore.'
             )
             continue
-        found.append(
+        defective = [attribution.introduced_by, *attribution.later_writers]
+        found.extend(
             StateRepair(
                 path=path,
-                replaced_sequence=attribution.introduced_by.sequence,
+                replaced_sequence=writer.sequence,
                 with_sequence=attribution.last_clean.sequence,
             )
+            for writer in defective[:MAX_ALTERNATIVES_PER_PATH]
         )
     return found
 

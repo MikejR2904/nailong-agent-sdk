@@ -46,6 +46,9 @@ langchain = [
     "langchain>=1.2,<2",
     "langchain-core>=1.4,<2",
 ]
+otel = [
+    "opentelemetry-api>=1.27,<2",
+]
 jev = [
     "typesafe-sdk>=0.7,<1",
 ]
@@ -59,6 +62,7 @@ interop = [
     "langchain>=1.2,<2",
     "langchain-core>=1.4,<2",
     "langgraph>=1.2,<2",
+    "opentelemetry-api>=1.27,<2",
     "typesafe-sdk>=0.7,<1",
 ]
 

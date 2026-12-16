@@ -86,15 +86,17 @@ def test_a_later_full_overwrite_that_brings_the_defect_back_makes_the_repair_ins
     records.write("out.txt", "good")
     records.write("out.txt", "BAD value")
     records.write("out.txt", "BAD again")
-    (outcome,) = records.assess().outcomes
+    outcomes = records.assess().outcomes
+    outcome = outcomes[0]
     assert outcome.status is NOT_SUFFICIENT and outcome.gate is VerificationStatus.FAIL
+    assert outcomes[1].repairs[0].replaced_sequence == 3 and outcomes[1].status is SUFFICIENT
 
 
 def test_later_edits_of_the_path_are_replayed_on_the_restored_content(records):
     records.write("out.txt", "alpha beta")
     records.write("out.txt", "alpha BAD")
     records.edit("out.txt", "alpha", "omega")
-    (outcome,) = records.assess().outcomes
+    outcome = records.assess().outcomes[0]
     assert outcome.status is SUFFICIENT
 
 
@@ -102,7 +104,7 @@ def test_an_edit_that_needs_what_was_replaced_cannot_be_replayed(records):
     records.write("out.txt", "x ok")
     records.write("out.txt", "x BAD")
     records.edit("out.txt", "BAD", "BAD2")
-    (outcome,) = records.assess().outcomes
+    outcome = records.assess().outcomes[0]
     assert outcome.status is UNKNOWN and outcome.gate is None
     assert "depended on what was replaced" in outcome.reasons[0]
 
@@ -111,7 +113,7 @@ def test_a_later_version_the_journal_does_not_reproduce_makes_replay_unfaithful(
     records.write("out.txt", "good")
     records.write("out.txt", "BAD value")
     records.store.write_text("out.txt", "BAD other", manifest=writer("r1", "w2"))
-    (outcome,) = records.assess().outcomes
+    outcome = records.assess().outcomes[0]
     assert outcome.status is UNKNOWN and "does not reproduce it" in outcome.reasons[0]
 
 
@@ -119,7 +121,7 @@ def test_a_later_version_with_no_journaled_call_cannot_be_replayed(records):
     records.write("out.txt", "good")
     records.write("out.txt", "BAD value")
     records.write("out.txt", "BAD more", journaled=False)
-    (outcome,) = records.assess().outcomes
+    outcome = records.assess().outcomes[0]
     assert outcome.status is UNKNOWN and "has no journaled call" in outcome.reasons[0]
 
 
@@ -130,7 +132,7 @@ def test_a_read_followed_by_a_write_means_the_state_result_cannot_be_trusted(rec
     journal_call(
         records.journal, "r2", "x2", "write_draft", {"path": "report.txt", "content": "r"}, {}
     )
-    (outcome,) = records.assess().outcomes
+    outcome = records.assess().outcomes[0]
     assert outcome.status is UNKNOWN and outcome.gate is VerificationStatus.PASS
     assert outcome.downstream[0].run_id == "r2" and outcome.downstream[0].later_writes == ["x2"]
     assert "may not hold" in outcome.reasons[0]
@@ -140,7 +142,7 @@ def test_a_read_that_no_write_followed_does_not_block_the_answer(records):
     records.write("out.txt", "good")
     bad = records.write("out.txt", "BAD value")
     journal_call(records.journal, "r2", "x1", "read_artifact", {"artifact_id": bad.artifact_id}, {})
-    (outcome,) = records.assess().outcomes
+    outcome = records.assess().outcomes[0]
     assert outcome.status is SUFFICIENT
 
 
@@ -151,7 +153,7 @@ def test_a_read_of_an_earlier_version_is_not_downstream_of_the_repair(records):
         records.journal, "r2", "x1", "read_artifact", {"artifact_id": good.artifact_id}, {}
     )
     journal_call(records.journal, "r2", "x2", "write_draft", {"path": "z.txt", "content": "r"}, {})
-    (outcome,) = records.assess().outcomes
+    outcome = records.assess().outcomes[0]
     assert outcome.status is SUFFICIENT
 
 
@@ -253,12 +255,22 @@ def test_a_gate_may_answer_with_a_bool_a_status_or_a_decision(records, result, e
     assert report.outcomes[0].status is expected
 
 
-def test_two_repairs_for_one_path_are_refused(records):
+def test_the_same_restoration_given_twice_is_refused(records):
     records.write("out.txt", "good")
     records.write("out.txt", "BAD")
     repair = StateRepair(path="out.txt", replaced_sequence=2, with_sequence=1)
-    with pytest.raises(ValueError, match="share a path"):
+    with pytest.raises(ValueError, match="given twice"):
         records.assess(repairs=[repair, repair])
+
+
+def test_several_versions_of_one_path_are_alternatives_and_are_never_paired(records):
+    records.write("out.txt", "good")
+    records.write("out.txt", "BAD one")
+    records.write("out.txt", "BAD two")
+    report = records.assess()
+    assert [item.repairs[0].replaced_sequence for item in report.outcomes] == [2, 3]
+    assert all(len(item.repairs) == 1 for item in report.outcomes)
+    assert [item.status for item in report.outcomes] == [NOT_SUFFICIENT, SUFFICIENT]
 
 
 def test_the_options_are_checked(records):

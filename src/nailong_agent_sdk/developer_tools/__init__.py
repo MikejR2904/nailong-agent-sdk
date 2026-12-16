@@ -2,6 +2,23 @@
 
 """Modular, read-only developer utilities for the Agent SDK."""
 
+from .assumption_audit import (
+    AssumptionAudit,
+    DeclaredAssumption,
+    ModelExtractor,
+    ReworkPlan,
+    RuleExtractor,
+    audit_assumptions,
+    audit_run,
+    declared_assumptions,
+    estimate_families,
+    proposals_from_audit,
+    rework_plan,
+    run_panel,
+)
+from .assumption_bench import BenchReport, BenchSpec, BenchTask, build_tasks, score_bench
+from .assumption_extractors import ReasoningCueExtractor, StructuralExtractor
+from .assumption_match import MatchThresholds
 from .attribute_defect import (
     DefectAttribution,
     DefectWriter,
@@ -41,6 +58,7 @@ from .catalog import (
     write_public_api_catalog,
 )
 from .decision_links import DecisionRef
+from .decision_sampling import DecisionSamples, sample_decision
 from .decision_trace import (
     DecisionProblem,
     DecisionProblemKind,
@@ -63,18 +81,46 @@ from .inspect import (
     inspect_run,
     verify_project_evidence,
 )
+from .matcher_calibration import (
+    LabelledPair,
+    MatcherCalibration,
+    calibrate_matcher,
+    pairs_from_bench,
+)
 from .model_record import (
+    ModelRecordFootprint,
     ModelRecordProblem,
     ModelRecordProblemKind,
     ModelRecordReport,
     verify_model_record,
 )
+from .prov_export import ProvCheck, ProvProblem, check_prov, export_prov
 from .quality import QualityCheckReport, check_source_quality
+from .reasoning_retention import (
+    KeptTurn,
+    PrunedTurn,
+    ReasoningRetentionPolicy,
+    ReasoningRetentionReport,
+    prune_reasoning,
+)
+from .reasoning_trace import (
+    ReasoningReport,
+    ReasoningState,
+    TextHit,
+    TextOrigin,
+    TextOriginVerdict,
+    TextVenue,
+    TurnReasoning,
+    locate_text,
+    show_reasoning,
+)
 from .replay_repair import (
     ReplayArm,
+    ReplayPlan,
     ReplayRepairReport,
     RestoreArtifact,
     assess_replay_repair,
+    materialize_workspace,
     restoration_from,
     turn_of_call,
 )
@@ -101,6 +147,18 @@ from .trace_artifacts import (
     trace_artifact,
     verify_traceability,
 )
+from .trail import (
+    TrailAnnotation,
+    TrailPrediction,
+    TrailScore,
+    TrailTrace,
+    judge_trace,
+    load_annotation,
+    load_trace,
+    run_trace,
+    score_trail,
+)
+from .typed_values import TypedValue, ValueClosure, extract_values
 from .validate import (
     ValidationIssue,
     ValidationReport,
@@ -133,6 +191,7 @@ __all__ = [
     "GraphDiagnosis",
     "GraphRootFailure",
     "IntegrityDiagnosis",
+    "ModelRecordFootprint",
     "ModelRecordProblem",
     "ModelRecordProblemKind",
     "ModelRecordReport",
@@ -150,14 +209,35 @@ __all__ = [
     "RootCauseCandidate",
     "RunDiagnosis",
     "RepairStatus",
+    "KeptTurn",
+    "PrunedTurn",
+    "AssumptionAudit",
+    "BenchReport",
+    "BenchSpec",
+    "BenchTask",
+    "DecisionSamples",
+    "DeclaredAssumption",
+    "ModelExtractor",
+    "ReasoningReport",
+    "ReworkPlan",
+    "RuleExtractor",
+    "ReasoningRetentionPolicy",
+    "ReasoningRetentionReport",
+    "ReasoningState",
     "ReplayArm",
+    "ReplayPlan",
     "ReplayRepairReport",
     "RunInspection",
     "StateRepair",
     "StateRepairOutcome",
     "StateRepairReport",
+    "TextHit",
+    "TextOrigin",
+    "TextOriginVerdict",
+    "TextVenue",
     "TraceProblem",
     "TraceabilityReport",
+    "TurnReasoning",
     "ValidationIssue",
     "ValidationReport",
     "VersionVerdict",
@@ -170,12 +250,49 @@ __all__ = [
     "attribute_root_cause",
     "build_public_api_catalog",
     "check_source_quality",
+    "materialize_workspace",
     "content_check",
     "diagnose_run",
     "discover_open_questions",
     "inspect_run",
+    "audit_assumptions",
+    "audit_run",
+    "build_tasks",
+    "declared_assumptions",
+    "locate_text",
+    "proposals_from_audit",
+    "rework_plan",
+    "run_panel",
+    "sample_decision",
+    "ProvCheck",
+    "ProvProblem",
+    "check_prov",
+    "export_prov",
+    "estimate_families",
+    "ReasoningCueExtractor",
+    "StructuralExtractor",
+    "MatchThresholds",
+    "LabelledPair",
+    "MatcherCalibration",
+    "calibrate_matcher",
+    "pairs_from_bench",
+    "ValueClosure",
+    "TypedValue",
+    "extract_values",
+    "TrailAnnotation",
+    "TrailPrediction",
+    "TrailScore",
+    "TrailTrace",
+    "judge_trace",
+    "load_annotation",
+    "load_trace",
+    "run_trace",
+    "score_trail",
+    "score_bench",
+    "prune_reasoning",
     "restoration_from",
     "result_check",
+    "show_reasoning",
     "text_checks",
     "trace_artifact",
     "turn_of_call",

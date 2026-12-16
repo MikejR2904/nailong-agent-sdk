@@ -5,6 +5,7 @@ Layer 0 of the package: nothing here imports from another SDK folder. It holds t
 | File | Lines | Role |
 |---|---:|---|
 | [`foundations/__init__.py`](#foundations__init__py---package-marker-for-the-dependency-free-layer) | 4 | package marker for the dependency-free layer |
+| [`foundations/agreement.py`](#foundationsagreementpy---agreement-between-raters-what-each-rater-gets-right-and-calibration-of-scores) | 386 | agreement between raters, what each rater gets right, and calibration of scores |
 | [`foundations/atomic_io.py`](#foundationsatomic_iopy---crash-safe-file-publication-exclusive-claims-and-cross-process-locks) | 174 | crash-safe file publication, exclusive claims and cross-process locks |
 | [`foundations/benchmarks.py`](#foundationsbenchmarkspy---reproducible-exact-vs-greedy-pckp-benchmark-harness) | 88 | reproducible exact-vs-greedy PCKP benchmark harness |
 | [`foundations/contracts.py`](#foundationscontractspy---the-serializable-baseagent-contract-definitions-tasks-turns-results-context-types) | 534 | the serializable BaseAgent contract: definitions, tasks, turns, results, context types |
@@ -33,6 +34,40 @@ Layer 0 of the package: nothing here imports from another SDK folder. It holds t
 *4 lines · depends on: nothing in the package · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
 
 **Role in the workflow.** Docstring only; it re-exports nothing. Importers always use the deep module paths.
+
+---
+
+### `foundations/agreement.py` - agreement between raters, what each rater gets right, and calibration of scores
+
+*386 lines · depends on: `foundations/proportions.py` · used by: `agent/verifier_calibration.py` · not re-exported at the package root*
+
+**Role in the workflow.** A verdict is only as good as its rater. This module holds the statistics that say how much to trust one: how far several raters agree (Krippendorff's alpha with a bootstrap interval, Cohen's kappa, Gwet's AC1), what each rater gets right when the truth is not known (Dawid-Skene), whether two raters err together, and whether a score means what it says (Brier score, expected calibration error, reliability bins, and the lowest score that keeps false accepts bounded). Every function is deterministic: a resampling takes its seed.
+
+**Algorithms & invariants.** Alpha is computed from the coincidence matrix of the ratings, any number of raters and missing ratings allowed; units with fewer than two ratings are ignored and it is None when nothing varies. Kappa is distorted when one label is far commoner than the rest, so the commonest label's share (`modal_share`) is reported next to it and AC1 is offered as the steadier statistic. Dawid-Skene fits by expectation-maximisation with smoothed counts; items with a gold label are anchored to it, which is the only way a panel mostly wrong can be resolved, and the model assumes raters err independently given the truth, so raters built on the same model break it. A threshold chosen by `accept_threshold` is chosen on the data given and should be checked on items held out from it.
+
+**Contents**
+
+- `krippendorff_alpha(units: Sequence[Sequence[Label | None]]) -> float | None` - Krippendorff's alpha for nominal labels; each unit lists the ratings it received.
+- `alpha_interval(units: Sequence[Sequence[Label | None]], *, resamples: int=1000, seed: int=0, confidence: float=0.95) -> tuple[float, float] | None` - A percentile bootstrap interval for alpha, resampling units; None when alpha is undefined; `resamples` below 1 or a confidence outside (0, 1) raises `ValueError`.
+- `cohen_kappa(first: Sequence[Label], second: Sequence[Label]) -> float | None` - Cohen's kappa for two raters over the same items; unequal lengths raise `ValueError`; None when chance agreement is 1.
+- `gwet_ac1(first: Sequence[Label], second: Sequence[Label]) -> float | None` - Gwet's AC1 for two raters; None with fewer than two distinct labels or no items.
+- `modal_share(labels: Sequence[Label]) -> float | None` - The share of the commonest label.
+- `mean_pairwise(ratings: Mapping[str, Sequence[Label | None]], statistic: str) -> float | None` - The mean of `kappa` or `ac1` over every pair of raters, on the items both rated; any other statistic raises `ValueError`.
+- **class `DawidSkene`** *(frozen dataclass)* - A fit: the classes, the class priors, each rater's confusion matrix (`confusion[rater][true][said]` as probabilities), the posterior over each item's true class, the iterations used, whether it converged and which items were anchored. · *Instantiated by:* `foundations/agreement.py::dawid_skene`
+  - fields: `classes`, `priors`, `confusion`, `posteriors`, `iterations`, `converged`, `anchored`
+- `dawid_skene(votes: Mapping[str, Mapping[str, Label]], classes: Sequence[Label], *, anchors: Mapping[str, Label] | None=None, iterations: int=100, tolerance: float=1e-06, smoothing: float=0.5) -> DawidSkene` - Estimates each rater's confusion matrix and each item's true class by EM; fewer than two classes, an anchor outside the classes, or fewer than one iteration raises `ValueError`.
+- `_initial(ballots: Mapping[str, Label], classes: Sequence[Label], anchor: Label | None) -> dict[Label, float]` - The starting posterior of an item: its anchor, else the share of votes for each class.
+- `_maximise(votes: Mapping[str, Mapping[str, Label]], posteriors: Mapping[str, Mapping[Label, float]], classes: Sequence[Label], raters: Sequence[str], smoothing: float) -> tuple[dict[Label, float], dict[str, dict[Label, dict[Label, float]]]]` - The M-step: priors and smoothed confusion matrices from the current posteriors.
+- `_expect(ballots: Mapping[str, Label], classes: Sequence[Label], priors: Mapping[Label, float], confusion: Mapping[str, Mapping[Label, Mapping[Label, float]]], anchor: Label | None) -> dict[Label, float]` - The E-step for one item, in log space; an anchored item stays on its label.
+- `error_correlation(first: Sequence[bool], second: Sequence[bool]) -> float | None` - The phi coefficient between two raters' error indicators; high values mean they are not independent evidence; None when either never or always errs.
+- `brier_score(scores: Sequence[float], outcomes: Sequence[bool]) -> float | None` - The mean squared gap between a probability and what happened; a score outside [0, 1] raises `ValueError`.
+- **class `ReliabilityBin`** *(frozen dataclass)* - One bin of a reliability diagram: its bounds, count, mean score and observed rate. · *Instantiated by:* `foundations/agreement.py::reliability_bins`
+  - fields: `low`, `high`, `count`, `mean_score`, `rate`
+- `reliability_bins(scores: Sequence[float], outcomes: Sequence[bool], bins: int=10) -> list[ReliabilityBin]` - Per bin of score, how often the outcome held; empty bins are left out.
+- `expected_calibration_error(scores: Sequence[float], outcomes: Sequence[bool], bins: int=10) -> float | None` - The count-weighted mean gap between a bin's mean score and its observed rate.
+- `accept_threshold(scores: Sequence[float], truth_passes: Sequence[bool], *, max_false_accept: float, min_accepted: int=1) -> float | None` - The lowest score at which accepting keeps the Wilson upper bound on the false-accept share at or under the limit; None when none qualifies.
+- `_same_length(first: Sequence[object], second: Sequence[object]) -> None` - Raises `ValueError` naming both lengths when they differ.
+- `_in_unit_interval(scores: Sequence[float]) -> None` - Raises `ValueError` naming the first score outside [0, 1].
 
 ---
 
@@ -302,6 +337,7 @@ Layer 0 of the package: nothing here imports from another SDK folder. It holds t
 **Contents**
 
 - `jcs_json(value: Any) -> str` - The canonical text: no whitespace, keys sorted by UTF-16 code units, strings with only the escapes JSON requires, numbers as ECMAScript writes them. A value with no JSON form (a set, a datetime, a non-string key, NaN, Infinity, a lone surrogate) raises `TypeError` or `ValueError` naming its path, instead of being turned into text by `str()`. · *Called by:* `foundations/jcs.py::jcs_bytes`, `foundations/jcs.py::schema_message`
+- `_is_plain(value: Any) -> bool` - Whether a value is made only of null, booleans, integers, strings, lists, tuples and objects with string keys inside the Basic Multilingual Plane, for which the C JSON encoder writes the same bytes. · *Called by:* `foundations/jcs.py::jcs_json`
 - `jcs_bytes(value: Any) -> bytes` - The canonical text as UTF-8. · *Called by:* `agent/retention.py::tombstone_signed_message`, `foundations/jcs.py::jcs_hash`
 - `jcs_hash(value: Any) -> str` - SHA-256 of `jcs_bytes`, as hex. · *Called by:* `agent/definition_digest.py::definition_digests`, `foundations/jcs.py::schema_hash`
 - `digest_of_value(value: Any) -> str` - `jcs_hash`, or `legacy:` and the legacy canonical hash for a value with no JSON form (NaN, a set), so recording a digest never fails a run. · *Called by:* `agent/base_agent/agent.py::BaseAgent._call_tool`

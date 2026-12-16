@@ -21,9 +21,10 @@ def first_chain_break(
     noun: str,
     previous_attribute: str,
     expected_hash: Callable[[Any], str],
+    resume_from: tuple[int, str] | None = None,
 ) -> ChainBreak | None:
-    previous: str | None = None
-    last_sequence = 0
+    previous: str | None = None if resume_from is None else resume_from[1]
+    last_sequence = 0 if resume_from is None else resume_from[0]
     iterator = iter(records)
     while True:
         try:

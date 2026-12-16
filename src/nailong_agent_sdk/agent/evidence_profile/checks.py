@@ -8,34 +8,55 @@ it to ``CHECKS``. A finding's ``check`` name says which function produced it.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ...foundations.contracts import StrictModel
 from ...foundations.errors import AgentSdkError
+from ...foundations.identifiers import file_safe_name
+from ...memory.context_projection import journal_content_hash
 from ...observability.attestation import AttestationVerdict, verify_attestations
 from ...observability.audit_log import AuditTranscriptStore
 from ...observability.clock_check import find_time_regressions, parse_utc
+from ...observability.ledger_scan import LedgerScan, scan_ledgers
 from ...observability.recorder import RecorderVerdict, compare_with_recorder
 from ...observability.run_checkpoints import (
     CheckpointSigner,
     CheckpointVerdict,
+    RunHeadCheckpoint,
     TerminalLinkState,
     check_run_heads,
+    trusted_prefix_checkpoint,
 )
 from ...observability.telemetry_store import TelemetryStore
 from ...observability.transparency import verify_run_tree_heads
-from ..retention import pruned_heads_lookup
+from ...tools.artifact_anchor import (
+    ArtifactAnchorVerdict,
+    artifact_anchor_name,
+    verify_artifact_anchor,
+)
+from ...tools.artifacts import ArtifactStore
+from ..retention import pruned_heads_lookup, tombstoned_handles
 from .build import Components
 from .settings import EvidenceSettings
 
 
 class EvidenceFinding(StrictModel):
+    """One check's result.
+
+    ``standing`` is set only when a pass means less than verified: ``not-applicable`` (nothing in
+    the run to check), ``unconfigured`` (the profile cannot check it) or ``tolerated`` (a problem
+    was found and the profile does not fail the run for it).
+    """
+
     check: str
     ok: bool
     detail: str
+    standing: str | None = None
 
 
 class EvidenceReport(StrictModel):
@@ -61,6 +82,41 @@ class EvidenceContext:
         ring = self.components.ring
         return ring.verifier() if ring is not None else None
 
+    @cached_property
+    def scan(self) -> LedgerScan:
+        """Both ledgers read and verified once; every check that needs them reads this."""
+
+        return scan_ledgers(self.telemetry, self.audit, self.run_id, self._resume_point())
+
+    @cached_property
+    def journal_entries(self) -> tuple[list[Any], str | None]:
+        """The run's journaled calls, read once, and why they could not be read if not."""
+
+        from ...developer_tools.attribute_lineage import _entries
+        from ...memory.context_projection import FileToolResultJournal
+
+        if not (self.run_root / ".agent-tool-results").is_dir():
+            return [], None
+        try:
+            journal = FileToolResultJournal(self.run_root, read_only=True)
+            return _entries(journal, self.run_id), None
+        except ValueError as error:
+            return [], str(error)
+
+    def _resume_point(self) -> RunHeadCheckpoint | None:
+        """The newest signed checkpoint with prefix digests, if the profile can verify one."""
+
+        verifier, sink = self.verifier, self.components.sink
+        if not self.settings.resume_from_checkpoint or verifier is None or sink is None:
+            return None
+        return trusted_prefix_checkpoint(
+            self.run_id,
+            sink,
+            verifier,
+            pruned_lookup=pruned_heads_lookup(self.run_root, verifier),
+            trusted_roots=self.components.roots or None,
+        )
+
 
 type Check = Callable[[EvidenceContext], list[EvidenceFinding]]
 
@@ -68,8 +124,8 @@ type Check = Callable[[EvidenceContext], list[EvidenceFinding]]
 def check_ledger_chains(context: EvidenceContext) -> list[EvidenceFinding]:
     findings = []
     for label, broken in (
-        ("telemetry-chain", context.telemetry.chain_break(context.run_id)),
-        ("audit-chain", context.audit.chain_break(context.run_id)),
+        ("telemetry-chain", context.scan.telemetry.failure),
+        ("audit-chain", context.scan.audit.failure),
     ):
         findings.append(
             EvidenceFinding(
@@ -90,6 +146,7 @@ def check_host_signed(context: EvidenceContext) -> list[EvidenceFinding]:
                 ok=True,
                 detail="no host-signed checkpoints are configured; the recorder's "
                 "attestation is the evidence",
+                standing="unconfigured",
             )
         ]
     report = check_run_heads(
@@ -100,6 +157,7 @@ def check_host_signed(context: EvidenceContext) -> list[EvidenceFinding]:
         verifier,
         pruned_lookup=pruned_heads_lookup(context.run_root, verifier),
         trusted_roots=roots or None,
+        scan=context.scan,
     )
     checked = report.verification
     findings = [
@@ -121,6 +179,7 @@ def check_host_signed(context: EvidenceContext) -> list[EvidenceFinding]:
         sink,
         verifier,
         trusted_roots=roots or None,
+        scan=context.scan,
     )
     findings.extend(
         EvidenceFinding(
@@ -133,7 +192,12 @@ def check_host_signed(context: EvidenceContext) -> list[EvidenceFinding]:
 
 def _tombstone_finding(checked: Any) -> EvidenceFinding:
     if checked.verdict is not CheckpointVerdict.PRUNED:
-        return EvidenceFinding(check="signed-tombstones", ok=True, detail="no prune to vouch for")
+        return EvidenceFinding(
+            check="signed-tombstones",
+            ok=True,
+            detail="no prune to vouch for",
+            standing="not-applicable",
+        )
     return EvidenceFinding(
         check="signed-tombstones",
         ok=bool(checked.tombstone_signed),
@@ -150,6 +214,7 @@ def _timestamp_finding(settings: EvidenceSettings, checked: Any) -> EvidenceFind
             ok=True,
             detail=f"{checked.verified_timestamps} of {checked.stamped_checkpoints} stamped "
             "checkpoints verified (not required)",
+            standing="not-applicable" if checked.stamped_checkpoints == 0 else None,
         )
     complete = (
         checked.checkpoints > 0
@@ -165,15 +230,10 @@ def _timestamp_finding(settings: EvidenceSettings, checked: Any) -> EvidenceFind
 
 
 def check_time_order(context: EvidenceContext) -> list[EvidenceFinding]:
+    scan = context.scan
     reports = {
-        "telemetry": find_time_regressions(
-            (event.sequence, event.occurred_at_utc)
-            for event in context.telemetry.iter_events(context.run_id)
-        ),
-        "audit": find_time_regressions(
-            (entry.sequence, entry.occurred_at_utc)
-            for entry in context.audit.iter_entries(context.run_id)
-        ),
+        "telemetry": find_time_regressions(scan.telemetry.times),
+        "audit": find_time_regressions(scan.audit.times),
     }
     problems = [
         f"{name}: {item.total_regressions} regression(s), first at sequence "
@@ -193,6 +253,7 @@ def check_time_order(context: EvidenceContext) -> list[EvidenceFinding]:
             detail="recorded times never run backwards"
             if not problems
             else "; ".join(problems) + ("" if required else " (reported, not required)"),
+            standing="tolerated" if problems and not required else None,
         )
     ]
 
@@ -306,9 +367,591 @@ def _receipt_finding(context: EvidenceContext) -> EvidenceFinding:
     )
 
 
+def check_metrics(context: EvidenceContext) -> list[EvidenceFinding]:
+    verdict = context.telemetry.verify_metrics(context.run_id)
+    return [
+        EvidenceFinding(
+            check="metrics", ok=verdict.ok, detail=f"{verdict.verdict.value}: {verdict.detail}"
+        )
+    ]
+
+
+def check_artifacts(context: EvidenceContext) -> list[EvidenceFinding]:
+    workspace = context.run_root / "workspaces" / file_safe_name(context.run_id)
+    sink, verifier = context.components.sink, context.verifier
+    name = artifact_anchor_name(context.run_id)
+    anchored = _anchors_exist(sink, name)
+    if not (workspace / ".agent-artifacts").is_dir():
+        if anchored:
+            return [
+                EvidenceFinding(
+                    check="artifact-history",
+                    ok=False,
+                    detail=f'Anchors of "{name}" exist but the run has no artifact store at '
+                    f'"{workspace}": the store was removed or moved.',
+                )
+            ]
+        return [
+            EvidenceFinding(
+                check="artifact-history",
+                ok=True,
+                detail="the run wrote no artifact store, so there is nothing to check",
+                standing="not-applicable",
+            )
+        ]
+    store = ArtifactStore(workspace, read_only=True)
+    history = store.verify_history()
+    findings = [
+        EvidenceFinding(
+            check="artifact-history",
+            ok=history.ok,
+            detail="intact" if history.ok else str(history.reason),
+        )
+    ]
+    findings.append(_deliverables_finding(store))
+    if sink is None or verifier is None:
+        return findings
+    result = verify_artifact_anchor(store, sink, name, verifier)
+    writes = bool(store.paths())
+    unanchored_ok = result.verdict is ArtifactAnchorVerdict.NO_ANCHOR and not writes
+    findings.append(
+        EvidenceFinding(
+            check="artifact-anchor",
+            ok=result.ok or unanchored_ok,
+            detail=f"{result.verdict.value}: {result.detail}",
+        )
+    )
+    return findings
+
+
+def _deliverables_finding(store: ArtifactStore) -> EvidenceFinding:
+    tracked = store.paths(limit=sys.maxsize)
+    if not tracked:
+        return EvidenceFinding(
+            check="deliverables",
+            ok=True,
+            detail="the run recorded no written file, so there is nothing to compare",
+            standing="not-applicable",
+        )
+    differences = store.verify_on_disk()
+    if not differences:
+        return EvidenceFinding(
+            check="deliverables",
+            ok=True,
+            detail=f"{len(tracked)} file(s) on disk match the last write recorded for each",
+        )
+    shown = "; ".join(item.detail for item in differences[:3])
+    more = f" (and {len(differences) - 3} more)" if len(differences) > 3 else ""
+    return EvidenceFinding(
+        check="deliverables",
+        ok=False,
+        detail=f"{len(differences)} of {len(tracked)} file(s) differ from the record: "
+        f"{shown}{more}",
+    )
+
+
+def _anchors_exist(sink: Any, name: str) -> bool:
+    if sink is None:
+        return False
+    try:
+        return bool(sink.read_all(name))
+    except (OSError, AgentSdkError):
+        return False
+
+
+def check_journal(context: EvidenceContext) -> list[EvidenceFinding]:
+    journal_root = context.run_root.resolve() / ".agent-tool-results"
+    committed: dict[str, str] = {}
+    uncommitted = 0
+    scan = context.scan
+    results = (
+        scan.tool_results
+        if scan.audit.failure is None
+        else [
+            item
+            for item in context.audit.iter_entries(context.run_id)
+            if item.event_type == "tool-result"
+        ]
+    )
+    for entry in results:
+        handle = entry.payload.get("result_handle_id")
+        digest = entry.payload.get("result_content_hash")
+        if not isinstance(handle, str):
+            continue
+        if isinstance(digest, str):
+            committed[handle] = digest
+        else:
+            uncommitted += 1
+    problems: list[str] = []
+    pruned = 0
+    tombstoned: dict[str, Any] | None = None
+    for handle, digest in committed.items():
+        try:
+            actual = journal_content_hash(journal_root, handle)
+        except ValueError as error:
+            if tombstoned is None:
+                try:
+                    tombstoned = tombstoned_handles(context.run_root)
+                except AgentSdkError:
+                    tombstoned = {}
+            record = tombstoned.get(handle)
+            if record is not None and record.content_hash == digest:
+                pruned += 1
+            else:
+                problems.append(f'"{handle}": {error}')
+            continue
+        if actual != digest:
+            problems.append(f'"{handle}" no longer hashes to what the ledger committed')
+    note = (
+        f"; {uncommitted} result(s) predate hash commitments and were not checked"
+        if uncommitted
+        else ""
+    )
+    detail = (
+        "; ".join(problems[:3]) + (f" and {len(problems) - 3} more" if len(problems) > 3 else "")
+        if problems
+        else f"{len(committed) - pruned} committed result(s) match the journal, {pruned} "
+        f"pruned under a tombstone{note}"
+    )
+    return [EvidenceFinding(check="tool-result-journal", ok=not problems, detail=detail)]
+
+
+def check_model_record(context: EvidenceContext) -> list[EvidenceFinding]:
+    from ...developer_tools.model_record import verify_model_record
+
+    report = verify_model_record(context.run_root, context.run_id)
+    if report.turns == 0 and report.failed_calls == 0:
+        return []
+    return [
+        EvidenceFinding(
+            check="model-record",
+            ok=report.ok,
+            detail=report.summary
+            if report.ok
+            else f"{len(report.problems)} problem(s); first: {report.problems[0].detail}",
+        )
+    ]
+
+
+def check_approvals(context: EvidenceContext) -> list[EvidenceFinding]:
+    from ...observability.ed25519 import Ed25519Signer
+    from ...observability.signed_records import check_signature
+    from ...observability.telemetry_models import TelemetryAuthority
+    from ...tools.approvals import ApprovalEvent, ApprovalEventKind
+    from ...tools.decision_signatures import request_decision_message
+
+    events: list[tuple[int, ApprovalEvent]] = []
+    stored_at: dict[int, str] = {}
+    problems: list[str] = []
+    after = 0
+    while page := context.telemetry.list_events(
+        context.run_id, after_sequence=after, limit=250, event_type_prefix="approval."
+    ):
+        for stored in page:
+            after = stored.sequence
+            if stored.event_type != f"approval.{stored.payload.get('kind')}" or stored.payload.get(
+                "kind"
+            ) not in {item.value for item in ApprovalEventKind}:
+                continue
+            try:
+                events.append((stored.sequence, ApprovalEvent.model_validate(stored.payload)))
+                stored_at[stored.sequence] = stored.occurred_at_utc
+            except ValueError as error:
+                problems.append(f"event {stored.sequence} is not an approval event: {error}")
+    if not events and not problems:
+        return []
+    verifier = context.verifier
+    signed = unsigned = 0
+    for sequence, event in events:
+        if event.signature is None or event.signer_id is None:
+            unsigned += 1
+            continue
+        signed += 1
+        if verifier is None:
+            continue
+        check = check_signature(cast(Any, event), verifier, claimed_utc=stored_at[sequence])
+        if not check.ok:
+            problems.append(
+                f"event {sequence}: {check.failure.value if check.failure else ''} ({check.detail})"
+            )
+    if signed and unsigned:
+        problems.append(f"{unsigned} approval event(s) are unsigned among {signed} signed")
+    if context.settings.require_signed_approvals and unsigned:
+        problems.append(f"{unsigned} approval event(s) are unsigned and signatures are required")
+    if context.settings.require_signed_approvals and signed and verifier is None:
+        problems.append("signatures are required but no host key is configured to verify them")
+    findings = [
+        EvidenceFinding(
+            check="approval-signatures",
+            ok=not problems,
+            detail="; ".join(problems[:3])
+            if problems
+            else f"{signed} of {len(events)} approval events carry a host signature that "
+            + ("holds" if verifier is not None else "was not checked: no host key is configured"),
+        )
+    ]
+    keys = {
+        who: Ed25519Signer(public_key=Path(path).read_text(encoding="utf-8").strip(), signer_id=who)
+        for who, path in context.settings.approver_public_keys.items()
+    }
+    if keys:
+        deciders: list[str] = []
+        confirmed = 0
+        for sequence, event in events:
+            if (
+                event.kind is not ApprovalEventKind.GRANTED
+                or event.decision_authority is not TelemetryAuthority.HUMAN
+            ):
+                continue
+            who = event.decided_by or ""
+            key = keys.get(who)
+            if key is None:
+                deciders.append(f'event {sequence}: no key is registered for "{who}"')
+            elif event.decision_signature is None:
+                deciders.append(f'event {sequence}: the grant by "{who}" is not signed')
+            else:
+                request = _request_of(event)
+                if key.verify(
+                    request_decision_message(request, True, who), event.decision_signature
+                ):
+                    confirmed += 1
+                else:
+                    deciders.append(
+                        f'event {sequence}: the signature of "{who}" does not match the grant'
+                    )
+        findings.append(
+            EvidenceFinding(
+                check="approver-signatures",
+                ok=not deciders,
+                detail="; ".join(deciders[:3])
+                if deciders
+                else f"{confirmed} human grant(s) carry their decider's own signature",
+            )
+        )
+    return findings
+
+
+def check_delegation_chains(context: EvidenceContext) -> list[EvidenceFinding]:
+    from ...observability.keyring import KeyRing
+    from ...tools.delegation_receipts import (
+        DELEGATION_ACCEPTED_EVENT,
+        DelegationReceipt,
+        scope_problem,
+        verify_chain,
+    )
+    from ...tools.registry import HarnessToolRegistry
+
+    stored = [
+        item
+        for item in context.telemetry.list_events(
+            context.run_id, limit=1_000, event_types=[DELEGATION_ACCEPTED_EVENT]
+        )
+    ]
+    if not stored:
+        return []
+    problems: list[str] = []
+    if context.settings.delegation_keyring_file is None:
+        return [
+            EvidenceFinding(
+                check="delegation-chain",
+                ok=False,
+                detail="the run recorded a delegation chain but delegation_keyring_file is not "
+                "set, so no signature can be checked",
+            )
+        ]
+    ring = KeyRing.from_file(context.settings.delegation_keyring_file)
+    leaves: list[DelegationReceipt] = []
+    for item in stored:
+        try:
+            chain = [DelegationReceipt.model_validate(part) for part in item.payload["chain"]]
+        except (KeyError, TypeError, ValueError) as error:
+            problems.append(f"event {item.sequence}: the chain cannot be read ({error})")
+            continue
+        verdict = verify_chain(chain, ring, at=_moment(item.occurred_at_utc))
+        problems.extend(f"event {item.sequence}: {text}" for text in verdict.problems[:3])
+        if verdict.ok and verdict.leaf_sha256 != item.payload.get("leaf_sha256"):
+            problems.append(f"event {item.sequence}: the recorded leaf digest is not the chain's")
+        if verdict.ok:
+            leaves.append(chain[-1])
+    ran = skipped = 0
+    if leaves and (context.run_root / ".agent-tool-results").is_dir():
+        known = {tool.name: tool for tool in HarnessToolRegistry.default_tools()}
+        scope = leaves[-1].scope
+        calls, unreadable = context.journal_entries
+        if unreadable is not None:
+            problems.append(f"the journal cannot be read ({unreadable})")
+        for entry in calls:
+            registered = known.get(entry.tool)
+            if registered is None:
+                skipped += 1
+                continue
+            ran += 1
+            targets = tuple(registered.target_arguments)
+            paths = [
+                value
+                for name in targets
+                if isinstance(value := entry.arguments.get(name), str) and value.strip()
+            ]
+            reason = scope_problem(
+                scope,
+                entry.tool,
+                registered.capability,
+                registered.side_effect.value,
+                paths,
+                bool(targets),
+            )
+            if reason is not None:
+                problems.append(f'call "{entry.call_id}" is outside the delegation: {reason}')
+        if scope.max_calls is not None and ran > scope.max_calls:
+            problems.append(f"{ran} call(s) ran under a delegation of {scope.max_calls}")
+    return [
+        EvidenceFinding(
+            check="delegation-chain",
+            ok=not problems,
+            detail="; ".join(problems[:3])
+            if problems
+            else f"{len(stored)} chain(s) verify; {ran} journaled call(s) within the last "
+            f"receipt"
+            + (f", {skipped} of tools the registry does not know not checked" if skipped else ""),
+        )
+    ]
+
+
+def check_approval_plans(context: EvidenceContext) -> list[EvidenceFinding]:
+    from ...observability.ed25519 import Ed25519Signer
+    from ...tools.approval_plan import (
+        PLAN_APPROVED_EVENT,
+        ApprovalPlan,
+        PlanDecision,
+        plan_decision_message,
+        rendered_sha256,
+    )
+
+    approved: dict[str, tuple[int, ApprovalPlan, PlanDecision]] = {}
+    uses: list[tuple[int, str, dict[str, Any], str]] = []
+    problems: list[str] = []
+    after = 0
+    while page := context.telemetry.list_events(
+        context.run_id, after_sequence=after, limit=250, event_type_prefix="approval."
+    ):
+        for stored in page:
+            after = stored.sequence
+            if stored.event_type == PLAN_APPROVED_EVENT:
+                try:
+                    plan = ApprovalPlan.model_validate(stored.payload.get("plan"))
+                    decision = PlanDecision.model_validate(stored.payload.get("decision"))
+                except ValueError as error:
+                    problems.append(f"event {stored.sequence} is not a plan approval: {error}")
+                    continue
+                approved.setdefault(plan.digest, (stored.sequence, plan, decision))
+            elif stored.event_type.startswith("approval.") and isinstance(
+                stored.payload.get("plan_sha256"), str
+            ):
+                uses.append(
+                    (
+                        stored.sequence,
+                        stored.payload["plan_sha256"],
+                        stored.payload,
+                        stored.occurred_at_utc,
+                    )
+                )
+    if not approved and not uses and not problems:
+        return []
+    keys = {
+        who: Ed25519Signer(public_key=Path(path).read_text(encoding="utf-8").strip(), signer_id=who)
+        for who, path in context.settings.approver_public_keys.items()
+    }
+    for digest, (sequence, plan, decision) in approved.items():
+        label = f'plan "{plan.plan_id}" (event {sequence})'
+        if decision.plan_sha256 != digest:
+            problems.append(f"{label}: the approval names plan {decision.plan_sha256[:12]}")
+        if decision.rendered_sha256 != rendered_sha256(plan):
+            problems.append(f"{label}: the approver saw text other than the plan's rendering")
+        if keys:
+            key = keys.get(decision.decided_by)
+            if key is None:
+                problems.append(f'{label}: no key is registered for "{decision.decided_by}"')
+            elif decision.signature is None:
+                problems.append(f'{label}: the approval by "{decision.decided_by}" is not signed')
+            elif not key.verify(
+                plan_decision_message(digest, decision.rendered_sha256, decision.decided_by),
+                decision.signature,
+            ):
+                problems.append(f'{label}: the signature of "{decision.decided_by}" does not match')
+    granted: dict[str, dict[str, int]] = {}
+    for sequence, digest, payload, when in uses:
+        if digest not in approved:
+            problems.append(f"event {sequence} cites plan {digest[:12]}, which no event approved")
+            continue
+        first, plan, _decision = approved[digest]
+        if sequence < first:
+            problems.append(f"event {sequence} uses plan {digest[:12]} before it was approved")
+        step = next((item for item in plan.steps if item.id == payload.get("plan_step")), None)
+        if step is None:
+            problems.append(
+                f'event {sequence} names step "{payload.get("plan_step")}" not in the plan'
+            )
+            continue
+        if payload.get("kind") in {"consumed", "used"}:
+            counts = granted.setdefault(digest, {})
+            counts[step.id] = counts.get(step.id, 0) + 1
+            if payload.get("tool") not in {None, step.tool}:
+                problems.append(
+                    f'event {sequence}: tool "{payload.get("tool")}" ran under step "{step.id}" '
+                    f'of tool "{step.tool}"'
+                )
+            if plan.expires_at_utc is not None and _moment(when) is not None:
+                ended = _moment(plan.expires_at_utc)
+                if ended is not None and _moment(when) >= ended:
+                    problems.append(
+                        f"event {sequence}: used after plan expired at {plan.expires_at_utc}"
+                    )
+    for digest, counts in granted.items():
+        plan = approved[digest][1]
+        for step in plan.steps:
+            if counts.get(step.id, 0) > step.max_calls:
+                problems.append(
+                    f'plan "{plan.plan_id}": step "{step.id}" used {counts[step.id]} call(s), '
+                    f"at most {step.max_calls}"
+                )
+        if sum(counts.values()) > plan.total_calls:
+            problems.append(
+                f'plan "{plan.plan_id}": {sum(counts.values())} call(s) used, at most '
+                f"{plan.total_calls}"
+            )
+    total = sum(sum(counts.values()) for counts in granted.values())
+    return [
+        EvidenceFinding(
+            check="approval-plans",
+            ok=not problems,
+            detail="; ".join(problems[:3])
+            if problems
+            else f"{len(approved)} plan(s) approved; {total} call(s) used within their steps "
+            "and counts",
+        )
+    ]
+
+
+def check_verifier_calibration(context: EvidenceContext) -> list[EvidenceFinding]:
+    from ...developer_tools.decision_records import verification_records
+    from ...observability.signed_records import check_signature
+    from ..verifier_calibration import (
+        CalibrationRegistry,
+        VerifierCalibration,
+        calibration_problems,
+    )
+
+    settings = context.settings
+    records = verification_records(context.run_root, context.run_id)
+    if not records:
+        return []
+    registry = (
+        CalibrationRegistry(settings.calibration_directory)
+        if settings.calibration_directory is not None
+        else None
+    )
+    required = settings.require_calibrated_verifiers
+    problems: list[str] = []
+    cited = uncited = 0
+    loaded: dict[str, VerifierCalibration] = {}
+    if required and (registry is None or settings.calibration_requirements is None):
+        problems.append(
+            "calibrated verifiers are required but calibration_directory or "
+            "calibration_requirements is not set"
+        )
+    for record in records:
+        who = record.gate_id or record.verifier_id or "a gate"
+        if record.calibration_sha256 is None:
+            uncited += 1
+            if required:
+                problems.append(f"verdict {record.sequence} by {who} cites no calibration record")
+            continue
+        cited += 1
+        if registry is None:
+            problems.append(
+                f"verdict {record.sequence} cites calibration {record.calibration_sha256[:12]} "
+                "but no calibration_directory is configured"
+            )
+            continue
+        digest = record.calibration_sha256
+        if digest not in loaded:
+            try:
+                loaded[digest] = registry.get(digest)
+            except ValueError as error:
+                problems.append(f"verdict {record.sequence} by {who}: {error}")
+                continue
+        found = loaded[digest]
+        if settings.calibration_requirements is not None:
+            when = _moment(record.occurred_at_utc)
+            for reason in calibration_problems(
+                found,
+                settings.calibration_requirements,
+                verifier_id=found.verifier_id,
+                subject_sha256=found.subject_sha256,
+                at=when,
+            ):
+                problems.append(f"verdict {record.sequence} by {who}: {reason}")
+        if found.signature is None or found.signer_id is None:
+            if settings.require_signed_calibrations:
+                problems.append(f"calibration {digest[:12]} is not signed")
+        elif context.verifier is not None:
+            check = check_signature(
+                cast(Any, found), context.verifier, claimed_utc=found.calibrated_at_utc
+            )
+            if not check.ok:
+                problems.append(
+                    f"calibration {digest[:12]}: "
+                    f"{check.failure.value if check.failure else ''} ({check.detail})"
+                )
+        elif settings.require_signed_calibrations:
+            problems.append("signed calibrations are required but no host key is configured")
+    return [
+        EvidenceFinding(
+            check="verifier-calibration",
+            ok=not problems,
+            detail="; ".join(dict.fromkeys(problems[:3]))
+            if problems
+            else f"{cited} of {len(records)} verdict(s) cite a calibration record that meets the "
+            f"standard{'' if not uncited else f'; {uncited} cite none'}",
+        )
+    ]
+
+
+def _moment(value: str | None) -> Any:
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+
+
+def _request_of(event: Any) -> Any:
+    from ...tools.approvals import ApprovalRequest
+
+    return ApprovalRequest(
+        approval_id=event.approval_id or "unknown",
+        run_id=event.run_id,
+        node_id=event.node_id,
+        capability=event.capability,
+        reason="recorded",
+        arguments_digest=event.arguments_digest,
+        required_class=event.required_class,
+        required_rule=event.required_rule,
+    )
+
+
 CHECKS: tuple[Check, ...] = (
     check_ledger_chains,
     check_host_signed,
     check_time_order,
     check_recorder,
+    check_metrics,
+    check_artifacts,
+    check_journal,
+    check_model_record,
+    check_approvals,
+    check_approval_plans,
+    check_delegation_chains,
+    check_verifier_calibration,
 )

@@ -14,6 +14,11 @@ from ...state.elastic import (
     MAX_ELASTIC_HANDOFF_TOTAL_CHARS,
 )
 
+_ARTIFACT_ID_HELP = "The artifact_id write_draft returned (sha256:...), not the file path."
+_ATOM_HELP = "An atom path exactly as listed, starting with /."
+_SUPPORT_HELP = "Requirement ids and the id of every assumption this atom depends on, or none."
+_RESOLVES_HELP = "The id of the open question this assumption answers, not text."
+
 
 def core_tool_definitions() -> list[ToolDefinition]:
     """Return typed declarations that a consumer may opt into in AgentDefinition.tools."""
@@ -282,15 +287,25 @@ def core_tool_definitions() -> list[ToolDefinition]:
             {
                 "type": "object",
                 "properties": {
-                    "artifact_id": {"type": "string"},
+                    "artifact_id": {
+                        "type": "string",
+                        "description": _ARTIFACT_ID_HELP,
+                    },
                     "goal": {"type": "string"},
                     "entries": {
                         "type": "array",
                         "items": {
                             "type": "object",
                             "properties": {
-                                "atom": {"type": "string"},
-                                "support": {"type": "array", "items": {"type": "string"}},
+                                "atom": {
+                                    "type": "string",
+                                    "description": _ATOM_HELP,
+                                },
+                                "support": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                    "description": _SUPPORT_HELP,
+                                },
                                 "observations": {"type": "array", "items": {"type": "string"}},
                             },
                             "required": ["atom", "support"],
@@ -303,8 +318,13 @@ def core_tool_definitions() -> list[ToolDefinition]:
                             "type": "object",
                             "properties": {
                                 "id": {"type": "string"},
-                                "resolves": {"type": "string"},
+                                "resolves": {
+                                    "type": "string",
+                                    "description": _RESOLVES_HELP,
+                                },
                                 "text": {"type": "string"},
+                                "alternatives": {"type": "array", "items": {"type": "string"}},
+                                "consequence": {"type": "string"},
                             },
                             "required": ["id", "resolves", "text"],
                             "additionalProperties": False,
@@ -340,8 +360,13 @@ def core_tool_definitions() -> list[ToolDefinition]:
                             "type": "object",
                             "properties": {
                                 "id": {"type": "string"},
-                                "resolves": {"type": "string"},
+                                "resolves": {
+                                    "type": "string",
+                                    "description": _RESOLVES_HELP,
+                                },
                                 "text": {"type": "string"},
+                                "alternatives": {"type": "array", "items": {"type": "string"}},
+                                "consequence": {"type": "string"},
                             },
                             "required": ["id", "resolves", "text"],
                             "additionalProperties": False,

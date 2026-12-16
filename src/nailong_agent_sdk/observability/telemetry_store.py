@@ -4,12 +4,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Collection, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,11 +20,18 @@ from typing import Any
 
 from ..foundations.atomic_io import replace_atomic, unique_temporary_path
 from ..foundations.errors import AgentSdkError, redact_secrets
-from ..foundations.hashing import canonical_json
+from ..foundations.hashing import canonical_hash, canonical_json
 from ..foundations.identifiers import file_safe_name
 from ..foundations.jcs import schema_hash
 from ..foundations.run_fence import RunFence
 from .append_listeners import AppendListener, AppendListeners
+from .metric_chain import (
+    METRICS_COMMITTED_EVENT,
+    MetricChainVerification,
+    MetricRow,
+    metric_hash,
+    verify_metric_chain,
+)
 from .payload_bounds import bound_payload
 from .telemetry_helpers import first_chain_break
 from .telemetry_models import (
@@ -46,7 +55,10 @@ DEFAULT_MAX_PAYLOAD_CHARS = 8_388_608
 RUN_GATES = 64
 _EVENT_TIME = "json_extract(event_json, '$.occurred_at_utc')"
 _EVENT_STATUS = "json_extract(event_json, '$.status')"
-_EVENT_TYPE = "json_extract(event_json, '$.event_type')"
+_EVENT_TYPE = "(CASE WHEN json_valid(event_json) THEN json_extract(event_json, '$.event_type') END)"
+TYPE_INDEX = "events_run_type"
+UNREADABLE_INDEX = "events_unreadable"
+_STRICT_EVENT_TYPE = "json_extract(event_json, '$.event_type')"
 _EVENT_TRACE = "json_extract(event_json, '$.context.trace_id')"
 _LOCK_RETRY_SECONDS = 10.0
 
@@ -75,6 +87,7 @@ class TelemetryStore:
         self._database_path = self._root / "telemetry.sqlite3"
         self._fence = RunFence(root)
         self._lock = threading.RLock()
+        self._verified_prefix: dict[str, tuple[int, str]] = {}
         self._append_listeners = AppendListeners("telemetry")
         if read_only:
             if not self._database_path.is_file():
@@ -124,6 +137,34 @@ class TelemetryStore:
     def database_path(self) -> Path:
         return self._database_path
 
+    def build_event(
+        self,
+        event_type: str,
+        context: TelemetryContext,
+        *,
+        actor: TelemetryActor,
+        authority: TelemetryAuthority,
+        status: str,
+        severity: TelemetrySeverity = TelemetrySeverity.INFO,
+        links: dict[str, Any] | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> TelemetryEvent:
+        """An event stamped with the time now, not yet stored; ``append`` or ``append_many``
+        chains it into a run's ledger."""
+
+        return TelemetryEvent(
+            event_type=event_type,
+            occurred_at_utc=datetime.now(UTC).isoformat(),
+            occurred_at_monotonic_ns=monotonic_ns(),
+            context=context,
+            actor=actor,
+            authority=authority,
+            status=status,
+            severity=severity,
+            links=links or {},
+            payload=payload or {},
+        )
+
     def emit(
         self,
         event_type: str,
@@ -136,19 +177,18 @@ class TelemetryStore:
         links: dict[str, Any] | None = None,
         payload: dict[str, Any] | None = None,
     ) -> TelemetryEvent:
-        event = TelemetryEvent(
-            event_type=event_type,
-            occurred_at_utc=datetime.now(UTC).isoformat(),
-            occurred_at_monotonic_ns=monotonic_ns(),
-            context=context,
-            actor=actor,
-            authority=authority,
-            status=status,
-            severity=severity,
-            links=links or {},
-            payload=payload or {},
+        return self.append(
+            self.build_event(
+                event_type,
+                context,
+                actor=actor,
+                authority=authority,
+                status=status,
+                severity=severity,
+                links=links,
+                payload=payload,
+            )
         )
-        return self.append(event)
 
     def add_append_listener(self, listener: AppendListener, *, required: bool = False) -> None:
         self._append_listeners.add(listener, required=required)
@@ -164,57 +204,65 @@ class TelemetryStore:
         passes through no matter how it was constructed.
         """
 
-        self._fence.wait_until_open(event.context.run_id, "append a telemetry event")
-        with self._gate_for(event.context.run_id):
+        return self.append_many([event])[0]
+
+    def append_many(self, events: Sequence[TelemetryEvent]) -> list[TelemetryEvent]:
+        """Append events in the order given, in one transaction, and return them as stored.
+
+        Each run's events chain from that run's last stored event, in the order they appear here,
+        exactly as if ``append`` had been called for each. One commit covers the batch, so all of
+        it is stored or none is, and the cost of making the commit durable is paid once. A fenced
+        run refuses the whole batch. Listeners are told after the commit, in order.
+        """
+
+        if not events:
+            return []
+        run_ids = sorted({event.context.run_id for event in events})
+        for run_id in run_ids:
+            self._fence.wait_until_open(run_id, "append a telemetry event")
+        stored: list[TelemetryEvent] = []
+        with ExitStack() as gates:
+            for run_id in run_ids:
+                gates.enter_context(self._gate_for(run_id))
             with self._lock, self._connection as connection:
                 connection.execute("BEGIN IMMEDIATE")
-                self._fence.raise_if_fenced(event.context.run_id, "append a telemetry event")
-                previous = connection.execute(
-                    "SELECT sequence, integrity_hash FROM events "
-                    "WHERE run_id = ? ORDER BY sequence DESC LIMIT 1",
-                    (event.context.run_id,),
-                ).fetchone()
-                sequence = (int(previous[0]) + 1) if previous else 1
-                predecessor = str(previous[1]) if previous else None
-                prepared = event.model_copy(
-                    update={
-                        "sequence": sequence,
-                        "previous_event_hash": predecessor,
-                        "integrity_hash": "",
-                        "payload": bound_payload(
-                            redact_secrets(event.payload), self._max_payload_chars
-                        ),
-                        "links": bound_payload(
-                            redact_secrets(event.links), self._max_payload_chars
-                        ),
-                    }
-                )
-                digest = event_hash(prepared)
-                prepared = prepared.model_copy(update={"integrity_hash": digest})
-                connection.execute(
-                    """
-                    INSERT INTO events (
-                        event_id, run_id, sequence, occurred_at_utc, event_type, status, severity,
-                        integrity_hash, previous_event_hash, payload_json, event_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        prepared.event_id,
-                        prepared.context.run_id,
-                        prepared.sequence,
-                        prepared.occurred_at_utc,
-                        prepared.event_type,
-                        prepared.status,
-                        prepared.severity.value,
-                        prepared.integrity_hash,
-                        prepared.previous_event_hash,
-                        canonical_json(prepared.payload),
-                        prepared.model_dump_json(),
-                    ),
-                )
+                for run_id in run_ids:
+                    self._fence.raise_if_fenced(run_id, "append a telemetry event")
+                tails: dict[str, tuple[int, str | None]] = {}
+                for event in events:
+                    run_id = event.context.run_id
+                    if run_id not in tails:
+                        previous = connection.execute(
+                            "SELECT sequence, integrity_hash FROM events "
+                            "WHERE run_id = ? ORDER BY sequence DESC LIMIT 1",
+                            (run_id,),
+                        ).fetchone()
+                        tails[run_id] = (
+                            (int(previous[0]), str(previous[1])) if previous else (0, None)
+                        )
+                    last_sequence, predecessor = tails[run_id]
+                    prepared = self._seal(event, last_sequence + 1, predecessor)
+                    connection.execute(_INSERT_EVENT, _row_of(prepared))
+                    tails[run_id] = (prepared.sequence, prepared.integrity_hash)
+                    stored.append(prepared)
                 connection.commit()
-            self._append_listeners.notify(prepared)
-        return prepared
+            for prepared in stored:
+                self._append_listeners.notify(prepared)
+        return stored
+
+    def _seal(
+        self, event: TelemetryEvent, sequence: int, predecessor: str | None
+    ) -> TelemetryEvent:
+        prepared = event.model_copy(
+            update={
+                "sequence": sequence,
+                "previous_event_hash": predecessor,
+                "integrity_hash": "",
+                "payload": bound_payload(redact_secrets(event.payload), self._max_payload_chars),
+                "links": bound_payload(redact_secrets(event.links), self._max_payload_chars),
+            }
+        )
+        return prepared.model_copy(update={"integrity_hash": event_hash(prepared)})
 
     def _gate_for(self, run_id: str) -> threading.RLock:
         return self._gates[hash(run_id) % RUN_GATES]
@@ -231,13 +279,22 @@ class TelemetryStore:
         with self._lock, self._connection as connection:
             connection.execute("BEGIN IMMEDIATE")
             self._fence.raise_if_fenced(observation.run_id, "record a metric observation")
+            sequence, previous, definition = self._next_metric_link(connection, observation)
+            digest = metric_hash(
+                observation.run_id,
+                sequence,
+                previous,
+                definition,
+                json.loads(observation.model_dump_json()),
+            )
             connection.execute(
                 """
                 INSERT INTO metric_observations (
                     observation_id, metric_id, run_id, value, unit, availability,
                     unavailable_reason, source_event_id, source_artifact_id, parser_version,
-                    context_json, observed_at_utc, observation_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    context_json, observed_at_utc, observation_json,
+                    sequence, previous_hash, integrity_hash, definition_sha256
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     observation.observation_id,
@@ -253,10 +310,119 @@ class TelemetryStore:
                     canonical_json(observation.context),
                     observation.observed_at_utc,
                     observation.model_dump_json(),
+                    sequence,
+                    previous,
+                    digest,
+                    definition,
                 ),
             )
             connection.commit()
         return observation
+
+    @staticmethod
+    def _next_metric_link(
+        connection: sqlite3.Connection, observation: MetricObservation
+    ) -> tuple[int, str | None, str | None]:
+        last = connection.execute(
+            "SELECT sequence, integrity_hash FROM metric_observations "
+            "WHERE run_id = ? AND sequence IS NOT NULL ORDER BY sequence DESC LIMIT 1",
+            (observation.run_id,),
+        ).fetchone()
+        defined = connection.execute(
+            "SELECT definition_json FROM metric_definitions WHERE metric_id = ?",
+            (observation.metric_id,),
+        ).fetchone()
+        definition = canonical_hash(json.loads(str(defined[0]))) if defined is not None else None
+        if last is None:
+            return 1, None, definition
+        return int(last[0]) + 1, str(last[1]), definition
+
+    def metric_chain_rows(self, run_id: str) -> tuple[list[MetricRow], int]:
+        """The chained observations of a run in sequence order, and how many are unchained."""
+
+        with self._lock, self._connection as connection:
+            rows = connection.execute(
+                "SELECT sequence, previous_hash, integrity_hash, definition_sha256, run_id, "
+                "observation_json FROM metric_observations WHERE run_id = ? "
+                "AND sequence IS NOT NULL ORDER BY sequence ASC",
+                (run_id,),
+            ).fetchall()
+            legacy = connection.execute(
+                "SELECT COUNT(*) FROM metric_observations WHERE run_id = ? AND sequence IS NULL",
+                (run_id,),
+            ).fetchone()
+        return [
+            MetricRow(
+                sequence=int(row[0]),
+                previous_hash=row[1],
+                integrity_hash=row[2],
+                definition_sha256=row[3],
+                run_id=str(row[4]),
+                observation_json=str(row[5]),
+            )
+            for row in rows
+        ], int(legacy[0])
+
+    def metric_commits(self, run_id: str) -> list[tuple[int, str]]:
+        """Every (observation count, head hash) the ledger committed for a run, in order."""
+
+        commits: list[tuple[int, str]] = []
+        for event in self.iter_events(run_id, event_types={METRICS_COMMITTED_EVENT}):
+            sequence, head = event.payload.get("sequence"), event.payload.get("head")
+            if isinstance(sequence, int) and isinstance(head, str):
+                commits.append((sequence, head))
+        return commits
+
+    def changed_metric_definitions(self, run_id: str) -> list[str]:
+        """Metrics whose definition now differs from the one an observation was recorded under."""
+
+        with self._lock, self._connection as connection:
+            rows = connection.execute(
+                "SELECT DISTINCT o.metric_id, o.definition_sha256, d.definition_json "
+                "FROM metric_observations o LEFT JOIN metric_definitions d "
+                "ON d.metric_id = o.metric_id WHERE o.run_id = ? AND o.sequence IS NOT NULL",
+                (run_id,),
+            ).fetchall()
+        changed = []
+        for metric_id, recorded, current in rows:
+            now = canonical_hash(json.loads(str(current))) if current is not None else None
+            if recorded != now:
+                changed.append(str(metric_id))
+        return sorted(changed)
+
+    def _run_context(self, run_id: str) -> TelemetryContext:
+        last = self.run_snapshot_sequence(run_id)
+        if last:
+            latest = self.list_events(run_id, limit=1, after_sequence=last - 1)
+            if latest:
+                return latest[0].context
+        return TelemetryContext(run_id=run_id)
+
+    def verify_metrics(self, run_id: str) -> MetricChainVerification:
+        return verify_metric_chain(self, run_id)
+
+    def commit_metrics(self, run_id: str) -> TelemetryEvent | None:
+        """Write the head of a run's metric chain to the ledger, once per head.
+
+        Returns the event written, or None when the run has no chained observation or the head
+        is the one already committed.
+        """
+
+        chained, _legacy = self.metric_chain_rows(run_id)
+        if not chained:
+            return None
+        head = chained[-1]
+        commits = self.metric_commits(run_id)
+        if commits and commits[-1] == (head.sequence, head.integrity_hash):
+            return None
+        return self.emit(
+            METRICS_COMMITTED_EVENT,
+            self._run_context(run_id),
+            actor=TelemetryActor(kind="system", identifier="telemetry-store", role="runtime"),
+            authority=TelemetryAuthority.DETERMINISTIC,
+            status="committed",
+            payload={"sequence": head.sequence, "head": head.integrity_hash},
+        )
 
     def register_metric_definition(self, definition: MetricDefinition) -> MetricDefinition:
         with self._lock, self._connection as connection:
@@ -286,6 +452,7 @@ class TelemetryStore:
         after_sequence: int = 0,
         through_sequence: int | None = None,
         event_types: Collection[str] | None = None,
+        event_type_prefix: str | None = None,
     ) -> list[TelemetryEvent]:
         rows = self._event_rows(
             run_id,
@@ -293,6 +460,7 @@ class TelemetryStore:
             after_sequence=after_sequence,
             through_sequence=through_sequence,
             event_types=event_types,
+            event_type_prefix=event_type_prefix,
         )
         return [TelemetryEvent.parse_stored(row) for row in rows]
 
@@ -304,25 +472,81 @@ class TelemetryStore:
         after_sequence: int,
         through_sequence: int | None,
         event_types: Collection[str] | None = None,
+        event_type_prefix: str | None = None,
     ) -> list[str]:
         if limit < 1 or limit > 1_000:
             raise ValueError("Telemetry event page size must be between 1 and 1000.")
         types = _normalized_event_types(event_types)
         if through_sequence is not None and through_sequence < after_sequence:
             return []
-        type_clause = (
-            f" AND {_EVENT_TYPE} IN ({', '.join('?' for _ in types)})" if types is not None else ""
-        )
+
+        def conditions(expression: str) -> tuple[str, tuple[object, ...]]:
+            clause = ""
+            bound: tuple[object, ...] = ()
+            if types is not None:
+                clause += f" AND {expression} IN ({', '.join('?' for _ in types)})"
+                bound += tuple(types)
+            if event_type_prefix:
+                clause += f" AND {expression} >= ? AND {expression} < ?"
+                bound += (event_type_prefix, _after_prefix(event_type_prefix))
+            return clause, bound
+
+        def values(bound: tuple[object, ...]) -> tuple[object, ...]:
+            return (run_id, after_sequence, through_sequence, through_sequence, *bound, limit)
+
+        typed = types is not None or bool(event_type_prefix)
         with self._lock, self._connection as connection:
-            rows = connection.execute(
-                f"""
-                SELECT event_json FROM events
-                WHERE run_id = ? AND sequence > ? AND (? IS NULL OR sequence <= ?){type_clause}
-                ORDER BY sequence ASC LIMIT ?
-                """,
-                (run_id, after_sequence, through_sequence, through_sequence, *(types or ()), limit),
-            ).fetchall()
+            if not typed:
+                rows = connection.execute(
+                    self._events_query("", indexed=False), values(())
+                ).fetchall()
+                return [str(row[0]) for row in rows]
+            try:
+                self._reject_unreadable(connection, run_id)
+                clause, bound = conditions(_EVENT_TYPE)
+                rows = connection.execute(
+                    self._events_query(clause, indexed=True), values(bound)
+                ).fetchall()
+            except sqlite3.OperationalError as error:
+                if "no such index" not in str(error):
+                    raise
+                clause, bound = conditions(_STRICT_EVENT_TYPE)
+                rows = connection.execute(
+                    self._events_query(clause, indexed=False), values(bound)
+                ).fetchall()
         return [str(row[0]) for row in rows]
+
+    @staticmethod
+    def _reject_unreadable(connection: sqlite3.Connection, run_id: str) -> None:
+        """Fail as reading a malformed event would, if the run holds one.
+
+        The index on the event type tolerates malformed text so that a damaged row cannot stop a
+        ledger being opened or written. A typed query that used it would then skip that row without
+        a word, so this first asks a partial index, which holds only unreadable rows and so is
+        empty on a sound ledger, whether the run has any.
+        """
+
+        found = connection.execute(
+            f"SELECT 1 FROM events INDEXED BY {UNREADABLE_INDEX} "
+            "WHERE run_id = ? AND NOT json_valid(event_json) LIMIT 1",
+            (run_id,),
+        ).fetchone()
+        if found is not None:
+            raise sqlite3.OperationalError(
+                f'malformed JSON in the stored text of an event of run "{run_id}"'
+            )
+
+    @staticmethod
+    def _events_query(conditions: str, *, indexed: bool) -> str:
+        """The page query; a typed one names the index on the event type in the stored text, which
+        the planner passes over for the sequence index because the page is ordered by sequence."""
+
+        source = f"events INDEXED BY {TYPE_INDEX}" if indexed else "events"
+        return f"""
+            SELECT event_json FROM {source}
+            WHERE run_id = ? AND sequence > ? AND (? IS NULL OR sequence <= ?){conditions}
+            ORDER BY sequence ASC LIMIT ?
+            """
 
     def run_ids_for_trace(self, trace_id: str) -> list[str]:
         """Return the runs that recorded at least one event under a trace, ordered by id."""
@@ -577,9 +801,134 @@ class TelemetryStore:
     def verify_run_chain(self, run_id: str) -> bool:
         return self.chain_break(run_id) is None
 
-    def chain_break(self, run_id: str) -> ChainBreak | None:
+    def chain_break(
+        self,
+        run_id: str,
+        *,
+        incremental: bool = False,
+        observe: Callable[[TelemetryEvent], None] | None = None,
+    ) -> ChainBreak | None:
+        """The first place the chain fails, or None; ``observe`` sees each event as it is read."""
+
         boundary = self.run_snapshot_sequence(run_id)
-        return _events_chain_break(self.iter_events(run_id, through_sequence=boundary))
+        resume = self._verified_prefix.get(run_id) if incremental else None
+        if resume is not None:
+            problem = self._prefix_problem(run_id, resume, boundary)
+            if problem is not None:
+                self._verified_prefix.pop(run_id, None)
+                return problem
+        last: list[TelemetryEvent] = []
+        stream = self.iter_events(
+            run_id,
+            through_sequence=boundary,
+            after_sequence=0 if resume is None else resume[0],
+        )
+        failure = _events_chain_break(
+            _remembering(last, stream if observe is None else _observing(observe, stream)),
+            resume_from=resume,
+        )
+        if failure is not None:
+            self._verified_prefix.pop(run_id, None)
+        elif last:
+            self._verified_prefix[run_id] = (last[0].sequence, last[0].integrity_hash)
+        return failure
+
+    def verified_prefix(self, run_id: str) -> tuple[int, str] | None:
+        return self._verified_prefix.get(run_id)
+
+    def read_prefix(
+        self, run_id: str, through_sequence: int, *, keep_marks: bool = False
+    ) -> tuple[str, list[tuple[int, str, str]]]:
+        """The digest of the stored text of events 1 to ``through_sequence``, without parsing them.
+
+        The digest covers each stored event's JSON text followed by a newline, in order, so it
+        changes if any of those texts does. With ``keep_marks`` it also returns each event's
+        sequence, hash and time as the text states them, read with a JSON decoder only.
+        """
+
+        digest = hashlib.sha256()
+        marks: list[tuple[int, str, str]] = []
+        after = 0
+        while True:
+            with self._lock, self._connection as connection:
+                rows = connection.execute(
+                    "SELECT sequence, event_json FROM events WHERE run_id = ? AND sequence > ? "
+                    "AND sequence <= ? ORDER BY sequence ASC LIMIT 1000",
+                    (run_id, after, through_sequence),
+                ).fetchall()
+            if not rows:
+                return digest.hexdigest(), marks
+            for sequence, text in rows:
+                digest.update(str(text).encode("utf-8"))
+                digest.update(b"\n")
+                if keep_marks:
+                    record = json.loads(text)
+                    marks.append(
+                        (int(sequence), record["integrity_hash"], record["occurred_at_utc"])
+                    )
+            after = int(rows[-1][0])
+
+    def chain_break_from(
+        self,
+        run_id: str,
+        authenticated: tuple[int, str],
+        observe: Callable[[TelemetryEvent], None] | None = None,
+    ) -> ChainBreak | None:
+        """Check the chain after a prefix the caller has already authenticated.
+
+        ``authenticated`` is the sequence and hash of the last event of a prefix whose stored text
+        the caller has shown to be what was verified (a signed checkpoint and a matching digest
+        from ``read_prefix``). Only later events are read; the first must link to that hash.
+        """
+
+        boundary = self.run_snapshot_sequence(run_id)
+        last: list[TelemetryEvent] = []
+        stream = self.iter_events(
+            run_id, through_sequence=boundary, after_sequence=authenticated[0]
+        )
+        failure = _events_chain_break(
+            _remembering(last, stream if observe is None else _observing(observe, stream)),
+            resume_from=authenticated,
+        )
+        if failure is not None:
+            self._verified_prefix.pop(run_id, None)
+        else:
+            tip = last[0] if last else None
+            self._verified_prefix[run_id] = (
+                (tip.sequence, tip.integrity_hash) if tip is not None else authenticated
+            )
+        return failure
+
+    def hash_at(self, run_id: str, sequence: int) -> str | None:
+        for event in self.iter_events(
+            run_id, through_sequence=sequence, after_sequence=sequence - 1
+        ):
+            return event.integrity_hash
+        return None
+
+    def _prefix_problem(
+        self, run_id: str, resume: tuple[int, str], boundary: int
+    ) -> ChainBreak | None:
+        sequence, head = resume
+        if boundary < sequence:
+            return ChainBreak(
+                sequence=boundary + 1,
+                kind="previous-hash-mismatch",
+                message=(
+                    f"The ledger holds {boundary} events but {sequence} were verified earlier "
+                    "in this process: events were removed."
+                ),
+            )
+        if self.hash_at(run_id, sequence) != head:
+            return ChainBreak(
+                sequence=sequence,
+                kind="previous-hash-mismatch",
+                message=(
+                    f"The event at sequence {sequence} no longer has the hash it was verified "
+                    "with: it was replaced."
+                ),
+            )
+        return None
 
     @staticmethod
     def _verify_events(events: Iterable[TelemetryEvent]) -> bool:
@@ -599,7 +948,7 @@ class TelemetryStore:
         if tally.count == 0 and failure is None:
             raise ValueError(f'Telemetry run "{run_id}" is unknown.')
         report: dict[str, Any] = {
-            "schema_version": "run-report-v2",
+            "schema_version": "run-report-v3",
             "run_id": run_id,
             "event_count": tally.count,
             "verified_event_count": verified_count,
@@ -609,6 +958,7 @@ class TelemetryStore:
             "statuses": tally.statuses,
             "event_types": tally.event_types,
             "watchdog_interventions": tally.watchdog_interventions,
+            "metrics_integrity": self.verify_metrics(run_id).model_dump(mode="json"),
             "metrics": [metric.model_dump(mode="json") for metric in metrics],
             "metric_availability": _count(metric.availability.value for metric in metrics),
             "metric_summary": _summarize_metrics(metrics, self.list_metric_definitions()),
@@ -665,6 +1015,36 @@ class TelemetryStore:
                 );
                 """
             )
+            columns = f"run_id, {_EVENT_TYPE}, sequence"
+            connection.execute(f"CREATE INDEX IF NOT EXISTS {TYPE_INDEX} ON events({columns})")
+            connection.execute(
+                f"CREATE INDEX IF NOT EXISTS {UNREADABLE_INDEX} ON events(run_id) "
+                "WHERE NOT json_valid(event_json)"
+            )
+            self._migrate_metric_chain(connection)
+
+    @staticmethod
+    def _migrate_metric_chain(connection: sqlite3.Connection) -> None:
+        present = {
+            str(row[1]) for row in connection.execute("PRAGMA table_info(metric_observations)")
+        }
+        for column, kind in (
+            ("sequence", "INTEGER"),
+            ("previous_hash", "TEXT"),
+            ("integrity_hash", "TEXT"),
+            ("definition_sha256", "TEXT"),
+        ):
+            if column in present:
+                continue
+            try:
+                connection.execute(f"ALTER TABLE metric_observations ADD COLUMN {column} {kind}")
+            except sqlite3.OperationalError as error:
+                if "duplicate column name" not in str(error):
+                    raise
+        connection.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS metrics_run_sequence "
+            "ON metric_observations(run_id, sequence) WHERE sequence IS NOT NULL"
+        )
 
 
 MAX_EVENT_TYPE_FILTER = 64
@@ -708,17 +1088,66 @@ def _retry_when_locked[T](operation: Callable[[], T]) -> T:
             delay = min(delay * 2, 0.1)
 
 
+_INSERT_EVENT = """
+    INSERT INTO events (
+        event_id, run_id, sequence, occurred_at_utc, event_type, status, severity,
+        integrity_hash, previous_event_hash, payload_json, event_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+"""
+
+
+def _row_of(event: TelemetryEvent) -> tuple[object, ...]:
+    return (
+        event.event_id,
+        event.context.run_id,
+        event.sequence,
+        event.occurred_at_utc,
+        event.event_type,
+        event.status,
+        event.severity.value,
+        event.integrity_hash,
+        event.previous_event_hash,
+        canonical_json(event.payload),
+        event.model_dump_json(),
+    )
+
+
 def event_hash(event: TelemetryEvent) -> str:
     content = event.model_copy(update={"integrity_hash": ""}).model_dump(mode="json")
     return schema_hash(event.schema_version, content)
 
 
-def _events_chain_break(events: Iterable[TelemetryEvent]) -> ChainBreak | None:
+def _remembering(
+    last: list[TelemetryEvent], stream: Iterable[TelemetryEvent]
+) -> Iterator[TelemetryEvent]:
+    for event in stream:
+        last[:] = [event]
+        yield event
+
+
+def _after_prefix(prefix: str) -> str:
+    """The smallest text above every text that starts with ``prefix``."""
+
+    return prefix[:-1] + chr(ord(prefix[-1]) + 1)
+
+
+def _observing(
+    observe: Callable[[TelemetryEvent], None], stream: Iterator[TelemetryEvent]
+) -> Iterator[TelemetryEvent]:
+    for event in stream:
+        observe(event)
+        yield event
+
+
+def _events_chain_break(
+    events: Iterable[TelemetryEvent], resume_from: tuple[int, str] | None = None
+) -> ChainBreak | None:
     return first_chain_break(
         events,
         noun="event",
         previous_attribute="previous_event_hash",
         expected_hash=event_hash,
+        resume_from=resume_from,
     )
 
 

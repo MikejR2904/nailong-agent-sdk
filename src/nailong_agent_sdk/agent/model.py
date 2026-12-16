@@ -33,7 +33,8 @@ _logger = get_logger("agent.model")
 
 @dataclass(frozen=True)
 class ProviderUsage:
-    """Provider-reported token counters for one response, never estimated by the SDK."""
+    """What the provider reported about one response, never estimated by the SDK: token
+    counters, the id of the request, the model that answered and why generation stopped."""
 
     input_tokens: int | None = None
     output_tokens: int | None = None
@@ -41,8 +42,13 @@ class ProviderUsage:
     reasoning_tokens: int | None = None
     context_window_tokens: int | None = None
     request_id: str | None = None
+    response_model: str | None = None
+    finish_reason: str | None = None
+    reported_cost: float | None = None
 
     def __post_init__(self) -> None:
+        if self.reported_cost is not None and not self.reported_cost >= 0:
+            raise ValueError("reported_cost must be non-negative when reported.")
         for name in (
             "input_tokens",
             "output_tokens",
@@ -76,6 +82,13 @@ class RequestDiagnosticsSource(Protocol):
     def request_diagnostics(self, task_id: str) -> RequestDiagnostics | None: ...
 
 
+@runtime_checkable
+class WireRequestSource(Protocol):
+    """Optional adapter capability: the SHA-256 of the body last sent for a task."""
+
+    def wire_request_sha256(self, task_id: str) -> str | None: ...
+
+
 @dataclass(frozen=True)
 class ProviderContinuation:
     """Opaque provider-owned conversation state required for a later model turn.
@@ -89,12 +102,37 @@ class ProviderContinuation:
 
 
 @dataclass(frozen=True)
+class ModelReasoning:
+    """The reasoning a provider reported for one turn.
+
+    ``kind`` is ``reported`` when the provider returned text (its reasoning field, thinking
+    blocks, or a tagged block in the answer) and ``opaque`` when it says the model reasoned but
+    withheld the text, so only the size is known. Whatever the provider labels it, a reasoning
+    trace is the model's account of its work and is not shown to be the computation that produced
+    the answer. ``withheld`` counts blocks of a reported trace the provider returned encrypted.
+    """
+
+    text: str
+    kind: Literal["reported", "opaque"] = "reported"
+    provider_field: str = ""
+    withheld: int = 0
+    tokens: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.kind == "opaque" and self.text:
+            raise ValueError('An opaque reasoning carries no text; use kind "reported".')
+        if self.withheld < 0 or (self.tokens is not None and self.tokens < 0):
+            raise ValueError("withheld and tokens must be non-negative.")
+
+
+@dataclass(frozen=True)
 class ModelTurnResponse:
     """Untrusted provider response with optional opaque continuation material."""
 
     turn: AgentTurn
     continuation: ProviderContinuation | None = None
     usage: ProviderUsage | None = None
+    reasoning: ModelReasoning | None = None
 
 
 @dataclass(frozen=True)
@@ -106,9 +144,10 @@ class ModelTextDelta:
 
 @dataclass(frozen=True)
 class ModelReasoningDelta:
-    """One incremental fragment of the model's visible reasoning, for live display only.
+    """One incremental fragment of the model's visible reasoning, for live display.
 
-    Reasoning is never added to the turn, the continuation or the audit log.
+    Reasoning is never added to the turn or the audit log. A run that records its model turns
+    keeps the whole of it, once, from ``ModelTurnResponse.reasoning``.
     """
 
     text: str

@@ -12,13 +12,16 @@
 | [`agent/base_agent/__init__.py`](#agentbase_agent__init__py---public-surface-of-the-baseagent-runtime-package) | 30 | public surface of the BaseAgent runtime package |
 | [`agent/base_agent/agent.py`](#agentbase_agentagentpy---the-single-task-agent-loop) | 2739 | the single-task agent loop |
 | [`agent/base_agent/types.py`](#agentbase_agenttypespy---small-value-types-used-by-the-baseagent-loop) | 99 | small value types used by the BaseAgent loop |
+| [`agent/continuity.py`](#agentcontinuitypy---write-a-call-down-before-it-runs-and-a-beat-while-the-run-is-alive) | 146 | write a call down before it runs and a beat while the run is alive |
 | [`agent/cost_model.py`](#agentcost_modelpy---token-prices-per-call-and-per-run-cost-and-prefix-cache-forecasting) | 261 | token prices, per-call and per-run cost, and prefix-cache forecasting |
 | [`agent/definition_digest.py`](#agentdefinition_digestpy---digests-of-an-agents-configured-identity-recorded-with-each-run) | 27 | digests of an agent's configured identity, recorded with each run |
 | [`agent/elastic_context.py`](#agentelastic_contextpy---bounded-task-text-for-exploration-and-continuation-nodes) | 105 | bounded task text for exploration and continuation nodes |
 | [`agent/evidence_profile/__init__.py`](#agentevidence_profile__init__py---package-entry-for-the-evidence-profile-re-exports-its-public-names) | 33 | package entry for the evidence profile: re-exports its public names |
 | [`agent/evidence_profile/build.py`](#agentevidence_profilebuildpy---turning-settings-into-keys-sink-clients-authority-and-roots) | 237 | turning settings into keys, sink, clients, authority and roots |
 | [`agent/evidence_profile/checks.py`](#agentevidence_profilecheckspy---the-checks-run-on-a-run-one-function-each) | 314 | the checks run on a run, one function each |
+| [`agent/evidence_profile/checks_continuity.py`](#agentevidence_profilechecks_continuitypy---evidence-checks-for-write-ahead-calls-heartbeats-sandbox-profiles-retention-minimums-and-witness-cosignatures) | 255 | evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures |
 | [`agent/evidence_profile/profile.py`](#agentevidence_profileprofilepy---the-evidence-profile-checkpointer-recorder-mirror-and-verification) | 98 | the evidence profile: checkpointer, recorder mirror and verification |
+| [`agent/evidence_profile/triage.py`](#agentevidence_profiletriagepy---group-evidence-findings-into-incidents-give-each-pass-its-standing-and-order-what-to-act-on) | 341 | group evidence findings into incidents, give each pass its standing and order what to act on |
 | [`agent/evidence_profile/settings.py`](#agentevidence_profilesettingspy---what-an-evidence-profile-is-told) | 68 | what an evidence profile is told |
 | [`agent/graph_agent_executor.py`](#agentgraph_agent_executorpy---runs-registered-baseagent-bindings-as-graph-nodes) | 338 | runs registered BaseAgent bindings as graph nodes |
 | [`agent/model.py`](#agentmodelpy---provider-neutral-model-contract-streaming-events-and-failover) | 439 | provider-neutral model contract, streaming events and failover |
@@ -41,6 +44,7 @@
 | [`agent/task_files.py`](#agenttask_filespy---bounded-paged-listing-and-reading-of-the-files-an-agent-task-left-in-its-workspace) | 213 | bounded, paged listing and reading of the files an agent task left in its workspace |
 | [`agent/task_runner.py`](#agenttask_runnerpy---caller-driven-task-runner-model-tools-permissions-and-limits-all-come-from-the-caller) | 847 | caller-driven task runner: model, tools, permissions and limits all come from the caller |
 | [`agent/verification.py`](#agentverificationpy---host-registered-bounded-output-acceptance-gates) | 474 | host-registered, bounded output-acceptance gates |
+| [`agent/verifier_calibration.py`](#agentverifier_calibrationpy---a-signed-record-of-how-far-a-verifier-can-be-trusted-and-a-gate-that-refuses-one-without-it) | 596 | a signed record of how far a verifier can be trusted, and a gate that refuses one without it |
 
 ---
 
@@ -103,6 +107,7 @@
 - `_json_turn(text: str) -> dict[str, Any]` - Decodes the text as one JSON object, unwrapping a surrounding code fence.
 - `_usage(response: Mapping[str, Any]) -> ProviderUsage | None` - Provider usage with input tokens summed over fresh, cache-read and cache-write tokens, cached tokens equal to cache reads, and the message id as the request id.
 - `_counter(raw: Mapping[str, Any], name: str) -> int | None` - A token counter that must be a non-negative integer when present.
+- `_reported_reasoning(content: Sequence[Any]) -> ModelReasoning | None` - The text of the response's `thinking` blocks joined, with the number of `redacted_thinking` blocks as `withheld`; an opaque marker when only redacted blocks came back; None when there are none.
 
 ---
 
@@ -137,7 +142,7 @@
 
 ### `agent/base_agent/agent.py` - the single-task agent loop
 
-*2831 lines · depends on: `agent/base_agent/types.py`, `agent/model.py`, `agent/verification.py`, `foundations/contracts.py`, `foundations/detached.py`, `foundations/errors.py`, `foundations/hashing.py`, `memory/context.py`, `memory/context_projection.py`, `memory/episode_models.py`, `memory/episode_store.py`, `memory/episodes.py`, `observability/audit_log.py`, `observability/metrics.py`, `observability/profiler.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `observability/trace_context.py`, `state/project_state_engine.py`, `state/project_state_models.py`, `state/project_state_store.py`, `tools/tools.py` · used by: `agent/base_agent/__init__.py` · re-exported at the package root: 1 name(s)*
+*2835 lines · depends on: `agent/base_agent/types.py`, `agent/model.py`, `agent/verification.py`, `foundations/contracts.py`, `foundations/detached.py`, `foundations/errors.py`, `foundations/hashing.py`, `memory/context.py`, `memory/context_projection.py`, `memory/episode_models.py`, `memory/episode_store.py`, `memory/episodes.py`, `observability/audit_log.py`, `observability/metrics.py`, `observability/profiler.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `observability/trace_context.py`, `state/project_state_engine.py`, `state/project_state_models.py`, `state/project_state_store.py`, `tools/tools.py` · used by: `agent/base_agent/__init__.py` · re-exported at the package root: 1 name(s)*
 
 **Role in the workflow.** Per iteration: check the run deadline and cancellation; project context (compact episodes, select observations); project the bounded project state; enforce the three budget guards; call the model under a watchdog; validate the response as an `AgentTurn`; then act on it. A `blocked` turn ends BLOCKED; a `final` turn is validated and optionally gated; a tool turn runs a governed batch whose results become observations, episodes and project-state transitions. Every exit goes through `_terminate`, which records the agent result in project state, seals the profile, emits telemetry and audit entries, and builds the `AgentResult`. An instance runs one task (its profiler allows a single run). A cancellation token does more than stop the loop between iterations: it is raced against every awaited model call, tool call, hook and verification gate, so cancelling interrupts a call that is still running. With an episode store built around a `SemanticCompactor`, compacted episodes are archived, summarized and verified by the projection and the model receives their verified digests next to the stubs of the rest.
 
@@ -245,6 +250,32 @@
 
 ---
 
+### `agent/continuity.py` - write a call down before it runs and a beat while the run is alive
+
+*146 lines · depends on: `foundations/contracts.py`, `foundations/hashing.py`, `tools/tools.py` · used by: `agent/task_runner.py`, `agent/evidence_profile/checks_continuity.py` · not re-exported*
+
+**Role in the workflow.** A hash chain shows what was recorded, not what is missing. Two gaps survive it: the record of a call that was about to run, and a stretch of time in which nothing was written. `WriteAheadExecutor` closes the first by writing a call's id, tool, argument names and the digest of its arguments to the ledger before the tool executes, and its status and the digest of its result after; a call with an intent and no outcome may have had an effect. `Heartbeat` closes the second by recording a beat every few seconds while a run is going and a final beat when it stops. `TaskRunOptions.write_ahead_calls` and `heartbeat_seconds` switch them on; both are off by default so a run recorded before they existed is unchanged.
+
+**Algorithms & invariants.** The intent is recorded by the executor that wraps the host's, after authorization and before execution, so a call refused earlier is never intended; if recording the intent fails the call does not run. The intent holds the digest of the arguments and not the arguments; they are in the journal and, when model turns are recorded, in the response. The beat holds its number and the interval, so a verifier does not need to be told how often to expect one, and a failed beat is counted in `failures` and never raised into the run.
+
+**Contents**
+
+- `INTENT_EVENT` is `tool.call-intended`, `COMPLETED_EVENT` is `tool.call-completed` and `HEARTBEAT_EVENT` is `run.heartbeat`.
+- `arguments_digest(arguments: dict[str, Any]) -> str` - The digest an intent records for a call's arguments and a journal entry is compared with. · *Called by:* `agent/continuity.py::WriteAheadExecutor.execute`, `agent/evidence_profile/checks_continuity.py::check_write_ahead`
+- `result_digest(result: ToolExecutionResult) -> str` - The digest of a result as the journal stores it. · *Called by:* `agent/continuity.py::WriteAheadExecutor.execute`
+- **class `WriteAheadExecutor`** *(class)* - A tool executor that writes each call down before running it and its outcome after. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner.run`
+  - `WriteAheadExecutor.__init__(self, inner: ToolExecutor, record: PayloadSink) -> None` - Wraps the host's executor and the function that records an event.
+  - `WriteAheadExecutor.execute(self, tool: ToolDefinition, context: ToolInvocationContext) -> ToolExecutionResult` *(async)* - Records the intent, runs the wrapped executor and records the outcome.
+  - `WriteAheadExecutor.__getattr__(self, name: str) -> Any` - Passes any other attribute to the wrapped executor, so the wrapper is invisible to code that reads them.
+- **class `Heartbeat`** *(class)* - A thread that records a beat every `interval_seconds` while a run is going and a final beat when it stops. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner.run`
+  - `Heartbeat.__init__(self, record: PayloadSink, interval_seconds: float) -> None` - An interval of 0 or less raises `ValueError`.
+  - `Heartbeat.start(self) -> Heartbeat` - Records the first beat and starts the thread.
+  - `Heartbeat.stop(self) -> None` - Stops the thread and records the final beat.
+  - `Heartbeat.__enter__(self) -> Heartbeat` - Starts it.
+  - `Heartbeat.__exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None` - Stops it.
+  - `Heartbeat._loop(self) -> None` - Waits an interval and beats until stopped.
+  - `Heartbeat._beat(self, *, final: bool) -> None` - Records one beat, counting a failure instead of raising.
+
 ### `agent/cost_model.py` - token prices, per-call and per-run cost, and prefix-cache forecasting
 
 *261 lines · depends on: `agent/model.py`, `foundations/contracts.py`, `foundations/errors.py`, `foundations/hashing.py` · used by: `agent/base_agent/agent.py`, `agent/openai_compatible/chat.py` · not re-exported at the package root*
@@ -351,7 +382,7 @@
 
 ### `agent/evidence_profile/checks.py` - the checks run on a run, one function each
 
-*314 lines · depends on: `agent/evidence_profile/build.py`, `agent/evidence_profile/settings.py`, `agent/retention.py`, `foundations/contracts.py`, `foundations/errors.py`, `observability/attestation.py`, `observability/audit_log.py`, `observability/clock_check.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py`, `observability/transparency.py` · used by: `agent/evidence_profile/__init__.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
+*568 lines · depends on: `agent/evidence_profile/build.py`, `agent/evidence_profile/settings.py`, `agent/retention.py`, `foundations/contracts.py`, `foundations/errors.py`, `observability/attestation.py`, `observability/audit_log.py`, `observability/clock_check.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py`, `observability/transparency.py` · used by: `agent/evidence_profile/__init__.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
 
 *Part of the `agent/evidence_profile/` package.*
 
@@ -361,11 +392,14 @@
 
 **Contents**
 
-- **class `EvidenceFinding`** *(pydantic model; bases: StrictModel)* - One check: its name, whether it held and a sentence.
+- **class `EvidenceFinding`** *(pydantic model; bases: StrictModel)* - One check: its name, whether it held, a sentence and, when a pass means less than verified, its standing (`not-applicable`, `unconfigured` or `tolerated`).
 - **class `EvidenceReport`** *(pydantic model; bases: StrictModel)* - The run id and findings.
   - `EvidenceReport.ok(self) -> bool` *(property)* - True when every finding held.
 - **class `EvidenceContext`** *(frozen dataclass)* - What a check needs: settings, the built components, the run root, the two stores and the run id.
   - `EvidenceContext.verifier(self) -> CheckpointSigner | None` *(property)* - The key ring's verifier, or None without host-signed evidence.
+  - `EvidenceContext.scan(self) -> LedgerScan` *(cached property)* - Both ledgers read and verified once; every check that needs them reads this. Built from a signed checkpoint's prefix digests when `resume_from_checkpoint` allows and one verifies.
+  - `EvidenceContext.journal_entries(self) -> tuple[list[Any], str | None]` *(cached property)* - The run's journaled calls, read once for every check that needs them, and why they could not be read if they could not.
+  - `EvidenceContext._resume_point(self) -> RunHeadCheckpoint | None` - The newest signed checkpoint with prefix digests, if the profile can verify one.
 - `check_ledger_chains(context: EvidenceContext) -> list[EvidenceFinding]` - Findings `telemetry-chain` and `audit-chain`.
 - `check_host_signed(context: EvidenceContext) -> list[EvidenceFinding]` - Findings `run-heads`, `signed-tombstones`, `timestamps`, `terminal-link` and `tree-heads:<ledger>`; with no host key, one finding saying the recorder's attestation is the evidence.
 - `_tombstone_finding(checked: Any) -> EvidenceFinding` - A pruned run with no verified tombstone signature fails.
@@ -373,7 +407,41 @@
 - `check_time_order(context: EvidenceContext) -> list[EvidenceFinding]` - Finding `time-order`; fails only with `require_ordered_time`.
 - `check_recorder(context: EvidenceContext) -> list[EvidenceFinding]` - Findings `recorder`, `recorder-attestation` and `receipt-times`. With `require_final_attestation`, records the host wrote but never sent also fail.
 - `_receipt_finding(context: EvidenceContext) -> EvidenceFinding` - Compares the time each record claims with the time the recorder's clock received it: too far in the future, later than `max_receipt_delay_seconds`, or receipt times that run backwards each fail it.
+- `check_metrics(context: EvidenceContext) -> list[EvidenceFinding]` - Finding `metrics`: the verdict on the run's metric chain; unchained, uncommitted, cut or rewritten metrics fail it. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
+- `check_artifacts(context: EvidenceContext) -> list[EvidenceFinding]` - Findings `artifact-history`, `deliverables` and `artifact-anchor`: the write log's own chain, whether each file on disk is what the log's last write for it left, and, with a trusted verifier, the signed anchors against the log; anchors with no store, or a store with writes and no anchor, fail. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
+- `_deliverables_finding(store: ArtifactStore) -> EvidenceFinding` - The `deliverables` finding: not applicable when the run recorded no written file, otherwise a failure naming up to three paths whose file on disk is missing, changed, unreadable or present after a recorded deletion. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
+- `_anchors_exist(sink: Any, name: str) -> bool` - Whether the sink holds an anchor for the name. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
+- `check_journal(context: EvidenceContext) -> list[EvidenceFinding]` - Finding `tool-result-journal`: each tool result's content hash committed in the audit ledger against the journal file; a missing file passes only under a tombstone that recorded the same hash, and results from before hashes were committed are counted, not failed. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
+- `check_model_record(context: EvidenceContext) -> list[EvidenceFinding]` - Finding `model-record` when model turns were recorded: the chain, the bodies and the journal results they showed. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
+- `check_approvals(context: EvidenceContext) -> list[EvidenceFinding]` - Findings `approval-signatures` (each approval event's host signature holds; unsigned among signed fails; required when `require_signed_approvals`) and, with `approver_public_keys`, `approver-signatures` (each human grant carries its decider's own signature over the request). · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
+- `_request_of(event: Any) -> Any` - The approval request a recorded grant was decided on, rebuilt from its event so the decider's signature can be checked. · *Called by:* `agent/evidence_profile/checks.py::check_approvals`
+- `check_verifier_calibration(context: EvidenceContext) -> list[EvidenceFinding]` - For each verdict of an output gate in the run: when the profile requires calibrated verifiers, a verdict that cites no record is a problem; a cited record is loaded from `calibration_directory` (a missing, unreadable or changed one is a problem), measured against `calibration_requirements` at the time of the verdict, and its signature is checked when the host key is known (`require_signed_calibrations` makes an unsigned one a problem). One finding, `verifier-calibration`; none when the run has no verdict.
+- `_moment(value: str | None) -> Any` - The timestamp a string holds, or None when it is absent or not one.
+- `check_approval_plans(context: EvidenceContext) -> list[EvidenceFinding]` - Rechecks each plan approval and what ran under it, from the ledger: the plan and text digests recompute, the approver's signature holds when `approver_public_keys` names a key, every use cites an approved plan and an existing step, the tool is the step's, the count stays within the step's and the plan's, and no use is after expiry. One finding, `approval-plans`; none when the run has no plan.
+- `check_delegation_chains(context: EvidenceContext) -> list[EvidenceFinding]` - For each `delegation.chain-accepted` event: with no `delegation_keyring_file` the finding fails, saying no signature can be checked; otherwise the chain is verified against that ring at the time of the event, the recorded leaf digest must be the chain's, and every journaled call of a tool the default registry knows must be inside the last receipt (tool, capability, side effect, paths) and within its call budget. One finding, `delegation-chain`; none when the run has no delegation.
+
 ---
+
+### `agent/evidence_profile/checks_continuity.py` - evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures
+
+*255 lines · depends on: `agent/continuity.py`, `agent/evidence_profile/checks.py`, `observability/cosigning.py`, `observability/keyring.py`, `observability/sinks.py`, `observability/transparency.py`, `tools/sandbox_profile.py` · used by: `agent/evidence_profile/profile.py` · not re-exported*
+
+*Part of the `agent/evidence_profile/` package.*
+
+**Role in the workflow.** The checks for what a chain cannot show by itself, run after those in `checks.py` as `CONTINUITY_CHECKS`. `write-ahead-calls` matches each journaled call to the intent written before it ran, by the digest of its arguments and of its result, and reports an intent with no outcome. `heartbeat` reports a gap longer than twice the interval plus the clock skew (or `heartbeat_max_gap_seconds`), a renumbered beat, records that continue after the last beat and a run that finished without a final beat. `sandbox-profile` checks that the recorded profile hashes to its digest and, if `allowed_sandbox_profile_sha256` is set, is one of those. `retention-minimum` reports a run pruned less than `minimum_retention_seconds` after its last event. `witness-cosignatures-telemetry` and `-audit` check `required_cosignatures` witnesses cosigned a prefix of each ledger that is still its prefix.
+
+**Algorithms & invariants.** A check reports nothing when the run carries none of its records and the settings do not ask for them, so a run made before they existed is not failed for lacking them; with `require_write_ahead_calls`, `require_heartbeat` or `require_sandbox_profile` a missing record is a failure. A journaled call that succeeded with no intent is a failure once any call has one. The checks compare what was recorded with what was recorded: a sandbox profile is what the host declared, not proof the process ran inside it.
+
+**Contents**
+
+- `CONTINUITY_CHECKS` lists the five checks in the order they run.
+- `_events(context: EvidenceContext, *types: str) -> list[Any]` - The run's events of the given types. · *Called by:* `agent/evidence_profile/checks_continuity.py::check_write_ahead`, `agent/evidence_profile/checks_continuity.py::check_heartbeat`, `agent/evidence_profile/checks_continuity.py::check_sandbox_profile`
+- `_moment(value: str | None) -> datetime | None` - A timestamp as an aware datetime, or None when it does not parse. · *Called by:* `agent/evidence_profile/checks_continuity.py::check_heartbeat`, `agent/evidence_profile/checks_continuity.py::check_retention_minimum`
+- `check_write_ahead(context: EvidenceContext) -> list[EvidenceFinding]` - Matches journaled calls to their intents and outcomes.
+- `check_heartbeat(context: EvidenceContext) -> list[EvidenceFinding]` - Finds gaps, renumbered beats and a missing final beat.
+- `check_sandbox_profile(context: EvidenceContext) -> list[EvidenceFinding]` - Checks the declared profile's digest and, when set, that it is an allowed one.
+- `check_retention_minimum(context: EvidenceContext) -> list[EvidenceFinding]` - Reports a tombstone for a run pruned sooner than the minimum.
+- `check_cosignatures(context: EvidenceContext) -> list[EvidenceFinding]` - Checks witness cosignatures of each ledger against the ledger as it is now.
 
 ### `agent/evidence_profile/profile.py` - the evidence profile: checkpointer, recorder mirror and verification
 
@@ -397,9 +465,46 @@
   - `EvidenceProfile.verify_stores(self, run_root, telemetry, audit, run_id) -> EvidenceReport` - Runs every check in `CHECKS` and collects the findings.
 ---
 
+### `agent/evidence_profile/triage.py` - group evidence findings into incidents, give each pass its standing and order what to act on
+
+*341 lines · depends on: `agent/evidence_profile/checks.py`, `foundations/contracts.py` · used by: `agent/evidence_profile/__init__.py`, `developer_tools/cli.py` · re-exported from `agent/evidence_profile`*
+
+*Part of the `agent/evidence_profile/` package.*
+
+**Role in the workflow.** A report lists what each check found, and that is the wrong shape to act on. One fault is reported several times: editing one event fails the chain, the signed checkpoint and the Merkle tree head, and removing the newest events fails the checkpoint and the tree head with no chain finding at all. A pass can mean "verified", "nothing there to check", "not configured so not checked" or "passed only because the profile does not require it". And a pass that read a ledger whose integrity has failed is not worth what it says. `triage` does four things and nothing else: it groups the findings that report one fault into one incident (the finding that names the fault most exactly is its root, the others are the independent anchors that agree), gives each finding a standing, orders the incidents by what rests on them, and says what to look at first. It reads only the report, runs no check, scores nothing and repairs nothing, and `Triage.ok` is the report's. `verify-run-evidence --triage` prints it.
+
+**Algorithms & invariants.** *Incidents.* For each ledger (telemetry, audit) the failing findings among its chain, its tree head and its witness cosignatures form one integrity incident, rooted at the first of those that failed, in that order; the checkpoint, recorder and terminal-link findings that failed join it, since they are about both ledgers. If only a checkpoint or recorder finding failed it forms an incident of its own. Every other failed finding is an incident by itself, with the concern its check belongs to. *Standing.* A failed finding is `failed`; a pass the check marked `not-applicable`, `unconfigured` or `tolerated` keeps that; a pass of a check that reads a ledger an integrity incident covers is `unsupported`, and is listed in that incident's `undermines`; any other pass is `verified`. *Order.* Integrity, then authority, execution, completeness and verifiers; within a concern, the incident with more agreeing anchors, then more passes resting on it. *Limits.* Which checks read which ledger is a table here, not something the checks declare, so a new check is `verified` until the table names what it reads. Two findings are grouped because they share a ledger and an integrity concern, not because their causes were shown to be one; "agreed by" means different anchors failed, not that each found the same record. The next step is advice from the kind of failure, not a diagnosis.
+
+**Contents**
+
+- `STORES` is `telemetry` and `audit`.
+- **class `Standing`** *(enum; bases: StrEnum)* - How far a finding can be relied on: verified, not-applicable, unconfigured, tolerated, unsupported or failed.
+  - members: `VERIFIED`, `NOT_APPLICABLE`, `UNCONFIGURED`, `TOLERATED`, `UNSUPPORTED`, `FAILED`
+- **class `Concern`** *(enum; bases: StrEnum)* - What a failed check puts in doubt: integrity, authority, execution, completeness or verifiers.
+  - members: `INTEGRITY`, `AUTHORITY`, `EXECUTION`, `COMPLETENESS`, `VERIFIERS`
+- **class `TriagedFinding`** *(pydantic model; bases: StrictModel)* - A finding with its standing and the incident it belongs to. · *Instantiated by:* `agent/evidence_profile/triage.py::triage`
+  - fields: `check`, `ok`, `standing`, `detail`, `incident`
+- **class `Incident`** *(pydantic model; bases: StrictModel)* - One fault: its concern and ledger, the root finding, a summary, every finding that reports it, the anchors that agree, the passes that rest on what it broke and the next step. · *Instantiated by:* `agent/evidence_profile/triage.py::_integrity`, `agent/evidence_profile/triage.py::_single`
+  - fields: `id`, `concern`, `store`, `root`, `summary`, `findings`, `anchors`, `undermines`, `next_step`
+- **class `Triage`** *(pydantic model; bases: StrictModel)* - The report as incidents in the order to act on them, with every finding's standing and a summary. · *Instantiated by:* `agent/evidence_profile/triage.py::triage`
+  - fields: `run_id`, `ok`, `incidents`, `findings`, `summary`
+- `triage(report: EvidenceReport) -> Triage` - Groups a report's findings into incidents, gives each its standing and orders them. · *Called by:* `developer_tools/cli.py::_verify_run_evidence`
+- `render(result: Triage) -> str` - The triage as plain text, incidents first.
+- `_store_incidents(by_check: dict[str, EvidenceFinding]) -> dict[str, Incident]` - One integrity incident for each ledger whose chain, tree head or cosignatures failed, with the checkpoint, recorder and terminal-link findings that also failed; one for the ledgers together if only a checkpoint or recorder finding failed. · *Called by:* `agent/evidence_profile/triage.py::triage`
+- `_integrity(store: str, members: list[str], by_check: dict[str, EvidenceFinding]) -> Incident` - The integrity incident of a ledger, rooted at its first member. · *Called by:* `agent/evidence_profile/triage.py::_store_incidents`
+- `_integrity_step(detail: str, store: str) -> str` - What to look at first, from the kind of failure the root reports. · *Called by:* `agent/evidence_profile/triage.py::_integrity`
+- `_single(item: EvidenceFinding) -> Incident` - The incident of one failed finding no group claims. · *Called by:* `agent/evidence_profile/triage.py::triage`
+- `_standing(item: EvidenceFinding, doubted: set[str]) -> Standing` - A finding's standing given which ledgers an incident covers.
+- `_failed(by_check: dict[str, EvidenceFinding], name: str) -> bool` - Whether a check exists and failed. · *Called by:* `agent/evidence_profile/triage.py::_store_incidents`
+- `_anchor(name: str) -> str` - The kind of evidence a check is: hash chain, signed checkpoint, Merkle tree head, witness cosignatures or independent recorder. · *Called by:* `agent/evidence_profile/triage.py::_integrity`
+- `_first_sentence(detail: str, fallback: str) -> str` - The first sentence of a finding's detail without its verdict label.
+- `_priority(incident: Incident) -> tuple[int, int, int]` - The order key: concern, agreeing anchors, passes resting on it.
+- `_id_of(check: str, standing: Standing, incidents: Sequence[Incident]) -> str | None` - The incident a finding belongs to or, if it is unsupported, rests on. · *Called by:* `agent/evidence_profile/triage.py::triage`
+- `_summary(incidents: Sequence[Incident], findings: Sequence[TriagedFinding], ok: bool) -> str` - One sentence: the incidents by concern and the findings by standing. · *Called by:* `agent/evidence_profile/triage.py::triage`
+
 ### `agent/evidence_profile/settings.py` - what an evidence profile is told
 
-*68 lines · depends on: `foundations/contracts.py`, `foundations/errors.py` · used by: `agent/evidence_profile/__init__.py`, `agent/evidence_profile/build.py`, `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
+*70 lines · depends on: `foundations/contracts.py`, `foundations/errors.py` · used by: `agent/evidence_profile/__init__.py`, `agent/evidence_profile/build.py`, `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
 
 *Part of the `agent/evidence_profile/` package.*
 
@@ -443,19 +548,21 @@
 
 ### `agent/model.py` - provider-neutral model contract, streaming events and failover
 
-*439 lines · depends on: `foundations/contracts.py`, `foundations/errors.py`, `foundations/logging.py`, `memory/episode_models.py`, `state/project_state_models.py` · used by: `__init__.py`, `agent/anthropic_messages/messages.py`, `agent/base_agent/agent.py`, `agent/base_agent/types.py`, `agent/cost_model.py`, `agent/graph_agent_executor.py`, `agent/openai_compatible/chat.py`, `agent/provider_context.py`, `agent/runtime.py`, `agent/task_runner.py`, `integrations/langchain.py`, `integrations/langgraph.py`, `starter/agent.py`, `starter/models.py`, tests · re-exported at the package root: 17 name(s)*
+*456 lines · depends on: `foundations/contracts.py`, `foundations/errors.py`, `foundations/logging.py`, `memory/episode_models.py`, `state/project_state_models.py` · used by: `__init__.py`, `agent/anthropic_messages/messages.py`, `agent/base_agent/agent.py`, `agent/base_agent/types.py`, `agent/cost_model.py`, `agent/graph_agent_executor.py`, `agent/openai_compatible/chat.py`, `agent/provider_context.py`, `agent/runtime.py`, `agent/task_runner.py`, `integrations/langchain.py`, `integrations/langgraph.py`, `starter/agent.py`, `starter/models.py`, tests · re-exported at the package root: 17 name(s)*
 
 **Role in the workflow.** `BaseAgent` builds a `ModelContext` each turn and calls `next_turn` (or `stream_turn` when a listener is set and the adapter supports it); adapters return an `AgentTurn` or a `ModelTurnResponse`; `FailoverAgentModel` can wrap several adapters.
 
 **Contents**
 
-- **class `ProviderUsage`** *(dataclass)* - Provider-reported token counters (never estimated by the SDK) and request id. · *Instantiated by:* `openai_compatible/chat.py::_provider_usage`
-  - fields: `input_tokens`, `output_tokens`, `cached_input_tokens`, `reasoning_tokens`, `context_window_tokens`, `request_id`
+- **class `ProviderUsage`** *(dataclass)* - What the provider reported about one response, never estimated by the SDK: token counters, the request id, the model that answered and why generation stopped, and the cost the provider reported for the response (`reported_cost`, in the provider's own unit; OpenRouter reports US dollars), which is None when it reports none. · *Instantiated by:* `openai_compatible/chat.py::_provider_usage`
+  - fields: `input_tokens`, `output_tokens`, `cached_input_tokens`, `reasoning_tokens`, `context_window_tokens`, `request_id`, `response_model`, `finish_reason`
   - `ProviderUsage.__post_init__() -> None` - Rejects negative counters, naming the field.
 - **class `RequestDiagnostics`** *(dataclass)* - SDK estimates about one outbound request (never provider-reported): estimated request tokens, stable-prefix tokens, tokens shared with the previous request of the same task, and the previous request's size.
   - fields: `estimated_request_tokens`, `estimated_stable_prefix_tokens`, `estimated_shared_prefix_tokens`, `previous_request_tokens`
 - **class `RequestDiagnosticsSource`** *(protocol)* - Optional adapter capability reporting the latest `RequestDiagnostics` for a task.
   - `RequestDiagnosticsSource.request_diagnostics(task_id: str) -> RequestDiagnostics | None` - The estimates for the task's latest request, or None.
+- **class `WireRequestSource`** *(Protocol; bases: Protocol)* - Optional adapter capability: the SHA-256 of the body last sent for a task.
+  - `WireRequestSource.wire_request_sha256(self, task_id: str) -> str | None` - The digest of the body last sent for the task, or None.
 - **class `ProviderContinuation`** *(dataclass)* - Opaque provider-owned conversation state the agent stores and forwards without interpreting. · *Instantiated by:* `openai_compatible/chat.py::OpenAICompatibleAgentModel._continuation_from_response`, `openai_compatible/chat.py::OpenAICompatibleAgentModel.accept_tool_results`
   - fields: `provider`, `state`
 - **class `ModelTurnResponse`** *(dataclass)* - An untrusted turn with optional continuation and usage. · *Instantiated by:* `openai_compatible/chat.py::OpenAICompatibleAgentModel._turn_response_from`
@@ -499,80 +606,134 @@
   - `FailoverAgentModel._backoff_seconds(error: TransientProviderError, retry_number: int) -> float` - Server-declared delay or exponential backoff, capped at the maximum. · *Called by:* `agent/model.py::FailoverAgentModel._call_with_failover`
 
 *Module-level names:* `_AGENT_TURN_ADAPTER`, `_logger`, `ModelStreamEvent`, `ModelStreamListener`
+- **class `ModelReasoning`** *(dataclass)* - The reasoning a provider reported for one turn: its `text`, its `kind` (`reported` when the provider returned text, `opaque` when it said the model reasoned but withheld the text), the `provider_field` it came from, `withheld` (blocks of a reported trace that came back encrypted) and the `tokens` the provider counted. It is the model's account of its work, not shown to be the computation behind the answer. · *Instantiated by:* `agent/openai_compatible/chat.py::_reported_reasoning`, `agent/anthropic_messages/messages.py::_reported_reasoning`
+  - fields: `text`, `kind`, `provider_field`, `withheld`, `tokens`
+  - `ModelReasoning.__post_init__(self) -> None` - Refuses an opaque reasoning that carries text, and a negative `withheld` or `tokens`.
 
 ---
 
 ### `agent/model_recording.py` - record each model turn so a run can be served back from its record
 
-*294 lines · depends on: `agent/model.py`, `foundations/atomic_io.py`, `foundations/contracts.py`, `foundations/hashing.py` · used by: `agent/model_replay.py`, `agent/task_runner.py`, `developer_tools/model_record.py` · not re-exported at the package root*
+*464 lines · depends on: `agent/model.py`, `foundations/atomic_io.py`, `foundations/contracts.py`, `foundations/hashing.py` · used by: `agent/model_replay.py`, `agent/task_runner.py`, `developer_tools/model_record.py` · not re-exported at the package root*
 
 **Role in the workflow.** A counterfactual replay needs what the model was shown and what it answered. With `record_model_turns` set, every turn leaves an envelope in the ledger and its request and response in a content-addressed store, so the ledger stays small and a body can be removed by retention without breaking the chain of digests.
 
-**Algorithms & invariants.** An envelope carries the digest of the envelope before it, so a removed or reordered turn breaks the chain. A request body is the context given to the model, not the provider adapter's wire bytes. Occurrence ids, write times and the hashes derived from them differ on every execution, so the envelope keeps two digests: the exact one, as the record of what the model was shown, and a stable one that replay compares. The wrapper exposes exactly the optional capabilities of the model it wraps, because the agent loop tests for them by type.
+**Algorithms & invariants.** An envelope carries the digest of the envelope before it, so a removed or reordered turn breaks the chain; the ledger itself is hash-chained and can be checkpointed. A request body is the context given to the model, not the adapter's wire bytes; an adapter that reports the digest of what it sent has it recorded next to it. Occurrence ids, write times and the hashes derived from them differ on every execution, so the envelope keeps two digests: the exact one, as the record of what the model was shown, and a stable one, under rules named by digest, that replay compares. Redaction happens before anything is hashed or stored. The wrapper exposes exactly the optional capabilities of the model it wraps, because the agent loop tests for them by type.
 
 **Contents**
 
-- **class `ModelTurnEnvelope`** *(pydantic model; bases: StrictModel)* - What the ledger keeps of one model turn: run, turn, the digests of the exact request and of the stable request, the digest of the response, provider, model, the binding digest, the usage the provider reported, the digest of the previous envelope and its own.
-  - fields: `schema_version`, `run_id`, `turn`, `request_sha256`, `request_stable_sha256`, `response_sha256`, `provider`, `model`, `binding_sha256`, `usage`, `previous_sha256`, `envelope_sha256`
+- **class `TextMask`** *(pydantic model; bases: StrictModel)* - Replace what a pattern matches inside any text of a request with a fixed replacement.
+  - fields: `name`, `pattern`, `replacement`
+- **class `StabilityRules`** *(pydantic model; bases: StrictModel)* - What replay ignores when it asks whether two requests are the same: keys dropped wherever they occur (`volatile_keys`), keys dropped at the top of a request (`provider_owned_keys`) and text masks. The digest of the rules in force is in every envelope, and replay refuses to compare under different rules.
+  - fields: `volatile_keys`, `provider_owned_keys`, `masks`
+  - `StabilityRules.digest(self) -> str` *(property)* - The canonical hash of the rules.
+  - `StabilityRules.normalise(self, body: Any) -> Any` - A body with the provider-owned keys, the volatile keys and the masked text removed.
+  - `StabilityRules.stable_digest(self, body: Any) -> str` - The digest of the normalised body.
+  - `StabilityRules._walk(self, value: Any, keys: set[str], masks: tuple[tuple[re.Pattern[str], str], ...]) -> Any` - Removes the volatile keys and applies the masks through nested dictionaries, lists and strings. · *Called by:* `agent/model_recording.py::StabilityRules.normalise`
+- `_compile(pattern: str, replacement: str) -> tuple[re.Pattern[str], str]` - A compiled pattern and its replacement, cached. · *Called by:* `agent/model_recording.py::_compiled`, `agent/model_recording.py::RedactionRules.apply`
+- `_compiled(masks: Sequence[TextMask]) -> tuple[tuple[re.Pattern[str], str], ...]` - The compiled masks of a rule set. · *Called by:* `agent/model_recording.py::StabilityRules.normalise`
+- **class `RedactionRules`** *(pydantic model; bases: StrictModel)* - Patterns removed from every text of a request and response before it is hashed or stored. A redacted record cannot reproduce a run that needed the removed text, and the model measured against it is shown the redacted text; the digest of the rules is in each envelope.
+  - fields: `patterns`, `replacement`
+  - `RedactionRules.digest(self) -> str` *(property)* - The canonical hash of the rules.
+  - `RedactionRules.apply(self, body: Any) -> Any` - A body with every pattern replaced in all of its texts; with no patterns the body itself.
+- `_redact(value: Any, compiled: list[tuple[re.Pattern[str], str]]) -> Any` - Applies compiled patterns through nested dictionaries, lists and strings. · *Called by:* `agent/model_recording.py::RedactionRules.apply`
+- **class `ModelTurnEnvelope`** *(pydantic model; bases: StrictModel)* - What the ledger keeps of one model turn: run and turn; the digests of the whole request, of the manifest it is stored by and of its stable form; the digest of the stability rules and of any redaction; the digests of the response and of the body the adapter sent, when it reports one; provider, model, binding digest, the usage the provider reported, the digest of the previous envelope and its own.
+  - fields: `schema_version`, `run_id`, `turn`, `request_sha256`, `request_manifest_sha256`, `request_stable_sha256`, `stability_rules_sha256`, `redaction_sha256`, `response_sha256`, `wire_sha256`, `provider`, `model`, `binding_sha256`, `usage`, `previous_sha256`, `envelope_sha256`
   - `ModelTurnEnvelope.seal(**fields: Any) -> ModelTurnEnvelope` *(staticmethod)* - Builds an envelope and sets its own digest.
   - `ModelTurnEnvelope.recomputed_sha256(self) -> str` - The digest of every field but its own, to compare with `envelope_sha256`.
-- **class `ModelTurnStore`** *(class)* - Bodies stored by the SHA-256 of their canonical JSON under `.agent-model-turns/`, each written once.
+- **class `ModelTurnStore`** *(class)* - Bodies stored by the SHA-256 of their canonical JSON under `.agent-model-turns/`, each written once. A request is stored in parts: each item of a list-valued key, and each other value of 200 characters or more, once however many turns show it.
   - `ModelTurnStore.__init__(self, root: Path, *, read_only: bool=False) -> None` - Names the root and whether it is read-only.
   - `ModelTurnStore.put(self, body: Any) -> str` - Stores a body atomically and returns its digest; an existing body is left alone and a read-only store raises.
-  - `ModelTurnStore.get(self, digest: str) -> Any` - Reads a body and refuses it when it no longer hashes to its name or is absent.
+  - `ModelTurnStore.get(self, digest: str) -> Any` - Reads a body and refuses it when it no longer hashes to its name or is absent. A deflated body is inflated at most `MAX_STORED_BODY_BYTES` long, so a damaged file cannot expand without limit before its digest is checked.
+  - `ModelTurnStore._inflate(self, digest: str) -> bytes` - Reads a deflated body up to `MAX_STORED_BODY_BYTES`; a body that would expand past it is refused with a `ValueError` naming the digest and the limit, and a stream that ends early raises `zlib.error`. · *Called by:* `agent/model_recording.py::ModelTurnStore.get`
   - `ModelTurnStore.has(self, digest: str) -> bool` - Whether a body is stored.
+  - `ModelTurnStore.size(self, digest: str) -> int` - The bytes a stored body takes.
+  - `ModelTurnStore.put_request(self, body: dict[str, Any]) -> tuple[str, str]` - Stores a request in parts and returns the digest of the whole and the digest of the manifest that names the parts.
+  - `ModelTurnStore.get_request(self, manifest_sha256: str) -> dict[str, Any]` - Reassembles a request from its manifest, every part verified.
+  - `ModelTurnStore.request_digests(self, manifest_sha256: str) -> list[str]` - The manifest and every part it names, each once.
   - `ModelTurnStore._path(self, digest: str) -> Path` - The file of a digest. · *Called by:* `agent/model_recording.py::ModelTurnStore.put`, `agent/model_recording.py::ModelTurnStore.get`
 - `request_body(context: ModelContext) -> dict[str, Any]` - The context a model was given as JSON, without the trace parent that differs between runs.
 - `request_digest(context: ModelContext) -> str` - The exact digest of a request body.
-- `stable_digest(body: Any) -> str` - The digest of a request with what differs on every execution taken out: occurrence ids, write and creation times, state and result hashes, sizes, the same inside text, and the provider's own continuation state. Replay compares this one.
-- `_without_volatile(value: Any) -> Any` - Removes the volatile keys and masks occurrence ids and timestamps inside strings. · *Called by:* `agent/model_recording.py::stable_digest`
+- `stable_digest(body: Any, rules: StabilityRules=DEFAULT_STABILITY) -> str` - The digest of a request under stability rules, by default the standard ones.
 - `context_from_body(body: dict[str, Any]) -> ModelContext` - Rebuilds a `ModelContext` from a stored request body.
 - `response_body(response: AgentTurn | ModelTurnResponse) -> dict[str, Any]` - A response as JSON: the turn, and the continuation and usage when the model returned them.
 - `response_from_body(body: dict[str, Any]) -> AgentTurn | ModelTurnResponse` - The `AgentTurn` or `ModelTurnResponse` a stored response body holds.
-- **class `RecordingModel`** *(class)* - Wraps a model and records every turn it takes: the request is stored before the call and the response after, and an envelope chained to the previous one is written to the ledger.
-  - `RecordingModel.__init__(self, inner: AgentModel, store: ModelTurnStore, run_id: str, emit: Callable[[dict[str, Any]], None]) -> None` - Takes the model, the store, the run id and the function that writes an envelope to the ledger.
-  - `RecordingModel.next_turn(self, context: ModelContext) -> AgentTurn | ModelTurnResponse` - Stores the request, calls the model and records the response.
-  - `RecordingModel._record(self, context: ModelContext, request: str, response: AgentTurn | ModelTurnResponse) -> None` - Seals and emits the envelope.
+- **class `RecordingModel`** *(class)* - Wraps a model and records every turn it takes: the request is redacted and stored before the call and the response after, and an envelope chained to the previous one is written to the ledger. `overhead_seconds` holds, per turn, the time spent recording rather than waiting for the model.
+  - `RecordingModel.__init__(self, inner: AgentModel, store: ModelTurnStore, run_id: str, emit: Callable[[dict[str, Any]], None], *, stability: StabilityRules=DEFAULT_STABILITY, redaction: Redact...` - Takes the model, the store, the run id, the function that writes an envelope to the ledger and the stability and redaction rules.
+  - `RecordingModel.next_turn(self, context: ModelContext) -> AgentTurn | ModelTurnResponse` - Stores the request, calls the model through `_guarded` and records the response or the failure.
+  - `RecordingModel._guarded(self, context: ModelContext, pending: tuple[dict[str, Any], str, str, float], call: Any) -> AgentTurn | ModelTurnResponse` - Awaits the call; a response is recorded as a turn, and an exception or a cancellation is recorded as a failed call and raised again unchanged. · *Called by:* `agent/model_recording.py::RecordingModel.next_turn`, `agent/model_recording.py::_Streaming.stream_turn`
+  - `RecordingModel._failed(self, context: ModelContext, pending: tuple[dict[str, Any], str, str, float], error: BaseException, elapsed: float) -> None` - Writes a `model.call-failed` record with the request digests, the binding, the error type, code and message, whether it is retryable, the provider's details and the time the call took, redacted like a turn; if writing it fails the reason is added to the original error as a note. · *Called by:* `agent/model_recording.py::RecordingModel._guarded`
+  - `RecordingModel._begin(self, context: ModelContext) -> tuple[dict[str, Any], str, str, float]` - Redacts and stores the request; returns the body, its digests and the time spent. · *Called by:* `agent/model_recording.py::RecordingModel.next_turn`, `agent/model_recording.py::_Streaming.stream_turn`
+  - `RecordingModel._finish(self, context: ModelContext, pending: tuple[dict[str, Any], str, str, float], response: AgentTurn | ModelTurnResponse) -> None` - Redacts and stores the response, asks the model for the digest of the body it sent when it can, and seals and emits the envelope. · *Called by:* `agent/model_recording.py::RecordingModel.next_turn`, `agent/model_recording.py::_Streaming.stream_turn`
 - **class `_Streaming`** *(class)* - Added to the wrapper when the wrapped model streams.
-  - `_Streaming.stream_turn(self, context: ModelContext, on_delta: ModelStreamListener) -> AgentTurn | ModelTurnResponse` - Streams through the wrapped model and records the turn.
+  - `_Streaming.stream_turn(self, context: ModelContext, on_delta: Any) -> Any` - Streams through the wrapped model and records the turn.
 - **class `_ToolResults`** *(class)* - Added when the wrapped model accepts provider tool results.
   - `_ToolResults.accept_tool_results(self, continuation: ProviderContinuation, results: Sequence[ProviderToolResult]) -> ProviderContinuation` - Passes the results to the wrapped model.
 - **class `_Cancellation`** *(class)* - Added when the wrapped model reports how a cancelled request ended.
   - `_Cancellation.cancellation_outcome(self, task_id: str) -> ModelCancellationOutcome | None` - Asks the wrapped model.
 - **class `_Diagnostics`** *(class)* - Added when the wrapped model reports request diagnostics.
   - `_Diagnostics.request_diagnostics(self, task_id: str) -> RequestDiagnostics | None` - Asks the wrapped model.
-- `record_model_turns(inner: AgentModel, store: ModelTurnStore, run_id: str, emit: Callable[[dict[str, Any]], None]) -> RecordingModel` - Wraps a model so it records every turn and still has exactly the optional capabilities (streaming, provider tool results, cancellation reports, request diagnostics) it had. · *Called by:* `agent/task_runner.py::AgentTaskRunner.run`
+- `record_model_turns(inner: AgentModel, store: ModelTurnStore, run_id: str, emit: Callable[[dict[str, Any]], None], *, stability: StabilityRules=DEFAULT_STABILITY, redaction: RedactionRul...` - Wraps a model so it records every turn and still has exactly the optional capabilities (streaming, provider tool results, cancellation reports, request diagnostics) it had. · *Called by:* `agent/task_runner.py::AgentTaskRunner.run`
+- `reasoning_body(reasoning: ModelReasoning) -> dict[str, Any]` - The reasoning of one turn as stored: `kind`, `provider_field`, `withheld`, `tokens` and `text`. It is put in the store by content, after redaction, and its digest is `reasoning_sha256` in the envelope.
+- `reasoning_from_body(body: dict[str, Any]) -> ModelReasoning` - The reasoning a stored body describes; replay attaches it to the turn it serves.
+  - `ModelTurnStore._packed_path(self, digest: str) -> Path` - Where a deflated body of that digest is kept: the same name with the suffix `.json.z`.
+  - `ModelTurnStore._write(self, path: Path, data: bytes) -> None` - Writes through a temporary file and an atomic replace.
+- **class `ModelCallFailure`** *(pydantic model; bases: StrictModel)* - What the ledger keeps of a model call that returned no turn: run and turn, the digests of the request it was given (the body is in the store), the provider and model it went to, the error's type, code and message, whether the error is retryable and any wait the provider asked for, the provider's details (response id, response model, finish reason) and the seconds the call took. · *Instantiated by:* `agent/model_recording.py::RecordingModel._failed`
+- **class `ReasoningPruned`** *(pydantic model; bases: StrictModel)* - What the ledger keeps of a reasoning body that retention removed, written as a `model.reasoning-pruned` event: the run and turn, the digest, kind and length of what was removed, a bounded excerpt, the bytes freed and the digest of the policy. The envelope's digest must be the one named, which is how a pruned body is told from a missing or tampered one. · *Instantiated by:* `developer_tools/reasoning_retention.py::_apply`, `agent/model_replay.py::recorded_prunes`
+  - fields: `run_id`, `turn`, `reasoning_sha256`, `reasoning_kind`, `reasoning_chars`, `excerpt`, `bytes_freed`, `policy_sha256`
+  - `ModelTurnStore.remove(self, digest: str) -> int` - Deletes a body in either form and returns the bytes freed (0 when none was stored); raises `PermissionError` on a read-only store.
 
 ---
 
-### `agent/model_replay.py` - serve recorded model turns back and measure how well a model reproduces them
+### `agent/model_replay.py` - serve recorded model turns and tool results back and measure how well a model reproduces them
 
-*255 lines · depends on: `agent/model.py`, `agent/model_recording.py`, `foundations/contracts.py`, `foundations/errors.py`, `foundations/hashing.py`, `foundations/proportions.py`, `observability/telemetry_store.py` · used by: `developer_tools/model_record.py`, `developer_tools/replay_repair.py` · not re-exported at the package root*
+*472 lines · depends on: `agent/model.py`, `agent/model_recording.py`, `foundations/contracts.py`, `foundations/errors.py`, `foundations/hashing.py`, `foundations/proportions.py`, `memory/context_projection.py`, `observability/telemetry_store.py`, `tools/tools.py` · used by: `developer_tools/cli.py`, `developer_tools/model_record.py`, `developer_tools/replay_repair.py` · not re-exported at the package root*
 
-**Role in the workflow.** A recorded run can be served back to the agent loop, and a live model can be compared with it. Serving catches a change in what the model is shown at the turn where it happens; the fidelity measure says whether a live model chooses what the recorded one did, which decides whether replaying with it says anything about the original run.
+**Role in the workflow.** A recorded run can be served back to the agent loop, and a live model can be compared with it. Serving catches a change in what the model is shown at the turn where it happens and says where; the fidelity measure says whether a live model chooses what the recorded one did, which decides whether replaying with it says anything about the original run.
 
-**Algorithms & invariants.** The k-th request is served from the k-th envelope after the stable digests match. A cut serves turns before it and hands the rest to the live model. Fidelity is matches over turns times repeats, with a Wilson interval; the bar applies to the lower bound, so few repeats cannot clear a high bar.
+**Algorithms & invariants.** The k-th request is served from the k-th envelope after the stable digests match, under the rules and redaction the record names. A cut serves turns before it and hands the rest to the live model. Tool results before the cut come from the journal, matched by tool and arguments, so no tool runs again and nothing it reads from outside can differ; the executor wrapper has to be given to the task runner for that to take effect. Fidelity is matches over turns times repeats, with a Wilson interval; the bar applies to the lower bound, so few repeats cannot clear a high bar.
 
 **Contents**
 
 - **class `RecordedTurn`** *(dataclass)* - An envelope with its request and response bodies.
   - fields: `envelope`, `request`, `response`
-- `load_recorded_run(run_root: Path, run_id: str) -> list[RecordedTurn]` - The recorded turns of a run in ledger order, every body verified against its name.
+- `load_recorded_run(run_root: Path, run_id: str) -> list[RecordedTurn]` - The recorded turns of a run in ledger order, requests reassembled and every body verified.
 - `recorded_envelopes(run_root: Path, run_id: str) -> list[ModelTurnEnvelope]` - The envelopes of a run from its ledger, or none when there is no telemetry database.
 - `action_of(turn: AgentTurn) -> str` - What a turn does as a digest: the calls it makes by tool and arguments, without call ids, or its output.
 - `_call(call: dict[str, Any]) -> dict[str, Any]` - A call reduced to name and arguments. · *Called by:* `agent/model_replay.py::action_of`
 - `_turn_of(response: AgentTurn | ModelTurnResponse) -> AgentTurn` - The turn inside a response. · *Called by:* `agent/model_replay.py::measure_fidelity`
-- **class `ServedModel`** *(class)* - Returns the recorded response for each turn in order and raises `REPLAY_REQUEST_DRIFT` when the request differs, by stable digest, from the recorded one, or `REPLAY_EXHAUSTED` when the record has no turn left.
-  - `ServedModel.__init__(self, recorded: Sequence[RecordedTurn]) -> None` - Keeps the recorded turns.
-  - `ServedModel.next_turn(self, context: ModelContext) -> AgentTurn | ModelTurnResponse` - Checks the request and returns the recorded response.
-- **class `CutPointModel`** *(class)* - Serves the turns before a cut from the record and the rest from a live model; `on_cut` runs once before the first live turn and `transform` may change that turn's context. A drift before the cut is kept in `divergence`.
+- `differing_paths(first: Any, second: Any, prefix: str='') -> list[str]` - JSON pointers to the leaves where two bodies differ, at most eight.
+- `_differences(first: Any, second: Any, path: str, found: list[str]) -> None` - Walks two bodies and collects the pointers where they differ. · *Called by:* `agent/model_replay.py::differing_paths`
+- **class `IgnoredDifference`** *(dataclass)* - Where a served request differed from the recorded one in what the stability rules ignore.
+  - fields: `turn`, `paths`
+- **class `ServedModel`** *(class)* - Returns the recorded response for each turn in order. It raises `REPLAY_REQUEST_DRIFT`, naming where the requests differ, when the request differs by stable digest, and `REPLAY_EXHAUSTED` when the record has no turn left; `ignored` lists, per turn, the places where a request differed in a way the rules ignore.
+  - `ServedModel.__init__(self, recorded: Sequence[RecordedTurn], *, stability: StabilityRules=DEFAULT_STABILITY, redaction: RedactionRules=NO_REDACTION) -> None` - Keeps the recorded turns and refuses a record made under other stability rules or redaction.
+  - `ServedModel.next_turn(self, context: ModelContext) -> AgentTurn | ModelTurnResponse` - Redacts the request, checks it and returns the recorded response.
+- `_require_rules(envelope: ModelTurnEnvelope, stability: StabilityRules, redaction: RedactionRules) -> None` - Refuses an envelope recorded under rules other than the ones given, naming both digests. · *Called by:* `agent/model_replay.py::ServedModel.__init__`
+- **class `ServedCall`** *(dataclass)* - One tool call of the recorded run and the result it returned.
+  - fields: `name`, `arguments`, `result`
+- `served_calls_before(run_root: Path, run_id: str, recorded: Sequence[RecordedTurn], cut: int) -> tuple[list[ServedCall] | None, str | None]` - The calls the turns before a cut made, with their journaled results, or why not: the journal's first calls must be exactly the calls those turns made.
+  - `served_calls_before.key(name: Any, arguments: Any) -> str` - A call as a digest of its tool and arguments, to compare the journal with the recorded turns.
+- `_calls_of(response: dict[str, Any]) -> list[dict[str, Any]]` - The calls a recorded response made. · *Called by:* `agent/model_replay.py::served_calls_before`
+- **class `JournalServedExecutor`** *(class)* - Returns journaled results for the calls before the cut and runs the tools after it. A call before the cut is matched to the first unserved journaled call with the same tool and arguments; one with no match ends the replay as diverged (`REPLAY_TOOL_DRIFT`). Tools in `execute_anyway` still run because they change the executor's own state.
+  - `JournalServedExecutor.__init__(self, inner: ToolExecutor, model: CutPointModel, calls: Sequence[ServedCall], execute_anyway: frozenset[str]=ALWAYS_EXECUTED) -> None` - Keeps the executor, the model whose cut it follows and the calls to serve.
+  - `JournalServedExecutor.enforces_authorization(self) -> bool` *(property)* - The wrapped executor's answer.
+  - `JournalServedExecutor.authorizer(self) -> Any` *(property)* - The wrapped executor's authorizer.
+  - `JournalServedExecutor.execute(self, tool: ToolDefinition, invocation: ToolInvocationContext) -> ToolExecutionResult` - Serves, delegates or ends the replay as diverged.
+- **class `CutPointModel`** *(class)* - Serves the turns before a cut from the record and the rest from a live model. `on_cut` runs once before the first live turn; `transform` may change that turn's context; `wrap_executor` serves the journaled tool results before the cut when calls were given. A drift before the cut is kept in `divergence`.
   - `CutPointModel.__init__(self, recorded: Sequence[RecordedTurn], live: AgentModel, cut: int, *, on_cut: Callable[[], None] | None=None, transform: Callable[[ModelContext], ModelContext] | Non...` - Checks that the cut lies within the record.
+  - `CutPointModel.left_record(self) -> bool` *(property)* - Whether the first live turn has begun.
+  - `CutPointModel.divergence(self) -> AgentSdkError | None` *(property)* - The model's or the tools' drift, if either happened.
+  - `CutPointModel.ignored(self) -> list[IgnoredDifference]` *(property)* - The differences the stability rules ignored in the turns served.
+  - `CutPointModel.wrap_executor(self, inner: ToolExecutor) -> ToolExecutor` - The executor that serves journaled results before the cut, or the given one when no calls were supplied.
   - `CutPointModel.next_turn(self, context: ModelContext) -> AgentTurn | ModelTurnResponse` - Serves or delegates.
 - **class `TurnFidelity`** *(pydantic model; bases: StrictModel)* - Matches of one recorded turn over the repeats.
   - fields: `turn`, `matches`, `repeats`
 - **class `FidelityReport`** *(pydantic model; bases: StrictModel)* - How often a model chose the recorded action when given the recorded request: counts, the rate, its 95% Wilson interval, the bar, whether the lower bound clears it and a summary.
   - fields: `run_id`, `turns`, `repeats`, `matches`, `rate`, `lower`, `upper`, `threshold`, `passed`, `per_turn`, `summary`
-- `measure_fidelity(run_id: str, recorded: Sequence[RecordedTurn], model: AgentModel, *, repeats: int=3, threshold: float=0.8) -> FidelityReport` - Gives a model each recorded request `repeats` times and counts the recorded actions; passes when the lower interval bound reaches `threshold`. A replay below the bar cannot be trusted to reproduce the run. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
+- `measure_fidelity(run_id: str, recorded: Sequence[RecordedTurn], model: AgentModel, *, repeats: int=3, threshold: float=0.8) -> FidelityReport` - Gives a model each recorded request `repeats` times and counts the recorded actions; passes when the lower interval bound reaches `threshold`. A replay below the bar cannot be trusted to reproduce the run. · *Called by:* `developer_tools/cli.py::_assess_replay_repair`
+- `recorded_failures(run_root: Path, run_id: str) -> list[ModelCallFailure]` - The failed model calls a run's ledger holds, in order. · *Called by:* `developer_tools/model_record.py::verify_model_record`
+- `recorded_prunes(run_root: Path, run_id: str) -> dict[int, ReasoningPruned]` - The reasoning bodies retention removed from a run, by turn, read from its `model.reasoning-pruned` events; a later record for a turn replaces an earlier one.
 
 ---
 
@@ -586,7 +747,7 @@
 
 ### `agent/openai_compatible/chat.py` - Chat Completions adapter for the agent model contract
 
-*700 lines · depends on: `agent/cost_model.py`, `agent/model.py`, `agent/openai_compatible/transport.py`, `agent/provider_context.py`, `foundations/contracts.py`, `foundations/detached.py`, `foundations/errors.py`, `foundations/hashing.py` · used by: `agent/openai_compatible/__init__.py`, `agent/openai_compatible/vision.py`, tests · re-exported at the package root: 2 name(s)*
+*1012 lines · depends on: `agent/cost_model.py`, `agent/model.py`, `agent/openai_compatible/transport.py`, `agent/provider_context.py`, `foundations/contracts.py`, `foundations/detached.py`, `foundations/errors.py`, `foundations/hashing.py` · used by: `agent/openai_compatible/__init__.py`, `agent/openai_compatible/vision.py`, tests · re-exported at the package root: 2 name(s)*
 
 **Role in the workflow.** `BaseAgent` passes a `ModelContext`; `_chat_payload` builds a three-message request (system, stable task context, volatile per-turn context; the content comes from `agent/provider_context.py`, shared with the Anthropic adapter), the transport posts it off the event loop, and the response is mapped to an `AgentTurn`: tool calls become one dependency-free `tool-batch`, otherwise the content must be a JSON `AgentTurn`.
 
@@ -611,6 +772,8 @@
   - `OpenAICompatibleAgentModel.accept_tool_results(continuation: ProviderContinuation, results: Sequence[ProviderToolResult]) -> ProviderContinuation` *(async)* - Requires a continuation from this provider whose tool call ids exactly match the returned results, then stores the results as `tool` messages.
   - `OpenAICompatibleAgentModel._validate_binding(binding: ModelBinding) -> None` - Raises `MODEL_BINDING_MISMATCH` with both pairs when provider or model differ. · *Called within this file by:* `openai_compatible/chat.py::OpenAICompatibleAgentModel._require_binding`
   - `OpenAICompatibleAgentModel._chat_payload(context: ModelContext, binding: ModelBinding) -> dict[str, Any]` - Builds the request: a system instruction identical on every call, a stable message (task id and input, prompt with tools reduced to names when they are sent as native function tools, output schema; byte-identical across turns for provider prompt caching) and a volatile message ordered from slowest to fastest changing (semantic summaries when present, compacted-episode stubs and their omitted count, recent observations, episode summaries, then project state and iteration), plus any continuation messages, the declared tools and `json_object` response format only when no tools exist. It also records request diagnostics for the task. · *Called by:* `openai_compatible/chat.py::OpenAICompatibleAgentModel.next_turn`, `openai_compatible/chat.py::OpenAICompatibleAgentModel.stream_turn`
+  - `OpenAICompatibleAgentModel.wire_request_sha256(self, task_id: str) -> str | None` - The digest of the body last sent for a task, so a record of a turn can name what was sent.
+  - `OpenAICompatibleAgentModel._remember_wire(self, task_id: str, payload: Mapping[str, Any]) -> None` - Keeps the digest of the payload about to be sent, for a bounded number of tasks. · *Called by:* `agent/openai_compatible/chat.py::OpenAICompatibleAgentModel._next_turn_once`
   - `OpenAICompatibleAgentModel.request_diagnostics(task_id: str) -> RequestDiagnostics | None` - The latest request's estimated size, stable-prefix size and prefix shared with the task's previous request.
   - `OpenAICompatibleAgentModel._observe_request(task_id: str, payload: Mapping[str, Any], tools: Sequence[Mapping[str, Any]]) -> None` - Serializes tools then messages, measures the prefix shared with the previous request of the task and stores the estimates (bounded to the 128 most recent tasks).
   - `OpenAICompatibleAgentModel._continuation_from_response(response: Mapping[str, Any], turn: AgentTurn) -> ProviderContinuation | None` - Keeps the raw tool calls of a tool turn for the next request. · *Called by:* `openai_compatible/chat.py::OpenAICompatibleAgentModel._turn_response_from`
@@ -628,7 +791,9 @@
 - `_chat_message(response: Mapping[str, Any]) -> Mapping[str, Any]` - First choice's message object; a response that carries an `error` and no choices raises `OPENAI_COMPATIBLE_PROVIDER_ERROR` with the provider's message, otherwise a typed error names what is missing. · *Called by:* `openai_compatible/chat.py::OpenAICompatibleAgentModel._continuation_from_response`, `openai_compatible/chat.py::_agent_turn_from_chat_response`, `openai_compatible/chat.py::_chat_content`
 - `_chat_content(response: Mapping[str, Any]) -> str` - Non-empty text content or a typed error. · *Called by:* `openai_compatible/chat.py::_agent_turn_from_chat_response`, `openai_compatible/vision.py::OpenAICompatibleVisionAdapter.extract`
 - `_provider_usage(response: Mapping[str, Any]) -> ProviderUsage | None` - Reads prompt, completion, cached and reasoning token counters and the request id. · *Called by:* `openai_compatible/chat.py::OpenAICompatibleAgentModel._turn_response_from`
+- `_finish_reason_of(response: Mapping[str, Any]) -> str | None` - The first choice's finish reason when it is a string. · *Called by:* `openai_compatible/chat.py::_provider_usage`
 - `_optional_nonnegative_int(value: Any) -> int | None` - Accepts None or a non-negative integer. · *Called by:* `openai_compatible/chat.py::_provider_usage`
+- `_optional_cost(value: Any) -> float | None` - None, or a non-negative number as a float; anything else raises `OPENAI_COMPATIBLE_RESPONSE_INVALID` naming the value. · *Called by:* `agent/openai_compatible/chat.py::_provider_usage`
 - **class `_ChatStreamAccumulator`** *(class)* - Folds streamed chunks into the single non-streaming response shape. · *Instantiated by:* `openai_compatible/chat.py::OpenAICompatibleAgentModel.stream_turn`
   - `_ChatStreamAccumulator.__init__() -> None` - Starts empty.
   - `_ChatStreamAccumulator.response_id() -> str | None` *(property)* - Property: the response id of the latest chunk that carried one. · *Called by:* `openai_compatible/chat.py::OpenAICompatibleAgentModel.stream_turn`
@@ -642,6 +807,7 @@
 
 *Module-level names:* `_AGENT_TURN_ADAPTER`
 - `_stable_content(stable: Mapping[str, Any], images: Sequence[Mapping[str, str]]) -> Any` - The stable prompt block as one string for providers without cache markers.
+- `_reported_reasoning(message: Mapping[str, Any], usage: ProviderUsage | None) -> ModelReasoning | None` - What the provider reported as reasoning in a response message: the first of `reasoning_content` and `reasoning`, else the text and summaries of `reasoning_details`, plus the tagged `think`, `thinking` or `reasoning` blocks in the answer; when it counted reasoning tokens and returned no text, an opaque marker with the count; None otherwise.
 
 ---
 
@@ -1101,7 +1267,7 @@
 
 ### `agent/run_checkpointer.py` - opt-in signed checkpoints of a run's chain heads, taken when a run ends
 
-*172 lines · depends on: `agent/retention.py`, `foundations/errors.py`, `observability/audit_log.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py` · used by: `agent/runtime.py`, `mcp/security.py`, `mcp/server.py` · re-exported at the package root: 1 name(s)*
+*176 lines · depends on: `agent/retention.py`, `foundations/errors.py`, `observability/audit_log.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py` · used by: `agent/runtime.py`, `mcp/security.py`, `mcp/server.py` · re-exported at the package root: 1 name(s)*
 
 **Role in the workflow.** A host that wants every run's chain heads recorded outside the run root builds a `RunHeadCheckpointer` and gives it to `AgentRuntimeServices`; `AgentTaskRunner.run` and `GraphAgentExecutor.execute` then call `checkpoint_after_run` when a run ends. Nothing is signed unless a checkpointer is given: there is no default key and no default destination.
 
@@ -1117,7 +1283,7 @@
 **Algorithms & invariants.** The signer and the sink are the host's: `HmacSha256Signer` and `FileCheckpointSink` ship with the SDK, an asymmetric signer or a remote sink implements the protocols. The checkpoint is taken after the run's last event (`run.completed` for a task run), so `verify-checkpoints` reports `matches`; a checkpoint that fails is recorded as `run.checkpoint-failed` and never changes the run's result.
 - **class `_LocalAnchor`** *(class)* - The type of the `LOCAL_ANCHOR` sentinel: the default value of `checkpointer=` in `AgentRuntimeServices.open` and `create_mcp_server`, meaning "anchor with a local key and sink". `None` is how a host switches anchoring off.
   - `_LocalAnchor.__repr__() -> str` - Returns `LOCAL_ANCHOR`, so a signature that shows the default reads clearly.
-  - `RunHeadCheckpointer.local(run_root: Path, home: Path | None=None) -> RunHeadCheckpointer` *(classmethod)* - A checkpointer whose HMAC key is read from `<home>/anchor.key` (created once, with a random 32-byte value, owner-only where the platform allows) and whose sink is `<home>/anchors/<hash of the run root>`. `home` defaults to `NAILONG_ANCHOR_HOME`, then `~/.nailong-agent-sdk`. It covers a change made to the run root alone; a process of the same OS user can read the key and write the records.
+  - `RunHeadCheckpointer.local(run_root: Path, home: Path | None=None) -> RunHeadCheckpointer` *(classmethod)* - A checkpointer whose HMAC key is read from `<home>/anchor.key` (created once, with a random 32-byte value, owner-only where the platform allows) and whose sink is `<home>/anchors/<hash of the run root>`. `home` defaults to `NAILONG_ANCHOR_HOME`, then `~/.nailong-agent-sdk`. It covers a change made to the run root alone; a process of the same OS user can read the key and write the records. The checkpointer it returns publishes signed Merkle tree heads (each with a proof it extends the last) and signs tombstones, so the default evidence is the same kind as an evidence profile's.
 - `_anchor_home() -> Path` - `NAILONG_ANCHOR_HOME` when set, else `~/.nailong-agent-sdk`. · *Called by:* `agent/run_checkpointer.py::RunHeadCheckpointer.local`
 - `_write_new_key(path: Path) -> None` - Creates the key file exclusively with a random 32-byte hex value; an existing file is left as it is, so two processes opening at once share one key. · *Called by:* `agent/run_checkpointer.py::RunHeadCheckpointer.local`
 - `resolve_checkpointer(value: RunHeadCheckpointer | None | _LocalAnchor, run_root: Path) -> RunHeadCheckpointer | None` - Passes a checkpointer or `None` through and turns `LOCAL_ANCHOR` into `RunHeadCheckpointer.local(run_root)`. If the anchor home cannot be used it logs the run root, the exception type and message and the variable to set, and returns `None`: the run is then tamper-evident only. · *Called by:* `agent/runtime.py::AgentRuntimeServices.open`, `mcp/server.py::create_mcp_server`
@@ -1126,7 +1292,7 @@
 
 ### `agent/runtime.py` - composition root for the durable stores around an agent
 
-*262 lines · depends on: `agent/base_agent/__init__.py`, `agent/cost_model.py`, `agent/evidence_profile/__init__.py`, `agent/model.py`, `agent/retention.py`, `agent/run_checkpointer.py`, `agent/verification.py`, `foundations/contracts.py`, `foundations/errors.py`, `foundations/logging.py`, `memory/context_projection.py`, `memory/episode_store.py`, `observability/audit_log.py`, `observability/profiler.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `state/project_state_models.py`, `state/project_state_store.py`, `tools/artifact_anchor.py`, `tools/artifacts.py`, `tools/tools.py` · used by: `__init__.py`, `agent/evidence_profile/profile.py`, `agent/graph_agent_executor.py`, `agent/orchestrator/orchestrator.py`, `agent/periodic_checkpoints.py`, `agent/task_runner.py`, `integrations/langgraph.py`, `mcp/server.py`, `starter/agent.py`, tests · re-exported at the package root: 1 name(s)*
+*269 lines · depends on: `agent/base_agent/__init__.py`, `agent/cost_model.py`, `agent/evidence_profile/__init__.py`, `agent/model.py`, `agent/retention.py`, `agent/run_checkpointer.py`, `agent/verification.py`, `foundations/contracts.py`, `foundations/errors.py`, `foundations/logging.py`, `memory/context_projection.py`, `memory/episode_store.py`, `observability/audit_log.py`, `observability/profiler.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `state/project_state_models.py`, `state/project_state_store.py`, `tools/artifact_anchor.py`, `tools/artifacts.py`, `tools/tools.py` · used by: `__init__.py`, `agent/evidence_profile/profile.py`, `agent/graph_agent_executor.py`, `agent/orchestrator/orchestrator.py`, `agent/periodic_checkpoints.py`, `agent/task_runner.py`, `integrations/langgraph.py`, `mcp/server.py`, `starter/agent.py`, tests · re-exported at the package root: 1 name(s)*
 
 **Role in the workflow.** `AgentRuntimeServices.open(run_root)` creates the stores once; `create_agent` builds a `BaseAgent` bound to them. The model and tool executor stay host choices.
 
@@ -1173,7 +1339,7 @@
 
 ### `agent/task_runner.py` - caller-driven task runner: model, tools, permissions and limits all come from the caller
 
-*1041 lines · depends on: `agent/base_agent/__init__.py`, `agent/model.py`, `agent/openai_compatible/__init__.py`, `agent/runtime.py`, `agent/verification.py`, `foundations/contracts.py`, `foundations/identifiers.py`, `foundations/paths.py`, `mcp/client.py`, `mcp/client_bridge.py`, `mcp/client_types.py`, `memory/context_projection.py`, `observability/telemetry_models.py`, `observability/trace_context.py`, `state/planning.py`, `state/project_state_models.py`, `tools/approvals.py`, `tools/artifacts.py`, `tools/core/__init__.py`, `tools/policy.py`, `tools/registry.py`, `tools/supervisor.py`, `tools/tools.py` · used by: `mcp/_shared.py`, `mcp/agent_tools.py`, `mcp/server.py` · re-exported at the package root: 5 name(s)*
+*1055 lines · depends on: `agent/base_agent/__init__.py`, `agent/model.py`, `agent/openai_compatible/__init__.py`, `agent/runtime.py`, `agent/verification.py`, `foundations/contracts.py`, `foundations/identifiers.py`, `foundations/paths.py`, `mcp/client.py`, `mcp/client_bridge.py`, `mcp/client_types.py`, `memory/context_projection.py`, `observability/telemetry_models.py`, `observability/trace_context.py`, `state/planning.py`, `state/project_state_models.py`, `tools/approvals.py`, `tools/artifacts.py`, `tools/core/__init__.py`, `tools/policy.py`, `tools/registry.py`, `tools/supervisor.py`, `tools/tools.py` · used by: `mcp/_shared.py`, `mcp/agent_tools.py`, `mcp/server.py` · re-exported at the package root: 5 name(s)*
 
 **Role in the workflow.** `AgentTaskRunner.run` is the single entry point a backend calls. The definition and the task say what the agent is and what it must do; `TaskRunOptions` says how it runs: the OpenAI-compatible endpoint and key, the capabilities it may use (and which are approved in advance), the built-in tools offered to the model, the workspace, declared output paths, host commands and external MCP servers. Nothing is built in or read from the environment. Without an endpoint the run replays `scripted_turns`. The MCP `run_agent_task` tool is a thin wrapper. A caller that cannot decide approvals in advance sets `permissions.approval_mode` to `wait` and answers them while the run is paused (`approvals`, `decide_approval`; the MCP tools `list_task_approvals` and `decide_task_approval`); the files the run wrote are read back through `workspace_for` and `agent/task_files.py`.
 
@@ -1185,7 +1351,7 @@
 - **class `PermissionOptions`** *(pydantic model; bases: StrictModel)* - What the run may do: the role, the capabilities granted, the paths they cover (relative to the workspace, default the whole workspace), the subset of capabilities the caller approves in advance, and what a call that needs an approval nobody has given does: `approval_mode` `block` (the default) ends the run BLOCKED at once, `wait` pauses that call until `AgentTaskRunner.decide_approval` answers it or `approval_timeout_seconds` (default 300, at most 86,400) passes, and then ends BLOCKED. `approval_binding` overrides the binding for a side-effect class (`capability`, `target` or `arguments`; the defaults bind mutating calls to their target and process and destructive calls to their exact arguments) and `approval_max_age_seconds` limits how old a decision may be. Capabilities in `approved_capabilities` are pre-approved by the caller for the whole run and are not narrowed by either. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner._prepare_tools`
   - fields: `role`, `capabilities`, `allowed_paths`, `approved_capabilities`, `approval_mode`, `approval_timeout_seconds`
   - `PermissionOptions.lists_are_consistent() -> PermissionOptions` *(validator)* - Validator: each list has no repeats, and every approved capability is also granted.
-- **class `TaskRunOptions`** *(pydantic model; bases: RuntimeOptions)* - Everything a run takes from the caller beyond the definition and the task: model endpoint, permissions, built-in tool names, workspace, declared output paths, command templates, external MCP servers, web search, optional approved inputs (`approved_inputs`) and an approved definition digest (`approved_definition_sha256`) that the run must still match, an optional frozen requirement catalog (`requirements`, which also needs the `declare_support` built-in tool and the `requirements.declare` capability), an optional `decision_requirement` (the lowest side-effect class whose calls must be declared first; it needs the `declare_decision` built-in tool and the `decisions.declare` capability), `record_model_turns` (record every model turn), an optional W3C `traceparent` to continue and the inherited limits and scripted turns. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner.run`
+- **class `TaskRunOptions`** *(pydantic model; bases: RuntimeOptions)* - Everything a run takes from the caller beyond the definition and the task: model endpoint, permissions, built-in tool names, workspace, declared output paths, command templates, external MCP servers, web search, optional approved inputs (`approved_inputs`) and an approved definition digest (`approved_definition_sha256`) that the run must still match, an optional frozen requirement catalog (`requirements`, which also needs the `declare_support` built-in tool and the `requirements.declare` capability), an optional `decision_requirement` (the lowest side-effect class whose calls must be declared first; it needs the `declare_decision` built-in tool and the `decisions.declare` capability), `record_model_turns` (record every model turn), `stability_rules` and `redaction` (what replay ignores and what is removed from the record), a `tool_executor_wrapper` argument on `run`, an optional W3C `traceparent` to continue and the inherited limits and scripted turns. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner.run` The evidence records are on unless a run opts out: `record_model_turns`, `write_ahead_calls` and a `heartbeat_seconds` of 30 (set to `False`, `False` and `None`); `sandbox_profile` is recorded only when given.
   - fields: `model_endpoint`, `permissions`, `builtin_tools`, `workspace`, `declared_output_paths`, `command_templates`, `mcp_servers`, `web_search`, `traceparent`
   - `TaskRunOptions.traceparent_is_a_w3c_header_value(value: str | None) -> str | None` *(validator, classmethod)* - Validator: `traceparent`, when given, parses as a W3C Trace Context header; the error names the part that is wrong (version, trace id, parent id or flags).
   - `TaskRunOptions.options_are_consistent() -> TaskRunOptions` *(validator)* - Validator: an endpoint excludes scripted turns and `mode`; names are unique; tools, output paths, commands, MCP servers and web search need `permissions`; every MCP server needs its `mcp.<name>` capability granted. With `approval_mode` `wait`, neither `tool_call_timeout_seconds` nor `run_deadline_seconds` may be shorter than `approval_timeout_seconds`, because the watchdog would end the run before the wait does; the error names both fields and values.
@@ -1230,6 +1396,8 @@
 - `_mcp_tool_definition(info: Any, registered_name: str) -> ToolDefinition` - Offers a connected MCP tool to the agent as an ACTION `ToolDefinition` under its registered name; an invalid schema is reported with the server and tool. · *Called by:* `agent/task_runner.py::AgentTaskRunner._prepare_tools`
 
 **Algorithms & invariants.** Process-starting options (command templates, stdio MCP servers) are accepted only when the runner is created with `allow_process_options=True`; the MCP service sets that only when `AGENT_RUNTIME_ALLOW_PROCESS_OPTIONS=1`. Approvals are given in the request (`approved_capabilities`, recorded as `approval.decided` and attributed to `run-options` or to the `approved_by` the Python caller names) or, with `approval_mode` `wait`, while the run is paused; a capability that needs approval and does not have it ends the run BLOCKED naming the capability (or, after a rejection or a timeout, the approval). Each running task owns an `ApprovalRegistry` on its token, so approval ids repeat across tasks (`approval-1`) and every decision names its task. A wait is bounded twice: by `approval_timeout_seconds` and by the tool-call watchdog and run deadline, which `TaskRunOptions` refuses to set shorter. Cancelling a run that is waiting interrupts the wait (`RunCancelled`) and ends the run CANCELLED. Python hooks, verification gates and sub-agents stay a feature of the Python API (`AgentTaskRunner.run`): over MCP a caller has only the options `TaskRunOptions` names. Cancellation interrupts a model call, a tool call or an approval wait that is in flight.
+  - `AgentTaskRunner._plan_enforcer(self, options: TaskRunOptions) -> PlanEnforcer | None` - The enforcer for the run's approval plan, checked against the runner's approver keys; a plan without its approval or the reverse raises `TaskOptionError`, as does an approval that names another plan or text or lacks a signature the keys require.
+  - `AgentTaskRunner._delegation_guard(self, options: TaskRunOptions, identity: str, telemetry_context: TelemetryContext) -> DelegationGuard | None` - Verifies the run's delegation chain against the runner's `delegation_keys`, requires the last receipt to be granted to this agent, records the accepted chain in the ledger and returns the guard; no keys, a chain that does not verify or one granted to another agent raises `TaskOptionError` naming why.
 
 ---
 
@@ -1288,3 +1456,58 @@
 *Module-level names:* `VerificationReturn`, `VerificationCallback`, `MAX_EVIDENCE_CHARS`, `MAX_VERIFIER_ID_CHARS`, `MAX_ALL_OF_MEMBERS`, `_MEMBER_REASON_CHARS`, `_MEMBER_NAME_CHARS`, `_MEMBER_EVIDENCE_CHARS`, `_AUTHORITY_RANK`
 
 **Algorithms & invariants.** A gate that declares nothing is recorded as before (`gate_id` and the output digest only). The authority class is a claim of the host that registered the gate, not something the SDK verifies.
+### `agent/verifier_calibration.py` - a signed record of how far a verifier can be trusted, and a gate that refuses one without it
+
+*596 lines · depends on: `agent/verification.py`, `foundations/agreement.py`, `foundations/atomic_io.py`, `foundations/contracts.py`, `foundations/hashing.py`, `foundations/jcs.py`, `foundations/proportions.py`, `observability/signers.py` · used by: `agent/evidence_profile/checks.py`, `agent/evidence_profile/settings.py`, `developer_tools/cli.py` · not re-exported at the package root*
+
+**Role in the workflow.** A verdict from a gate is worth what the gate is worth. `calibrate_verifier` builds a record from items that people labelled and what the verifier said about the same items: how well the raters agreed (so whether the reference is usable at all), how often the verifier accepted what a person judged a failure, rejected what was judged a success, or declined to decide, how stable it is when run again, and how well its scores are calibrated. The record carries the digest of the verifier it describes, so a changed verifier needs a new one. The host sets the standard in `CalibrationRequirements`; nothing is assumed. `CalibratedGate` wraps a gate and answers `unknown`, which is never accepted, when no record meets the standard, and otherwise puts the record's digest in the verdict's evidence so `verify-run-evidence` can check it later.
+
+**Algorithms & invariants.** The truth of an item is its adjudicated label, else the label every rater gave; an item whose raters disagree and that was not adjudicated is `unresolved` and an item whose truth is `unknown` is excluded, and both are counted. The first run of each item gives the confusion counts; further runs give the test-retest alpha. Bounds on alpha apply to the lower end of its bootstrap interval and bounds on rates to the upper end of the Wilson interval, so a small sample cannot pass by luck. A verifier with too few items judged failures cannot bound its false accepts and is refused for that. `fit_panel` fits several verifiers together with Dawid-Skene anchored on the gold labels and lists pairs whose errors move together. The record is hashed over every field but the signature and stored by that digest; a read checks it.
+
+**Contents**
+
+- `CALIBRATION_SCHEMA_VERSION` is `agent-sdk-verifier-calibration-v1`; `CALIBRATION_EVIDENCE_KEY` is `calibration`, the key under which a verdict's evidence carries the record's digest.
+- **class `GoldItem`** *(pydantic model; bases: StrictModel)* - One labelled item: each rater's label (pass, fail or unknown), the adjudicated label if there is one and the stratum. · *Instantiated by:* `developer_tools/cli.py::_calibrate_verifier`
+  - fields: `item_id`, `labels`, `adjudicated`, `stratum`
+  - `GoldItem.truth(self) -> Verdict | None` *(property)* - The adjudicated label, else the label every rater gave, else None.
+- **class `VerifierOutcome`** *(pydantic model; bases: StrictModel)* - What the verifier said about one item on one run, and its score of passing if it has one. · *Instantiated by:* `developer_tools/cli.py::_calibrate_verifier`
+  - fields: `item_id`, `verdict`, `score`, `run`
+- **class `CalibrationRequirements`** *(pydantic model; bases: StrictModel)* - The standard a verifier must meet, every bound the host's choice: minimum items, raters and items judged failures, the lowest acceptable lower bound of alpha, the highest acceptable upper bounds of the false-accept and false-reject rates, the highest unknown rate and, optionally, a minimum test-retest alpha and a maximum age in days. · *Instantiated by:* `developer_tools/cli.py::_calibrate_verifier`
+  - fields: `min_items`, `min_raters`, `min_fail_items`, `min_alpha_lower`, `max_false_accept_upper`, `max_false_reject_upper`, `max_unknown_rate`, `min_retest_alpha`, `max_age_days`
+- **class `RateEstimate`** *(pydantic model; bases: StrictModel)* - A count out of trials, its rate and its Wilson interval. · *Instantiated by:* `agent/verifier_calibration.py::RateEstimate.of`
+  - fields: `count`, `trials`, `rate`, `low`, `high`
+  - `RateEstimate.of(count: int, trials: int) -> RateEstimate` *(staticmethod)* - The estimate with its Wilson interval; with no trials the rate is 0 and the interval is (0, 1).
+- **class `AgreementReport`** *(pydantic model; bases: StrictModel)* - How well the people who labelled the items agreed: alpha and its interval, the mean pairwise AC1 and kappa, the share of the commonest label and the fraction of items that were adjudicated. · *Instantiated by:* `agent/verifier_calibration.py::_agreement`
+  - fields: `alpha`, `alpha_low`, `alpha_high`, `mean_ac1`, `mean_kappa`, `modal_label_share`, `adjudicated_fraction`
+- **class `PanelEstimate`** *(pydantic model; bases: StrictModel)* - One verifier's fitted false-accept and false-reject probabilities and its unknown rate on the resolved gold items. · *Instantiated by:* `agent/verifier_calibration.py::fit_panel`
+  - fields: `false_accept`, `false_reject`, `unknown_rate`
+- **class `PanelReport`** *(pydantic model; bases: StrictModel)* - Several verifiers fitted together: each one's estimate, the prior of a pass, pairwise kappa and error correlation, the pairs whose errors are correlated, whether the fit is weakly identified (fewer than three verifiers), and whether it converged. · *Instantiated by:* `agent/verifier_calibration.py::fit_panel`
+  - fields: `verifiers`, `prior_pass`, `pairwise_kappa`, `error_correlation`, `correlated_pairs`, `weakly_identified`, `converged`, `iterations`
+- **class `VerifierCalibration`** *(pydantic model; bases: StrictModel)* - The record: the verifier and the digest of what it is, the digest of the gold set, when it was made, the counts of items (resolved, unresolved, excluded, without an outcome), the agreement report, the confusion counts, the false-accept, false-reject and unknown rates, the test-retest alpha, Brier score, calibration error, the lowest safe accept threshold, an optional panel, and the signer and signature. · *Instantiated by:* `agent/verifier_calibration.py::calibrate_verifier`
+  - fields: `schema_version`, `verifier_id`, `subject_sha256`, `gold_set_sha256`, `calibrated_at_utc`, `items`, `raters`, `resolved_items`, `unresolved_items`, `excluded_unknown_truth`, `missing_outcomes`, `agreement`, `confusion`, `false_accept`, `false_reject`, `unknown_rate`, `retest_alpha`, `brier`, `ece`, `accept_threshold`, `panel`, `signer_id`, `signature`
+  - `VerifierCalibration.digest(self) -> str` *(property)* - The canonical hash of every field but the signature; the record's name in a registry.
+  - `VerifierCalibration.signed_message(self) -> bytes` - The bytes a signature covers: every field but the signature, in RFC 8785 form.
+  - `VerifierCalibration.signed_by(self, signer: CheckpointSigner) -> VerifierCalibration` - A copy that names the signer and carries its signature.
+- `calibrate_verifier(verifier_id: str, subject_sha256: str, gold: Sequence[GoldItem], outcomes: Sequence[VerifierOutcome], *, now: datetime | None=None, resamples: int=1000, seed: int=0, bins: int=10, max_false_accept: float | None=None, panel: PanelReport | None=None) -> VerifierCalibration` - Builds the record; a duplicate gold item or an outcome for an item that is not in the gold set raises `ValueError` naming it. `max_false_accept` also picks the lowest score that keeps accepted items within it.
+- `fit_panel(gold: Sequence[GoldItem], verdicts: Mapping[str, Sequence[VerifierOutcome]], *, dependence_threshold: float=0.5) -> PanelReport` - Fits several verifiers together, anchored on the gold labels; a verifier's `unknown` is an abstention; no verifier raises `ValueError`.
+- `calibration_problems(record: VerifierCalibration | None, requirements: CalibrationRequirements, *, verifier_id: str, subject_sha256: str, at: datetime | None=None) -> list[str]` - Why a record does not meet the standard, each reason naming the field and the numbers: no record, another verifier, a changed verifier, too few items or raters or failures, a low alpha, false accepts or rejects over the bound, too many unknowns, a low or missing test-retest alpha, or an age over the limit or a date after the moment of use.
+- **class `CalibrationOutcome`** *(pydantic model; bases: StrictModel)* - What `calibrate-verifier` prints: whether the record meets the requirements, the problems, its digest, where it was stored and the record. · *Instantiated by:* `developer_tools/cli.py::_calibrate_verifier`
+  - fields: `ok`, `problems`, `digest`, `stored_in`, `record`
+- **class `CalibrationRegistry`** *(class)* - Calibration records kept by digest in a directory. · *Instantiated by:* `agent/evidence_profile/checks.py::check_verifier_calibration`, `developer_tools/cli.py::_calibrate_verifier`
+  - `CalibrationRegistry.__init__(self, directory: Path) -> None` - Binds the directory; nothing is created until a record is stored.
+  - `CalibrationRegistry.put(self, record: VerifierCalibration) -> str` - Stores the record under its digest, once, and returns the digest.
+  - `CalibrationRegistry.get(self, digest: str) -> VerifierCalibration` - The record of that digest; a missing one, an unreadable one and one that no longer hashes to its name each raise `ValueError` saying so.
+  - `CalibrationRegistry.latest(self, verifier_id: str, subject_sha256: str) -> VerifierCalibration | None` - The newest readable record for that verifier and digest; unreadable files are skipped.
+  - `CalibrationRegistry._path(self, digest: str) -> Path` - Where a record of that digest is kept.
+- **class `CalibratedGate`** *(class)* - A gate that decides only when its verifier meets the standard, and says which record it used. Without a qualifying record the verdict is `unknown` and the verifier is not run. · *Instantiated by:* policy configuration.
+  - `CalibratedGate.__init__(self, inner: VerificationGate, registry: CalibrationRegistry, requirements: CalibrationRequirements, *, verifier_id: str, subject_sha256: str) -> None` - Binds the inner gate, the registry, the standard and the identity of the verifier.
+  - `CalibratedGate.verify(self, context: VerificationContext) -> VerificationDecision` *(async)* - Looks up the latest record, answers `unknown` with the problems when it does not qualify, and otherwise runs the inner gate and adds the record's digest, the lower bound of alpha and the upper bound of false accepts to the evidence.
+- `_items(gold: Sequence[GoldItem]) -> dict[str, GoldItem]` - The gold items by id; a repeated id raises `ValueError` naming it.
+- `_first_runs(outcomes: Sequence[VerifierOutcome], known: Mapping[str, GoldItem]) -> dict[str, VerifierOutcome]` - The lowest-numbered run of each item; an outcome for an item that is not in the gold set raises `ValueError`.
+- `_confusion(truths: Mapping[str, Verdict | None], stated: Mapping[str, VerifierOutcome]) -> dict[str, dict[str, int]]` - Counts of verdicts by truth, over the items whose truth is pass or fail.
+- `_agreement(gold: Sequence[GoldItem], raters: Sequence[str], units: Sequence[Sequence[str | None]], interval: tuple[float, float] | None) -> AgreementReport` - The agreement statistics of the labelled items.
+- `_retest(outcomes: Sequence[VerifierOutcome]) -> float | None` - Alpha between the runs of the same items; None when no item was run twice.
+- `_age_days(record: VerifierCalibration, at: datetime) -> float | None` - Days between the record's date and a moment; None when the date is not a timestamp.
+
+---
+

@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import Field, ValidationError
 
@@ -26,6 +26,7 @@ from .audit_log import AuditTranscriptStore
 from .merkle import MerkleAccumulator, MerkleTree, verify_consistency, verify_inclusion
 from .run_checkpoints import CheckpointSigner, CheckpointSink
 from .signed_records import SignatureCheck, SignatureFailure, check_signature
+from .telemetry_models import ChainBreak
 from .telemetry_store import TelemetryStore
 from .timestamp import (
     DEFAULT_MAX_SKEW_SECONDS,
@@ -36,6 +37,8 @@ from .timestamp import (
 
 if TYPE_CHECKING:
     from cryptography.x509 import Certificate
+
+    from .ledger_scan import LedgerScan
 
 TREE_HEAD_SCHEMAS = ("agent-sdk-merkle-tree-head-v1", "agent-sdk-merkle-tree-head-v2")
 TREE_HEAD_SCHEMA = TREE_HEAD_SCHEMAS[-1]
@@ -54,8 +57,15 @@ class TreeHeadVerdict(StrEnum):
     CHAIN_BROKEN = "chain-broken"
     SIGNATURE_INVALID = "signature-invalid"
     MISBOUND = "misbound"
+    FORKED = "forked"
     NO_HEAD = "no-head"
     UNREADABLE = "unreadable"
+
+
+class ConsistencyProof(StrictModel):
+    first_size: int = Field(ge=1)
+    second_size: int = Field(ge=1)
+    hashes: list[str] = Field(default_factory=list)
 
 
 class MerkleTreeHead(StrictModel):
@@ -67,12 +77,25 @@ class MerkleTreeHead(StrictModel):
     signer_id: str
     signature: str = ""
     timestamp: TimestampToken | None = None
+    extension: ConsistencyProof | None = None
 
     def signed_message(self) -> bytes:
         unsigned = self.model_copy(update={"signature": ""}).model_dump(mode="json")
         if unsigned.get("timestamp") is None:
             unsigned.pop("timestamp", None)
+        unsigned.pop("extension", None)
         return schema_message(self.schema_version, unsigned)
+
+    def content(self) -> dict[str, Any]:
+        """The record as a trusted timestamp covers it, without the extension proof.
+
+        The proof is not signed. It does not need to be: it is checked against the roots of this
+        head and of an earlier one, both signed, so a changed proof fails to verify.
+        """
+
+        content = self.model_dump(mode="json")
+        content.pop("extension", None)
+        return content
 
 
 class TreeHeadVerification(StrictModel):
@@ -82,17 +105,12 @@ class TreeHeadVerification(StrictModel):
     current_size: int = Field(default=0, ge=0)
     stamped_heads: int = Field(default=0, ge=0)
     verified_timestamps: int = Field(default=0, ge=0)
+    extensions: int = Field(default=0, ge=0)
     detail: str
 
     @property
     def ok(self) -> bool:
         return self.verdict in {TreeHeadVerdict.MATCHES, TreeHeadVerdict.ADVANCED}
-
-
-class ConsistencyProof(StrictModel):
-    first_size: int = Field(ge=1)
-    second_size: int = Field(ge=1)
-    hashes: list[str] = Field(default_factory=list)
 
 
 class InclusionProof(StrictModel):
@@ -134,6 +152,7 @@ def sign_tree_head(
     now: datetime | None = None,
     timestamper: TimestampAuthority | None = None,
     trusted_roots: Sequence[Certificate] | None = None,
+    extension: ConsistencyProof | None = None,
 ) -> MerkleTreeHead:
     draft = MerkleTreeHead(
         name=name,
@@ -141,10 +160,11 @@ def sign_tree_head(
         root=root.hex(),
         published_at_utc=(now or datetime.now(UTC)).isoformat(),
         signer_id=signer.signer_id,
+        extension=extension,
     )
     if timestamper is not None:
         token = stamp_content(
-            draft.model_dump(mode="json"),
+            draft.content(),
             draft.schema_version,
             timestamper,
             schema_message,
@@ -178,7 +198,26 @@ def publish_tree_head(
         now=now,
         timestamper=timestamper,
         trusted_roots=trusted_roots,
+        extension=_extension_from_last(sink, name, hashes, accumulator.size),
     )
+
+
+def _extension_from_last(
+    sink: CheckpointSink, name: str, hashes: Sequence[str], size: int
+) -> ConsistencyProof | None:
+    """The proof that a head of ``size`` records extends the last one published, if there is one.
+
+    With it the published heads alone show the log only ever grew, so that stays checkable when
+    the ledger itself has been pruned or is not at hand.
+    """
+
+    try:
+        last = MerkleTreeHead.model_validate_json(sink.read_all(name)[-1])
+    except (IndexError, ValueError, OSError, AgentSdkError):
+        return None
+    if not 0 < last.size < size <= len(hashes):
+        return None
+    return prove_extension(hashes, last.size, size)
 
 
 def publish_run_tree_heads(
@@ -263,7 +302,7 @@ def verify_tree_heads(
             head,
             verifier,
             claimed_utc=head.published_at_utc,
-            content=head.model_dump(mode="json"),
+            content=head.content(),
             trusted_roots=trusted_roots,
             max_skew_seconds=max_skew_seconds,
         )
@@ -280,10 +319,15 @@ def verify_tree_heads(
                 heads=len(heads),
             )
         heads.append(head)
+    fork = _fork_problem(heads, verifier)
+    if fork is not None:
+        return _verdict(TreeHeadVerdict.FORKED, fork[0], heads=len(heads), extensions=fork[1])
+    proven = _proven_extensions(heads)
     tree = MerkleTree([leaf_data(item) for item in hashes])
     current = tree.size
     for number, head in enumerate(heads, start=1):
         counts = {
+            "extensions": proven,
             "heads": len(heads),
             "published_size": head.size,
             "current_size": current,
@@ -307,6 +351,7 @@ def verify_tree_heads(
             )
     newest = max(heads, key=lambda item: item.size)
     counts = {
+        "extensions": proven,
         "heads": len(heads),
         "published_size": newest.size,
         "current_size": current,
@@ -335,9 +380,14 @@ def verify_run_tree_heads(
     verifier: CheckpointSigner,
     *,
     trusted_roots: Sequence[Certificate] | None = None,
+    scan: LedgerScan | None = None,
 ) -> dict[str, TreeHeadVerification]:
-    chains = {"telemetry": telemetry.chain_break(run_id), "audit": audit.chain_break(run_id)}
-    hashes = run_hashes(telemetry, audit, run_id)
+    if scan is not None and scan.intact:
+        chains: dict[str, ChainBreak | None] = {"telemetry": None, "audit": None}
+        hashes = scan.hashes()
+    else:
+        chains = {"telemetry": telemetry.chain_break(run_id), "audit": audit.chain_break(run_id)}
+        hashes = run_hashes(telemetry, audit, run_id)
     results: dict[str, TreeHeadVerification] = {}
     for store in STORES:
         outcome = verify_tree_heads(
@@ -359,6 +409,56 @@ def verify_run_tree_heads(
             )
         results[store] = outcome
     return results
+
+
+def verify_head_history(
+    sink: CheckpointSink,
+    name: str,
+    verifier: CheckpointSigner,
+    *,
+    trusted_roots: Sequence[Certificate] | None = None,
+) -> ProofCheck:
+    """Check that the heads published for a ledger are one history that only grew, with no ledger.
+
+    Every head must verify under the key and name this ledger, no two heads of one size may have
+    different roots, and each proof of extension a head carries must verify against the signed
+    roots it joins. This is what remains checkable after retention has removed the ledger. A head
+    with no proof is not held against the log, and the detail says how many were proven.
+    """
+
+    try:
+        lines = sink.read_all(name)
+    except (OSError, AgentSdkError) as error:
+        return ProofCheck(ok=False, detail=f'The heads of "{name}" cannot be read: {error}')
+    if not lines:
+        return ProofCheck(ok=False, detail=f'No tree head of "{name}" has been published.')
+    heads: list[MerkleTreeHead] = []
+    for number, line in enumerate(lines, start=1):
+        try:
+            head = MerkleTreeHead.model_validate_json(line)
+        except (ValueError, ValidationError) as error:
+            return ProofCheck(ok=False, detail=f"Tree head {number} is not a valid record: {error}")
+        check = check_signature(
+            head,
+            verifier,
+            claimed_utc=head.published_at_utc,
+            content=head.content(),
+            trusted_roots=trusted_roots,
+        )
+        if not check.ok or _binding_problem(head, name) is not None:
+            return ProofCheck(
+                ok=False,
+                detail=f'Tree head {number} of "{name}" cannot be trusted: {check.detail}.',
+            )
+        heads.append(head)
+    fork = _fork_problem(heads, verifier)
+    if fork is not None:
+        return ProofCheck(ok=False, detail=fork[0])
+    return ProofCheck(
+        ok=True,
+        detail=f'{len(heads)} head(s) of "{name}" are one history that only grew; '
+        f"{_proven_extensions(heads)} proof(s) of extension verified.",
+    )
 
 
 def prove_extension(
@@ -468,6 +568,48 @@ def verify_event_inclusion(
         ok=False,
         detail=f"Record {proof.index} with hash {record_hash[:12]} is not in the "
         f"{head.size} records covered by the head.",
+    )
+
+
+def _fork_problem(
+    heads: Sequence[MerkleTreeHead], verifier: CheckpointSigner
+) -> tuple[str, int] | None:
+    """Why the published heads are not one history that only grew, or None if they are.
+
+    Two heads of one size with different roots are two histories. A head that carries a proof of
+    extension from an earlier published head must have it verify against the two signed roots.
+    Heads that carry no proof are not held against the log: they were published before proofs were
+    kept, or with no earlier head to extend.
+    """
+
+    by_size: dict[int, MerkleTreeHead] = {}
+    for number, head in enumerate(heads, start=1):
+        same = by_size.setdefault(head.size, head)
+        if same.root != head.root:
+            return (
+                f'Tree heads of "{head.name}" show two different roots at {head.size} '
+                f"records (head {number} and an earlier one): the log has shown two histories.",
+                0,
+            )
+    for number, head in enumerate(heads, start=1):
+        proof = head.extension
+        earlier = None if proof is None else by_size.get(proof.first_size)
+        if proof is None or earlier is None:
+            continue
+        outcome = verify_extension(earlier, head, proof, verifier)
+        if not outcome.ok:
+            return (
+                f'Tree head {number} of "{head.name}" carries a proof that it extends the head '
+                f"of {proof.first_size} records, and the proof fails: {outcome.detail}",
+                0,
+            )
+    return None
+
+
+def _proven_extensions(heads: Sequence[MerkleTreeHead]) -> int:
+    sizes = {head.size for head in heads}
+    return sum(
+        1 for head in heads if head.extension is not None and head.extension.first_size in sizes
     )
 
 

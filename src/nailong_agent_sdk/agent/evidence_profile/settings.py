@@ -10,6 +10,7 @@ from pydantic import Field
 
 from ...foundations.contracts import StrictModel
 from ...foundations.errors import AgentSdkError
+from ..verifier_calibration import CalibrationRequirements
 
 PROFILE_SCHEMA = "agent-sdk-evidence-profile-v1"
 DEFAULT_CLOCK_SKEW_SECONDS = 5.0
@@ -53,6 +54,23 @@ class EvidenceSettings(StrictModel):
     require_timestamps: bool = False
     require_final_attestation: bool = False
     require_ordered_time: bool = False
+    require_signed_approvals: bool = False
+    approver_public_keys: dict[str, Path] = Field(default_factory=dict)
+    delegation_keyring_file: Path | None = None
+    calibration_directory: Path | None = None
+    calibration_requirements: CalibrationRequirements | None = None
+    require_calibrated_verifiers: bool = False
+    require_signed_calibrations: bool = False
+    resume_from_checkpoint: bool = True
+    require_write_ahead_calls: bool = False
+    require_heartbeat: bool = False
+    heartbeat_max_gap_seconds: float | None = Field(default=None, gt=0)
+    require_sandbox_profile: bool = False
+    allowed_sandbox_profile_sha256: list[str] = Field(default_factory=list)
+    minimum_retention_seconds: float | None = Field(default=None, gt=0)
+    cosignature_directory: Path | None = None
+    cosigner_keyring_file: Path | None = None
+    required_cosignatures: int = Field(default=0, ge=0)
     max_receipt_delay_seconds: float | None = Field(default=None, gt=0)
     clock_skew_tolerance_seconds: float = Field(default=DEFAULT_CLOCK_SKEW_SECONDS, ge=0)
 

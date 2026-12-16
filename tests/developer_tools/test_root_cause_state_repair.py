@@ -53,7 +53,8 @@ def test_a_write_that_a_later_overwrite_makes_irrelevant_is_not_sufficient(tmp_p
     records.write("out.txt", "BAD again")
     analysis = analyse(tmp_path)
     (candidate,) = write_candidates(analysis)
-    assert candidate.counterfactual is NOT_SUFFICIENT and candidate.repair_sets == []
+    assert candidate.counterfactual is NOT_SUFFICIENT
+    assert candidate.sufficient_alternatives == [3] and candidate.repair_sets == [["out.txt"]]
     assert analysis.causal_confirmed is False
 
 

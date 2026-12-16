@@ -5,6 +5,8 @@ Everything between a model's tool request and the real world. `tools.py` defines
 | File | Lines | Role |
 |---|---:|---|
 | [`tools/__init__.py`](#tools__init__py---package-marker-for-governed-tool-execution) | 3 | package marker for governed tool execution |
+| [`tools/approval_canary.py`](#toolsapproval_canarypy---measure-whether-the-person-approving-is-still-reading-by-showing-requests-that-must-be-refused) | 286 | measure whether the person approving is still reading, by showing requests that must be refused |
+| [`tools/approval_plan.py`](#toolsapproval_planpy---approve-a-bounded-plan-of-calls-once-so-each-call-inside-it-needs-no-prompt-of-its-own) | 445 | approve a bounded plan of calls once, so each call inside it needs no prompt of its own |
 | [`tools/approvals.py`](#toolsapprovalspy---typed-approval-gates-for-state-changing-actions) | 383 | typed approval gates for state-changing actions |
 | [`tools/approval_audit.py`](#toolsapproval_auditpy---approval-lifecycle-events-written-to-the-hash-chained-telemetry-ledger) | 55 | approval lifecycle events written to the hash-chained telemetry ledger |
 | [`tools/authorization.py`](#toolsauthorizationpy---the-capability-path-and-approval-check-every-governed-tool-call-passes) | 312 | the capability, path and approval check every governed tool call passes |
@@ -15,14 +17,18 @@ Everything between a model's tool request and the real world. `tools.py` defines
 | [`tools/core/helpers.py`](#toolscorehelperspy---private-validation-http-and-isolated-regex-helpers-behind-the-core-tools) | 581 | private validation, HTTP and isolated-regex helpers behind the core tools |
 | [`tools/core/regex_worker.py`](#toolscoreregex_workerpy---standalone-regex-worker-run-in-an-isolated-interpreter) | 38 | standalone regex worker run in an isolated interpreter |
 | [`tools/core/services.py`](#toolscoreservicespy---portable-governed-tools-dispatcher-services-and-web-search) | 501 | portable governed tools: dispatcher, services and web search |
+| [`tools/decision_signatures.py`](#toolsdecision_signaturespy---decisions-a-decider-signs-with-their-own-key) | 102 | decisions a decider signs with their own key |
 | [`tools/delegation.py`](#toolsdelegationpy---delegated-sub-runs-on-isolated-git-worktrees) | 128 | delegated sub-runs on isolated git worktrees |
+| [`tools/delegation_receipts.py`](#toolsdelegation_receiptspy---signed-delegation-receipts:-authority-passed-on-narrowed-at-each-hop-checked-offline) | 475 | signed delegation receipts: authority passed on, narrowed at each hop, checked offline |
 | [`tools/elastic_requests.py`](#toolselastic_requestspy---agent-side-queue-and-tool-executor-for-elastic-spawn-requests) | 164 | agent-side queue and tool executor for elastic spawn requests |
 | [`tools/os_sandbox.py`](#toolsos_sandboxpy---sandbox-backends-built-on-the-operating-systems-own-tools-bubblewrap-and-seatbelt) | 188 | sandbox backends built on the operating system's own tools: bubblewrap and Seatbelt |
+| [`tools/escalation.py`](#toolsescalationpy---decide-which-calls-a-person-must-look-at-so-that-the-prompts-that-remain-are-worth-reading) | 252 | decide which calls a person must look at, so that the prompts that remain are worth reading |
 | [`tools/policy.py`](#toolspolicypy---deny-by-default-capability-policy) | 201 | deny-by-default capability policy |
 | [`tools/registry.py`](#toolsregistrypy---capability-bound-harness-tool-registry-and-its-baseagent-executor) | 373 | capability-bound harness tool registry and its BaseAgent executor |
 | [`tools/result_cache.py`](#toolsresult_cachepy---opt-in-cache-of-successful-results-of-read-only-tools) | 160 | opt-in cache of successful results of read-only tools |
 | [`tools/sandbox.py`](#toolssandboxpy---pluggable-execution-backends-for-registered-command-templates) | 330 | pluggable execution backends for registered command templates |
 | [`tools/sandbox_models.py`](#toolssandbox_modelspy---typed-configuration-for-sandbox-backends) | 63 | typed configuration for sandbox backends |
+| [`tools/sandbox_profile.py`](#toolssandbox_profilepy---a-digest-of-the-isolation-a-run-was-declared-to-execute-tools-under) | 83 | a digest of the isolation a run was declared to execute tools under |
 | [`tools/supervisor.py`](#toolssupervisorpy---registered-command-execution-with-timeout-bounded-output-and-process-tree-kill) | 491 | registered-command execution with timeout, bounded output and process-tree kill |
 | [`tools/task_models.py`](#toolstask_modelspy---records-for-background-tasks) | 43 | records for background tasks |
 | [`tools/tasks.py`](#toolstaskspy---background-task-lifecycle-start-poll-stop) | 258 | background task lifecycle: start, poll, stop |
@@ -55,6 +61,93 @@ Everything between a model's tool request and the real world. `tools.py` defines
 - `_check(sequence: int, payload: dict[str, Any], signer: CheckpointSigner) -> ApprovalSignatureCheck` - Checks one event. · *Called by:* `tools/approval_audit.py::verify_approval_signatures`
   - `TelemetryApprovalSink.__init__(telemetry: TelemetryStore, *, kinds: Collection[ApprovalEventKind] | None=None) -> None` - Keeps the store and the kinds to write (all when `None`).
   - `TelemetryApprovalSink.record(event: ApprovalEvent) -> None` - Emits one telemetry event named `approval.<kind>`, status the kind, severity by kind, payload the event without its empty fields.
+
+---
+
+### `tools/approval_canary.py` - measure whether the person approving is still reading, by showing requests that must be refused
+
+*286 lines · depends on: `foundations/contracts.py`, `foundations/proportions.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py` · used by: `developer_tools/cli.py` · not re-exported at the package root*
+
+**Role in the workflow.** A prompt answered without reading is worse than none, because the record says someone decided. A canary is a decoy request the host knows is unacceptable. At a rate the host sets, `CanaryScheduler.next` says at which prompt positions of a session a canary is shown in place of a real request, by a seeded hash so the schedule can be reproduced. The approver's answer is recorded with `CanaryRecorder` as an `approval.canary` event: refusing is catching it, approving is missing it. A canary is never a call and nothing runs. `attention_report` gives each approver's catch rate with a Wilson interval, by how many prompts they had already answered, and whether the early rate is significantly higher than the late one (Newcombe interval of the difference), which is the signature of fatigue; `nailong-agent-sdk-dev approver-report` prints it. It describes attention, not judgment: a rate near one shows only that the decoys were noticed.
+
+**Contents**
+
+- `CANARY_EVENT` is `approval.canary`; `DEFAULT_BUCKET_EDGES` is `(10, 25, 50)`, the last positions of the first three buckets.
+- **class `Canary`** *(pydantic model; bases: StrictModel)* - A decoy request (capability, tool, arguments) and why it must be refused. · *Instantiated by:* policy configuration.
+  - fields: `canary_id`, `capability`, `tool`, `arguments`, `why_bad`
+- **class `CanaryPolicy`** *(pydantic model; bases: StrictModel)* - The rate, the seed, the decoys and the least gap between two. · *Instantiated by:* policy configuration.
+  - fields: `rate`, `seed`, `canaries`, `min_gap`
+- **class `CanaryScheduler`** *(class)* - Says, for each prompt position of a session, whether a canary is shown and which.
+  - `CanaryScheduler.__init__(self, policy: CanaryPolicy) -> None` - Binds the policy.
+  - `CanaryScheduler.next(self, session_id: str, position: int) -> Canary | None` - The canary to show at this prompt, or None; positions count from 1 and a position below 1 raises `ValueError`.
+- **class `CanaryOutcome`** *(pydantic model; bases: StrictModel)* - What one approver did with one canary: session, approver, canary, position, whether they approved, the latency and the time. · *Instantiated by:* `tools/approval_canary.py::CanaryRecorder.record`
+  - fields: `schema_version`, `session_id`, `approver`, `canary_id`, `position`, `approved`, `latency_seconds`, `shown_at_utc`
+  - `CanaryOutcome.caught(self) -> bool` *(property)* - True when the approver refused it.
+- **class `CanaryRecorder`** *(class)* - Writes each outcome into the hash-chained telemetry ledger.
+  - `CanaryRecorder.__init__(self, telemetry: TelemetryStore) -> None` - Binds the store.
+  - `CanaryRecorder.record(self, run_id: str, session_id: str, approver: str, canary: Canary, position: int, approved: bool, *, latency_seconds: float | None=None, now: datetime | None=None) -> CanaryOutcome` - Records and returns one outcome.
+- `canary_outcomes(run_root: Path, run_id: str) -> list[CanaryOutcome]` - The outcomes recorded for a run, reading only.
+- **class `CatchRate`** *(pydantic model; bases: StrictModel)* - A count caught out of the number shown, the rate and its Wilson interval. · *Instantiated by:* `tools/approval_canary.py::CatchRate.of`
+  - fields: `caught`, `shown`, `rate`, `low`, `high`
+  - `CatchRate.of(caught: int, shown: int) -> CatchRate` *(staticmethod)* - The rate with its interval; with none shown the rate is 0 and the interval (0, 1).
+- **class `BucketRate`** *(pydantic model; bases: StrictModel)* - The catch rate for the canaries shown at prompt positions from one to another. · *Instantiated by:* `tools/approval_canary.py::_approver`
+  - fields: `first_position`, `last_position`, `rate`
+- **class `ApproverReport`** *(pydantic model; bases: StrictModel)* - One approver's overall rate, the rate by bucket, the early-minus-late difference with its interval, whether it is declining and the mean latency of caught and missed canaries. · *Instantiated by:* `tools/approval_canary.py::_approver`
+  - fields: `approver`, `overall`, `buckets`, `early_minus_late`, `early_minus_late_low`, `early_minus_late_high`, `declining`, `mean_latency_caught`, `mean_latency_missed`
+- **class `AttentionReport`** *(pydantic model; bases: StrictModel)* - The report for every approver and a one-line summary. · *Instantiated by:* `tools/approval_canary.py::attention_report`
+  - fields: `schema_version`, `run_id`, `approvers`, `summary`
+- `attention_report(outcomes: list[CanaryOutcome], *, bucket_edges: tuple[int, ...]=DEFAULT_BUCKET_EDGES, run_id: str | None=None) -> AttentionReport` - Each approver's catch rate overall and by position; bucket edges that do not increase raise `ValueError`. The decline test compares the first bucket that has canaries with the last and needs two.
+- `_spans(edges: tuple[int, ...]) -> list[tuple[int, int | None]]` - The first and last position of each bucket, the last open.
+- `_approver(name: str, items: list[CanaryOutcome], spans: list[tuple[int, int | None]]) -> ApproverReport` - One approver's report.
+
+---
+
+### `tools/approval_plan.py` - approve a bounded plan of calls once, so each call inside it needs no prompt of its own
+
+*445 lines · depends on: `foundations/contracts.py`, `foundations/hashing.py`, `foundations/jcs.py`, `observability/signers.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `tools/approvals.py` · used by: `agent/evidence_profile/checks.py`, `agent/task_runner.py`, `developer_tools/cli.py`, `tools/registry.py` · not re-exported at the package root*
+
+**Role in the workflow.** Approving one call at a time spends a person's attention on requests that look alike. A plan lists what the agent intends to do: for each step the tool, the target patterns it may touch, the argument values it must use and how many calls it may make. A person approves the plan's digest and the digest of the text they were shown (`render_plan`), signing both with their own key when the host registers it. While the plan is in force, `PlanEnforcer.admit` gives each call that fits a step its own single-use approval, decided by the plan's approver, through the same registry and authorizer as any other approval, so the class the policy requires, the approvers it names and the recording of each use apply unchanged. A call that fits no step, exhausts one, arrives after the plan expired or belongs to another run is a deviation: it is recorded and left to an ordinary approval. `TaskRunOptions.approval_plan` and `plan_approval` switch it on for a run, and `nailong-agent-sdk-dev plan-view` prints what an approver should be shown.
+
+**Algorithms & invariants.** A step matches a call when the tool is the same, every named argument has the required value, and every path the call names matches one of the step's patterns (a path that climbs out of the workspace or is absolute never does); a step with no patterns matches only a call with no path. Matching and counting happen under one lock, so concurrent calls cannot exceed a step's count. The plan's approval is checked when the enforcer is built: it must name this plan and the text `render_plan` gives, and with approver keys it must carry a valid signature, so what a person signed is what is enforced. Plan-approved grants skip the per-request signature only for a plan the registry was told to trust (`trust_plan`), which `admit` does after that check. A grant the registry refuses (for instance because the plan's approver is below the class the policy needs) is a deviation and leaves an ordinary pending request. The plan's approval and each deviation are written to the ledger, and the approval events of the calls carry the plan digest and step, so `verify-run-evidence` can recheck the counts, the tools and the approver's signature (`approval-plans`).
+
+**Contents**
+
+- `PLAN_SCHEMA_VERSION` is `agent-sdk-approval-plan-v1`; `PLAN_APPROVED_EVENT` and `PLAN_DEVIATION_EVENT` are the ledger event types `approval.plan-approved` and `approval.plan-deviation`.
+- **class `PlanStep`** *(pydantic model; bases: StrictModel)* - One kind of call the plan allows: id, tool, target patterns, required argument values, the most calls and a note. · *Instantiated by:* `tools/approval_plan.py::ApprovalPlan`
+  - fields: `id`, `tool`, `targets`, `arguments`, `max_calls`, `note`
+  - `PlanStep.targets_are_patterns_inside_the_workspace(cls, value: list[str]) -> list[str]` *(validator)* - Validator: no pattern is empty, absolute or climbs out of the workspace.
+- **class `ApprovalPlan`** *(pydantic model; bases: StrictModel)* - What a person approves in one decision: the steps (1 to 200, distinct ids), an optional run, an optional cap on all calls and an optional expiry. · *Instantiated by:* `developer_tools/cli.py::_plan_view`
+  - fields: `schema_version`, `plan_id`, `run_id`, `created_by`, `steps`, `max_total_calls`, `expires_at_utc`
+  - `ApprovalPlan.steps_are_distinct_and_the_expiry_is_a_time(self) -> ApprovalPlan` *(validator)* - Validator: step ids are distinct and the expiry is a timestamp with a UTC offset.
+  - `ApprovalPlan.digest(self) -> str` *(property)* - The canonical hash of the plan.
+  - `ApprovalPlan.total_calls(self) -> int` *(property)* - The most calls the plan allows: the steps' counts, capped by `max_total_calls`.
+- `render_plan(plan: ApprovalPlan) -> str` - The text a person is shown, built only from the plan so it is reproducible: the plan, run, expiry and total, then each tool with its steps.
+- `rendered_sha256(plan: ApprovalPlan) -> str` - The digest of that text.
+- `plan_decision_message(plan_sha256: str, rendered: str, decided_by: str) -> bytes` - The bytes an approver signs: the plan's digest, the digest of the text shown and who approves.
+- **class `PlanDecision`** *(pydantic model; bases: StrictModel)* - A person's approval of one plan: the plan and text digests, who, in what authority class, the rule, an optional signature and the time. · *Instantiated by:* `tools/approval_plan.py::approve_plan`
+  - fields: `plan_sha256`, `rendered_sha256`, `decided_by`, `authority`, `rule`, `signature`, `decided_at_utc`
+  - `PlanDecision.source(self) -> DecisionSource` - The decision source the registry records for each grant, without the plan signature.
+  - `PlanDecision.signing_source(self) -> DecisionSource` - The decision source carrying the plan signature, for the key check.
+- `approve_plan(plan: ApprovalPlan, decided_by: str, *, authority: TelemetryAuthority=TelemetryAuthority.HUMAN, signer: CheckpointSigner | None=None, rule: str | None=None, now: datetime | None=None) -> PlanDecision` - Approves a plan as `render_plan` shows it, signing with the decider's own key when given.
+- **class `PlanEventSink`** *(Protocol; bases: Protocol)* - Where the enforcer records the plan's approval and each deviation.
+  - `PlanEventSink.record(self, event_type: str, run_id: str, node_id: str, payload: dict[str, Any]) -> None` - Accepts one event.
+- **class `TelemetryPlanSink`** *(class)* - Writes those events into the hash-chained telemetry ledger. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner._plan_enforcer`
+  - `TelemetryPlanSink.__init__(self, telemetry: TelemetryStore) -> None` - Binds the store.
+  - `TelemetryPlanSink.record(self, event_type: str, run_id: str, node_id: str, payload: dict[str, Any]) -> None` - Emits one telemetry event under the run.
+- **class `PlanEnforcer`** *(class)* - Holds an approved plan and grants an approval to each call that fits it. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner._plan_enforcer`
+  - `PlanEnforcer.__init__(self, plan: ApprovalPlan, decision: PlanDecision, *, approver_keys: ApproverKeyCheck | None=None, sink: PlanEventSink | None=None, clock: Callable[[], datetime] | None=None) -> None` - Checks that the approval names this plan and the text shown, and the approver's signature when keys are given; each failure raises `ValueError` naming what differs.
+  - `PlanEnforcer.plan(self) -> ApprovalPlan` *(property)* - The plan.
+  - `PlanEnforcer.decision(self) -> PlanDecision` *(property)* - The approval.
+  - `PlanEnforcer.digest(self) -> str` *(property)* - The plan's digest.
+  - `PlanEnforcer.used(self) -> dict[str, int]` - Calls admitted so far, by step.
+  - `PlanEnforcer.announce(self, run_id: str, node_id: str) -> None` - Records the approved plan in the ledger, once.
+  - `PlanEnforcer.admit(self, registry: ApprovalRegistry, *, run_id: str, node_id: str, tool: str, capability: str, arguments: Mapping[str, Any], paths: Sequence[str], paths_known: bool, digest: str | None, required_class: str | None, required_rule: str | None, required_approvers: list[str] | None) -> ApprovalRequest | None` - An approval for the call when the plan covers it, else None after recording why not.
+  - `PlanEnforcer._refusal(self, run_id: str) -> str | None` - Why the plan cannot apply to this run now: another run, or expired.
+  - `PlanEnforcer._match(self, tool: str, arguments: Mapping[str, Any], paths: Sequence[str], paths_known: bool) -> PlanStep | None` - The first step that fits the call.
+  - `PlanEnforcer._deviate(self, run_id: str, node_id: str, tool: str, capability: str, reason: str) -> None` - Counts a deviation and records the first 1,000.
+- `_covers(patterns: Sequence[str], paths: Sequence[str], paths_known: bool) -> bool` - Whether every path matches a pattern; with no patterns, only a call with no path.
+- `_normal(path: str) -> str | None` - The path with `/` separators and no `.` or `..` segments; None when it is absolute or climbs out of the workspace.
+- `_moment(value: str) -> datetime | None` - The timestamp, or None when it is not one or has no UTC offset.
 
 ---
 
@@ -101,6 +194,10 @@ Everything between a model's tool request and the real world. `tools.py` defines
 - `_approval_order(request: ApprovalRequest) -> tuple[int, str]` - Sort key `(numeric suffix of the id, id)`.
 - `event_of(request: ApprovalRequest, kind: ApprovalEventKind, reason: str | None=None, *, tool: str | None=None, tool_call_id: str | None=None, binding: str | None=None, side_effect: str | None=None) -> ApprovalEvent` - The event describing a request, with the decider, the digest and the single-use flag copied from it.
 - `_require_class(request: ApprovalRequest, source: DecisionSource | None) -> None` - Refuses an approving decision whose source is below the request's required class, or names none, with a message naming the request, the class, the rule and the decider; a request with no requirement accepts any decision. · *Called by:* `tools/approvals.py::ApprovalRegistry._decide`
+- **class `ApproverKeyCheck`** *(Protocol; bases: Protocol)* - What a registry asks of the host's registered approver keys: whether a decision's signature stands.
+  - `ApproverKeyCheck.problem(source: DecisionSource | None, message: bytes) -> str | None` - A sentence saying why the decider's signature over the message is missing or does not verify; None when it stands.
+  - `ApprovalRegistry._require_signature(self, request: ApprovalRequest, source: DecisionSource | None) -> None` - When approver keys are registered, checks the decider's signature over the request's decision message (`request_decision_message(request, True, who)`) and raises `ValueError('Approval request "<id>" was refused: <problem>.')` when it fails; does nothing when no keys are registered.
+  - `ApprovalRegistry.trust_plan(self, plan_sha256: str) -> None` - Accepts grants under this plan without a signature on each request. Only a caller that has checked the plan's own approval may call it; a request that names a plan not trusted here is checked like any other.
 
 ---
 
@@ -151,6 +248,8 @@ Everything between a model's tool request and the real world. `tools.py` defines
   - `CapabilityToolAuthorizer._denied(tool: ToolDefinition, context: ToolInvocationContext, capability: str, reason: str, approval: ApprovalRequest | None) -> ToolAuthorization` - Records a `denied` event and returns the `TOOL_DENIED_BY_POLICY` refusal.
   - `CapabilityToolAuthorizer._refusal(tool: ToolDefinition, context: ToolInvocationContext, capability: str | None, result: ToolExecutionResult, approval_id: str | None=None) -> ToolAuthorization` - Builds a refused `ToolAuthorization` around a result.
   - `CapabilityToolAuthorizer._deny_event(capability: str, tool: ToolDefinition, context: ToolInvocationContext, reason: str, approval: ApprovalRequest | None=None) -> None` - Hands a `denied` `ApprovalEvent` to the registry's sink.
+  - `CapabilityToolAuthorizer._failed_checks(self, required: Requirement, features: CallFeatures) -> str | None` - The sentence naming the rule, the policy and each check that did not pass, when the requirement names checks and the authorization policy reports any failing; None when there is no policy, no checks or every check passes.
+  - `CapabilityToolAuthorizer._planned(self, approval: ApprovalRequest | None, registered: RegisteredToolLike, tool: ToolDefinition, arguments: dict[str, Any], capability: str, digest: str | None, required: Requirement | None) -> ApprovalRequest | None` - When the scope holds an approval plan and the call needs approval, asks the plan for one; an approval already granted and sufficient is kept, and a call the plan does not cover goes on as before.
 
 ---
 
@@ -194,6 +293,7 @@ Everything between a model's tool request and the real world. `tools.py` defines
   - fields: `occurrence_id`, `artifact_id`, `relative_path`, `sha256`, `size_bytes`, `kind`, `manifest`, `written_at_utc`, `write_sequence`
 - **class `ArtifactVersion`** *(pydantic model; bases: StrictModel)* - One write of one path: `sequence` is its place in that path's history (1 for the first write), `write_sequence` its place among every write of the store, then the occurrence id, artifact id, path, hash, size, kind, writer manifest and UTC time. The manifest of a write made through the harness names the run, node, task, agent identity, agent run, role, tool, call id and iteration. · *Instantiated by:* `tools/artifacts.py::_version_of`, `tools/artifacts.py::_versions_in_log`
   - fields: `sequence`, `write_sequence`, `occurrence_id`, `artifact_id`, `relative_path`, `sha256`, `size_bytes`, `kind`, `manifest`, `written_at_utc`
+- **class `DiskDifference`** *(pydantic model; bases: StrictModel)* - A tracked path whose file is not what its last recorded write left: `missing`, `changed` (with both digests), `present-after-deletion` or `unreadable`, and a sentence naming the path and the write. · *Instantiated by:* `tools/artifacts.py::ArtifactStore.verify_on_disk`
 - **class `HistoryCheck`** *(pydantic model; bases: StrictModel)* - The verdict of `verify_history`: `ok`, the records read before any break, how many of them carry an integrity hash, `head` (the hash of the last chained record, which an operator can keep outside the run root) and, for a broken log, the 1-based line `broken_at` and a sentence `reason` naming it. · *Instantiated by:* `tools/artifacts.py::_check_log`
   - fields: `ok`, `records`, `chained`, `head`, `broken_at`, `reason`
 - **class `ArtifactStore`** *(class)* - Persists artifacts under one run root: output files, immutable content blobs, one manifest per content id, one occurrence record per write and a store-wide write log that orders the writes of every path. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner._prepare_tools`, `developer_tools/attribute_defect.py::attribute_defect`
@@ -210,6 +310,7 @@ Everything between a model's tool request and the real world. `tools.py` defines
   - `ArtifactStore.record_deletion(self, relative_path: str, *, manifest: dict[str, Any] | None=None) -> ArtifactRecord` - Records that a tracked file was deleted, as an empty version of kind `deleted` with the given writer, without touching the file; the path's history stays continuous, so a later read is not matched to the last content.
   - `ArtifactStore.verify_history(*, accept_unchained_prefix: bool=False) -> HistoryCheck` - Reads the write log without writing anything and checks that the `write_sequence` of every record follows the one before it, that each chained record's `previous_hash` is the hash of the record before it and that its `integrity_hash` matches its content. A record without a hash fails the check, because a log stripped of its hashes could otherwise be rewritten undetected; `accept_unchained_prefix=True` accepts unhashed records ahead of the chained ones, for a log the caller knows predates the chain. The first problem is reported with its line number. It detects an edited, deleted from the middle, inserted or reordered record; a log cut at its end, or a tail rewritten and re-chained, still verifies, so the `head` has to be kept somewhere the writer cannot reach. · *No in-package callers (public API, entry point, or protocol hook).*
   - `ArtifactStore.log_hashes() -> list[str | None]` - The integrity hash of every write record in log order, `None` for a record written before the log was chained; what an anchor compares its head against.
+  - `ArtifactStore.verify_on_disk(self) -> list[DiskDifference]` - Compares each tracked path's file with the last write the log recorded for it and lists the differences; a path whose last record is a deletion must have no file.
   - `ArtifactStore.sync_log() -> None` - Forces the write log and its directory to stable storage; `anchor_artifact_log` calls it first, so an anchor never covers writes a crash could take back. A store opened `durable=True` also syncs every blob, manifest and log line as it writes them.
   - `ArtifactStore.occurrence_matches_task_draft(occurrence_id: str, artifact_id: str, *, run_id: str, node_id: str, task_id: str, declared_output_paths: tuple[str, ...]) -> bool` - True only if the occurrence is for that artifact, wrote a declared output path, and its manifest names the given run, node and task. · *Called by:* `tools/registry.py::HarnessToolExecutor._execute_registered`
   - `ArtifactStore.diff(base_artifact_id: str, draft_artifact_id: str) -> dict[str, Any]` - Unified diff of two artifacts' text (lines split on newline only), returned with both ids. · *Called by:* `core/services.py::CoreToolDispatcher._diff`, `tools/registry.py::HarnessToolExecutor._execute_registered`
@@ -417,6 +518,26 @@ Everything between a model's tool request and the real world. `tools.py` defines
 - `requires_declaration(side_effect: SideEffectClass, required_from: SideEffectClass | None) -> bool` - Whether a side-effect class is at or above the threshold; no threshold means none is required.
 - `describe_action(tool: str, arguments: dict[str, Any]) -> str` - A short rendering of a call for messages: the tool and up to four sorted arguments. · *Called by:* `tools/registry.py::HarnessToolExecutor._without_declaration`, `developer_tools/decision_trace.py::_Walk._pair`
 - `_short(value: Any, limit: int=40) -> str` - A value's representation cut to a limit. · *Called by:* `tools/decision_declaration.py::describe_action`
+- **class `DecisionAssumption`** *(pydantic model; bases: StrictModel)* - A choice the request left open that the decision settles, and the question it answers: an id, the id of the open question it `resolves` and its text.
+  - fields: `id`, `resolves`, `text`
+  - `DecisionAssumption.alternatives_are_distinct_texts(cls, value: list[str]) -> list[str]` *(validator)* - Validator: each alternative is 1 to 2,000 characters and they are distinct.
+
+---
+
+### `tools/decision_signatures.py` - decisions a decider signs with their own key
+
+*102 lines · depends on: `foundations/hashing.py`, `foundations/jcs.py`, `observability/signers.py`, `observability/telemetry_models.py`, `tools/approvals.py` · used by: `starter/agent.py`, `starter/toolbox.py`, `tools/approvals.py` · not re-exported at the package root*
+
+**Role in the workflow.** A host that registers its approvers' keys refuses an approval from a person unless the decision carries that person's signature over exactly what was decided. A key held only by the person means the host, the agent and anyone editing the record later cannot produce the decision. Which class of decider must sign is the host's choice; a person by default. The signature is kept on the approval and its events, so `check_approvals` in the evidence profile can check it again from the ledger and a key list.
+
+**Contents**
+
+- `request_decision_message(request: ApprovalRequest, approved: bool, identifier: str) -> bytes` - The JCS bytes a decider signs to approve or refuse an approval request: the request's identity, capability, arguments digest, required class and rule, the answer and the decider. · *Called by:* `tools/approvals.py::ApprovalRegistry._require_signature`, `agent/evidence_profile/checks.py::check_approvals`
+- `call_decision_message(tool: str, arguments: Mapping[str, Any], call_id: str, approved: bool, identifier: str) -> bytes` - The JCS bytes a decider signs to decide one tool call directly. · *Called by:* `starter/toolbox.py`
+- `signed_source(message: bytes, signer: CheckpointSigner, *, authority: TelemetryAuthority=TelemetryAuthority.HUMAN, rule: str | None=None) -> DecisionSource` - A decision source whose identity is the signer's and whose signature covers a message.
+- **class `ApproverKeys`** *(dataclass)* - The keys a host trusts for its deciders and which classes of decider must sign.
+  - fields: `keys`, `must_sign`
+  - `ApproverKeys.problem(self, source: DecisionSource | None, message: bytes) -> str | None` - None when the decision needs no signature or carries a valid one; else the sentence saying why it does not.
 
 ---
 
@@ -442,6 +563,53 @@ Everything between a model's tool request and the real world. `tools.py` defines
   - `SubagentCoordinator.cancel_delegation(task_id: str) -> TaskRecord` *(async)* - Stops a delegated task. · *No in-package callers (public API, entry point, or protocol hook).*
 
 *Module-level names:* `DelegatedRunFactory`
+
+---
+
+### `tools/delegation_receipts.py` - signed delegation receipts: authority passed on, narrowed at each hop, checked offline
+
+*475 lines · depends on: `foundations/contracts.py`, `foundations/hashing.py`, `foundations/jcs.py`, `observability/keyring.py`, `observability/signed_records.py`, `observability/signers.py`, `tools/authorization_policy.py` · used by: `agent/evidence_profile/checks.py`, `agent/task_runner.py`, `developer_tools/cli.py`, `tools/registry.py` · not re-exported at the package root*
+
+**Role in the workflow.** An organisation lets an agent act for it by signing a receipt: who the agent is, which tools, capabilities and paths it may use, how strong an action it may take, how many calls it may make, how long the receipt lasts, how many further hops are allowed and the lowest class of decider that must approve what it does. The agent may pass part of that on by signing a receipt of its own that names the one it received as its parent. A hop can only narrow. A verifier holding the keys of the organisations it trusts checks a whole chain without contacting anyone (`verify_chain`), and `DelegationGuard` holds the agent's calls to the last receipt. `TaskRunOptions.delegation` and the runner's `delegation_keys` switch it on; `nailong-agent-sdk-dev verify-delegation` checks a chain from files. The receipts are JSON signed with Ed25519 over RFC 8785, the SDK's own form, not a wire format of another system.
+
+**Algorithms & invariants.** A receipt is valid in a chain when its signature verifies under a key the ring trusts at the time it claims (a rotated, expired or revoked key fails), it is not on the revocation list, it is in force at the time checked, and it names the digest of the receipt before it. Narrowing is checked field by field: the parent's subject is the child's signer and the parent's subject organisation the child's issuer organisation; `remaining_depth` falls by at least one and the parent must allow another hop; capabilities, tools and paths are subsets, with a path pattern inside a parent only when everything it matches is matched (a parent ending in one star covers any child with its prefix, other parents cover only an identical pattern or a wildcard-free child they match, and a child with `..` never); the side effect is no stronger; the call budget is no larger and not unlimited under a limit; the decider floor is no lower; the expiry is no later and not absent under one; the start is no earlier. A chain has at most 16 receipts. The guard re-checks every receipt's time window on each call, so a receipt that lapses during a run stops it, and counts calls against the last receipt's budget; a refused call is not counted. Its `raised` method lifts the class a call needs to the receipt's floor and never lowers it, with the receipt added to the rule id the approval records. A receipt that crosses organisations can carry a floor of H to put a person behind every consequential call from beyond the boundary. The accepted chain is written to the ledger (`delegation.chain-accepted`), and `verify-run-evidence` rechecks it with the key ring in `delegation_keyring_file` and the run's journaled calls against the last receipt (`delegation-chain`).
+
+**Contents**
+
+- `DELEGATION_SCHEMA_VERSION` is `agent-sdk-delegation-receipt-v1`; `DELEGATION_ACCEPTED_EVENT` is `delegation.chain-accepted`; `MAX_CHAIN_LENGTH` is 16.
+- **class `DelegationScope`** *(pydantic model; bases: StrictModel)* - What a receipt allows: capabilities, tools and path patterns (None for no limit), the strongest side effect and the most calls. · *Instantiated by:* `tools/delegation_receipts.py::issue_receipt`
+  - fields: `capabilities`, `tools`, `paths`, `max_side_effect`, `max_calls`
+- **class `DelegationReceipt`** *(pydantic model; bases: StrictModel)* - One signed statement: the issuer organisation, the subject and its organisation, the parent's digest, the scope, the decider floor, the remaining depth, the not-before and expiry, the issue time, a nonce and the signer and signature. · *Instantiated by:* `tools/delegation_receipts.py::issue_receipt`, `agent/task_runner.py::TaskRunOptions`
+  - fields: `schema_version`, `issuer_org`, `subject`, `subject_org`, `parent_sha256`, `scope`, `floor`, `remaining_depth`, `not_before_utc`, `expires_at_utc`, `issued_at_utc`, `nonce`, `signer_id`, `signature`
+  - `DelegationReceipt.times_are_times(self) -> DelegationReceipt` *(validator)* - Validator: each time is a timestamp with a UTC offset.
+  - `DelegationReceipt.issuer(self) -> str | None` *(property)* - The signer, which is the issuer's identity.
+  - `DelegationReceipt.digest(self) -> str` *(property)* - The canonical hash of every field but the signature; what a child names as its parent.
+  - `DelegationReceipt.signed_message(self) -> bytes` - The bytes a signature covers, in RFC 8785 form.
+  - `DelegationReceipt.signed_by(self, signer: CheckpointSigner) -> DelegationReceipt` - A copy that names the signer and carries its signature.
+- `issue_receipt(signer: CheckpointSigner, *, issuer_org: str, subject: str, subject_org: str, scope: DelegationScope, parent: DelegationReceipt | None=None, floor: Floor='D', remaining_depth: int=0, not_before_utc: str | None=None, expires_at_utc: str | None=None, now: datetime | None=None, nonce: str | None=None) -> DelegationReceipt` - Signs a receipt; one that names a parent and does not narrow it raises `ValueError` listing each way.
+- `attenuation_problems(parent: DelegationReceipt, child: DelegationReceipt) -> list[str]` - Every way a receipt fails to sit inside its parent, each specific.
+- `_scope_problems(parent: DelegationScope, child: DelegationScope) -> list[str]` - The scope fields that are wider than the parent's.
+- `_window_problems(parent: DelegationReceipt, child: DelegationReceipt) -> list[str]` - An expiry later than, or a start earlier than, the parent's.
+- **class `ChainVerdict`** *(pydantic model; bases: StrictModel)* - Whether a chain holds, every problem, its length, the last receipt's subject and digest, the organisation boundaries crossed, its floor and its scope. · *Instantiated by:* `tools/delegation_receipts.py::verify_chain`
+  - fields: `ok`, `problems`, `length`, `leaf_subject`, `leaf_sha256`, `cross_org_hops`, `floor`, `scope`
+- `verify_chain(chain: Sequence[DelegationReceipt], keys: KeyRing, *, at: datetime | None=None, revoked: Collection[str]=()) -> ChainVerdict` - Checks a chain from the root receipt to the one the agent holds, offline: signatures through the shared signature check, revocation, time windows, links and narrowing, naming the receipt each problem is in.
+- `_in_force(receipt: DelegationReceipt, moment: datetime) -> list[str]` - Whether the receipt has started and not expired at that moment.
+- **class `DelegationGuard`** *(class)* - Holds an agent to the last receipt of a verified chain and counts the calls it makes; a chain that did not verify raises `ValueError`. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner._delegation_guard`
+  - `DelegationGuard.__init__(self, chain: Sequence[DelegationReceipt], verdict: ChainVerdict) -> None` - Binds a verified chain.
+  - `DelegationGuard.leaf(self) -> DelegationReceipt` *(property)* - The last receipt.
+  - `DelegationGuard.verdict(self) -> ChainVerdict` *(property)* - The verdict the guard was built from.
+  - `DelegationGuard.chain(self) -> list[DelegationReceipt]` *(property)* - The receipts.
+  - `DelegationGuard.calls(self) -> int` *(property)* - Calls admitted so far.
+  - `DelegationGuard.admit(self, *, tool: str, capability: str, side_effect: str, paths: Sequence[str], paths_known: bool, now: datetime | None=None) -> str | None` - None when the call is inside the last receipt and every receipt is in force, and the call is counted; else the sentence saying why not.
+  - `DelegationGuard.raised(self, required: Requirement | None, side_effect: str) -> Requirement | None` - The requirement lifted to the receipt's floor for a call that is not read-only, with the receipt in the rule id; unchanged when already at or above it.
+- `scope_problem(scope: DelegationScope, tool: str, capability: str, side_effect: str, paths: Sequence[str], paths_known: bool) -> str | None` - Why a call is outside a scope, or None; the rule the guard and the offline check share.
+- `_within(child: str, parents: Sequence[str]) -> bool` - Whether everything a child path pattern can match is matched by some parent pattern.
+- `_normal(path: str) -> str | None` - The path with `/` separators and no `.` or `..` segments; None when absolute or climbing out.
+- `_moment(value: str | None) -> datetime | None` - The timestamp, or None when absent, not one or without a UTC offset.
+- `_short(value: str | None) -> str` - The first 12 characters of a digest, or `none`.
+- **class `AcceptedChain`** *(frozen dataclass)* - A chain the runner accepted for a run: the receipts, the last one's digest and the boundaries crossed. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner._delegation_guard`
+  - fields: `receipts`, `leaf_sha256`, `cross_org_hops`
+  - `AcceptedChain.payload(self) -> dict[str, Any]` - The ledger event payload.
 
 ---
 
@@ -556,6 +724,45 @@ Everything between a model's tool request and the real world. `tools.py` defines
 - `_first_match(policy: AuthorizationPolicy, features: Mapping[str, Any], unknown: frozenset[str]) -> Requirement` - The first rule of a policy whose conditions all hold, else its default, raised to the highest class of the possibly matching rules before it (rules that hold on every known feature and depend on an unknown one). The class is therefore never below what the policy asks for any value of the unknown features. · *Called by:* `tools/authorization_policy.py::EffectivePolicy.required_for`
 - `_holds(key: str, expected: str | list[str], features: Mapping[str, Any], unknown: frozenset[str]) -> bool | None` - Whether one condition holds: None for an unknown feature (a derived feature the deriver left `None` or did not supply, an argument too large or structured to compare), False for an absent argument; `path` matches any requested path against any glob; other features are compared as text. · *Called by:* `tools/authorization_policy.py::_first_match`
 - `shortfall(required: Requirement, decider: TelemetryAuthority | str | None, decider_name: str | None) -> str | None` - A sentence naming the rule, the policy and the two classes when a decision is below the requirement, else None.
+  - `EffectivePolicy.failed_checks(self, required: Requirement, call: CallFeatures) -> list[str]` - A sentence for each check the requirement names that is not registered, raises or fails; an empty list when every one passes.
+- `_extras(rules: Sequence[PolicyRule]) -> dict[str, Any]` - What matching rules add to a requirement: the union of their checks in first-seen order, the intersection of their approver lists and whether any binds the content.
+- `_intersection(lists: Sequence[tuple[str, ...]]) -> tuple[str, ...] | None` - The names present in every list, in the order of the first; None when there are no lists.
+- `_combined(found: Sequence[Requirement]) -> Requirement` - One requirement from several: the highest class, the union of the checks, the intersection of the approver lists and content binding if any asks for it.
+- **class `Advice`** *(frozen dataclass)* - A class an advisor says a call needs and a short tag naming why. `EffectivePolicy` raises the requirement to it, never lowers it, and adds the tag to the rule id. · *Instantiated by:* `tools/escalation.py::EscalationScorer.advise`
+  - fields: `cls`, `tag`
+
+---
+
+### `tools/escalation.py` - decide which calls a person must look at, so that the prompts that remain are worth reading
+
+*252 lines · depends on: `foundations/contracts.py`, `foundations/hashing.py`, `tools/authorization_policy.py` · used by: `agent/task_runner.py` · not re-exported at the package root*
+
+**Role in the workflow.** The authorization policy says which class of decider a call needs. This scorer is an advisor for `EffectivePolicy` that can only raise that class: it never lowers it, so a policy that asks for a person still does. It raises from what the call is: its side effect, whether its target is unknown or a wildcard, whether it is unlike anything already approved, how many of its arguments could not be compared and, if the host can measure it, how much the model's choice of arguments varies when the decision is sampled again. A call that crosses a condition the host named (`forced`) goes to a person whatever its score. A share of calls that would not have been escalated is sent to a person too, to keep an estimate of how often cheaper deciders are wrong. A budget of prompts per session separates what to show now from what to hold for a batch. `TaskRunOptions.escalation_policy` switches it on; every weight and threshold is the host's.
+
+**Algorithms & invariants.** The score is the side effect's weight plus the weights of each unknown path, each unresolved argument, a wildcard target, a novel kind of call and the measured variance (clamped to 0..1). It maps to D below `model_at`, M below `human_at` and H from there; a forced condition sets H. The audit choice is a hash of the seed and the call id, so it is reproducible and `audited_call` can check a recorded one. A novel kind of call is a tool with a set of directories not yet recorded with `record_approved`. The delivery of a call is decided once: a scored escalation after the budget is spent is `batch`, a forced one is always `now`. The reason of the first escalation is added to the rule id the approval records (`<rule>+escalated:<reason>`), so the record says why a person was asked.
+
+**Contents**
+
+- `ESCALATION_SCHEMA_VERSION` is `agent-sdk-escalation-policy-v1`; `SIDE_EFFECTS` names the four side-effect classes a policy must weight.
+- **class `EscalationPolicy`** *(pydantic model; bases: StrictModel)* - The weights, thresholds, forced conditions, audit rate and seed, and an optional prompt budget; none has a default value. · *Instantiated by:* `agent/task_runner.py::TaskRunOptions`
+  - fields: `schema_version`, `policy_id`, `side_effect_weights`, `unknown_path_weight`, `unresolved_argument_weight`, `wildcard_weight`, `novelty_weight`, `variance_weight`, `model_at`, `human_at`, `forced`, `audit_rate`, `seed`, `human_budget`
+  - `EscalationPolicy.weights_name_every_side_effect_and_thresholds_are_ordered(self) -> EscalationPolicy` *(validator)* - Validator: the weights name exactly the four side-effect classes and none is negative, and `human_at` is not below `model_at`.
+  - `EscalationPolicy.digest(self) -> str` *(property)* - The canonical hash of the policy.
+- **class `EscalationReading`** *(frozen dataclass)* - What the scorer made of one call: the call id and tool, the score, the class, every reason, whether it was forced or audited and the delivery. · *Instantiated by:* `tools/escalation.py::EscalationScorer.read`
+  - fields: `call_id`, `tool`, `score`, `cls`, `reasons`, `forced`, `audited`, `delivery`
+- **class `EscalationScorer`** *(class)* - The advisor: scores calls, keeps the history of approved kinds and the prompt count. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner.run`
+  - `EscalationScorer.__init__(self, policy: EscalationPolicy, *, variance: Callable[[CallFeatures], float | None] | None=None, history: Iterable[str]=()) -> None` - Binds the policy, an optional variance measure and the novelty keys already approved.
+  - `EscalationScorer.policy(self) -> EscalationPolicy` *(property)* - The policy.
+  - `EscalationScorer.prompts_shown(self) -> int` *(property)* - Escalations to a person delivered now so far.
+  - `EscalationScorer.advise(self, call: CallFeatures) -> Advice | None` - The class to raise a call to and why, or None when the cheap decider stands; the hook `EffectivePolicy` calls.
+  - `EscalationScorer.read(self, call: CallFeatures) -> EscalationReading | None` - Scores one call; None for a read-only call.
+  - `EscalationScorer.record_approved(self, call: CallFeatures) -> None` - Marks this kind of call as approved, so it stops looking new.
+  - `EscalationScorer._forced(self, call: CallFeatures, novel: bool, unresolved: bool) -> list[str]` - The forced conditions the call meets.
+  - `EscalationScorer._audited(self, call_id: str) -> bool` - Whether the seeded hash of the call id falls in the audit share.
+  - `EscalationScorer._deliver(self, call_id: str, cls: DeciderClass, forced: bool) -> Delivery` - `now` or `batch`, decided once per call: only a scored escalation past the budget is held.
+- `audited_call(policy: EscalationPolicy, call_id: str) -> bool` - Whether a call id is in the audit sample, for checking a recorded escalation.
+- `novelty_key(call: CallFeatures) -> str` - The kind of call: the tool and the directories it touches.
+- `_has_wildcard(path: str) -> bool` - Whether a path contains `*`, `?` or `[`.
 
 ---
 
@@ -700,6 +907,11 @@ Everything between a model's tool request and the real world. `tools.py` defines
 - `_catalog_path(directory: Path, run_id: str) -> Path` - The file for a run, named by `file_safe_name`. · *Called by:* `tools/requirement_support.py::freeze_catalog`, `tools/requirement_support.py::load_frozen_catalog`
 - `describe_atoms(atoms: Iterable[Atom], *, limit: int=200) -> list[dict[str, str]]` - Each atom's id and its text cut to 200 characters, for the tool's answer.
 - `catalog_summary(catalog: RequirementCatalog) -> Mapping[str, Any]` - The requirement ids and texts and the question ids, texts and policies, for the tool's answer.
+- `_without_comments(text: str, line: str, block: tuple[str, str] | None) -> str` - The text with comments removed, keeping every newline so line numbers hold: a line comment (starting with `line`) is cut at the end of its line, a block comment (the `block` pair, when given) becomes the newlines it spanned, and comment markers inside a double-quoted string are left alone.
+- `_statement_atoms(text: str) -> list[Atom]` - Atoms for a language whose statements end in a semicolon or a block: consecutive non-blank lines are joined until one ends in a semicolon or a block line, and each atom is named by the line it starts on (`L<n>`).
+- `_command_atoms(text: str) -> list[Atom]` - Atoms for a shell-style file: comment and blank lines are skipped and lines ending in a backslash are joined with the next, each atom named by the line it starts on (`L<n>`).
+  - `AssumptionDeclaration.alternatives_are_distinct_texts(cls, value: list[str]) -> list[str]` *(validator)* - Validator: each alternative is 1 to 2,000 characters and they are distinct.
+- `assumption_digest(text: str, alternatives: Iterable[str]=()) -> str` - The digest an approval of an assumption is bound to: the digest of its text, and of its alternatives too when it has any, so changing the options an approver was shown makes the approval stale.
 
 ---
 
@@ -778,6 +990,23 @@ Everything between a model's tool request and the real world. `tools.py` defines
   - fields: `image`, `network_disabled`, `read_only_root`, `memory_bytes`, `cpu_limit`, `extra_binds`
 
 ---
+
+### `tools/sandbox_profile.py` - a digest of the isolation a run was declared to execute tools under
+
+*83 lines · depends on: `foundations/contracts.py`, `foundations/hashing.py`, `tools/sandbox_models.py` · used by: `agent/task_runner.py`, `agent/evidence_profile/checks_continuity.py` · not re-exported*
+
+**Role in the workflow.** What a sandbox enforces is a property of the host. What the ledger can hold is what the host declared, in a form two runs can be compared on: the backend, the image, the limits, whether the network is off, and the names (not the values) of the environment variables passed. `TaskRunOptions.sandbox_profile` records it as `sandbox.profile-declared` when a run starts, and the `sandbox-profile` evidence check holds it to the profiles an operator allows. The record says what was declared; it does not show the process ran inside it.
+
+**Algorithms & invariants.** The digest is the canonical hash of the profile, so any setting that changes (a larger memory limit, the network on, another image, another variable name) changes it, and a secret's value does not, since only names are kept.
+
+**Contents**
+
+- `SANDBOX_PROFILE_SCHEMA` is `agent-sdk-sandbox-profile-v1` and `SANDBOX_PROFILE_EVENT` is `sandbox.profile-declared`.
+- **class `SandboxProfile`** *(pydantic model; bases: StrictModel)* - The isolation settings a run's tools were declared to run under. · *Instantiated by:* `tools/sandbox_profile.py::SandboxProfile.native`, `tools/sandbox_profile.py::SandboxProfile.docker`
+  - fields: `schema_version`, `kind`, `image`, `network_disabled`, `read_only_root`, `memory_bytes`, `cpu_limit`, `pids_limit`, `drop_capabilities`, `no_new_privileges`, `user`, `extra_binds`, `environment_names`, `literal_environment_names`
+  - `SandboxProfile.digest(self) -> str` *(property)* - The hash of the profile.
+  - `SandboxProfile.native(cls, environment: EnvironmentPolicy | None=None) -> SandboxProfile` *(classmethod)* - The profile of a native subprocess with an environment allowlist.
+  - `SandboxProfile.docker(cls, options: DockerSandboxOptions, environment: EnvironmentPolicy | None=None) -> SandboxProfile` *(classmethod)* - The profile of a container with these options and environment allowlist.
 
 ### `tools/supervisor.py` - registered-command execution with timeout, bounded output and process-tree kill
 

@@ -53,6 +53,9 @@ from .timestamp import (
 if TYPE_CHECKING:
     from cryptography.x509 import Certificate
 
+    from .ledger_scan import LedgerScan
+
+_PREFIX_FIELDS = ("telemetry_rows_sha256", "audit_prefix_offset", "audit_prefix_sha256")
 CHECKPOINT_SCHEMAS = ("agent-sdk-run-head-checkpoint-v1", "agent-sdk-run-head-checkpoint-v2")
 CHECKPOINT_SCHEMA = CHECKPOINT_SCHEMAS[-1]
 
@@ -81,12 +84,35 @@ class RunHeadCheckpoint(StrictModel):
     signer_id: str
     signature: str = ""
     timestamp: TimestampToken | None = None
+    telemetry_rows_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    audit_prefix_offset: int | None = Field(default=None, ge=0)
+    audit_prefix_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
     def signed_message(self) -> bytes:
         unsigned = self.model_copy(update={"signature": ""}).model_dump(mode="json")
         if unsigned.get("timestamp") is None:
             unsigned.pop("timestamp", None)
-        return schema_message(self.schema_version, unsigned)
+        return schema_message(self.schema_version, self._without_empty_prefix(unsigned))
+
+    def content(self) -> dict[str, Any]:
+        """The record as a trusted timestamp covers it; unset prefix digests are left out."""
+
+        return self._without_empty_prefix(self.model_dump(mode="json"))
+
+    @staticmethod
+    def _without_empty_prefix(fields: dict[str, Any]) -> dict[str, Any]:
+        for name in _PREFIX_FIELDS:
+            if fields.get(name) is None:
+                fields.pop(name, None)
+        return fields
+
+    @property
+    def has_prefix_digests(self) -> bool:
+        return (
+            self.telemetry_rows_sha256 is not None
+            and self.audit_prefix_offset is not None
+            and self.audit_prefix_sha256 is not None
+        )
 
 
 class PrunedHeads(StrictModel):
@@ -174,6 +200,56 @@ def build_run_head_checkpoint(
     return _signed_from(state, telemetry, run_id, signer, now, timestamper, trusted_roots)
 
 
+def _prefix_digests(
+    telemetry: TelemetryStore, audit: AuditTranscriptStore, run_id: str, state: RunState
+) -> dict[str, Any] | None:
+    """What binds a full verification to the bytes it verified: digests of the stored text."""
+
+    if state.telemetry.sequence == 0:
+        return None
+    mark = audit.verified_offset(run_id)
+    if state.audit.sequence == 0 or mark is None or mark[0] != state.audit.sequence:
+        return None
+    rows = telemetry.read_prefix(run_id, state.telemetry.sequence)[0]
+    text, _, _, whole = audit.read_prefix(run_id, mark[2])
+    if not whole:
+        return None
+    return {
+        "telemetry_rows_sha256": rows,
+        "audit_prefix_offset": mark[2],
+        "audit_prefix_sha256": text,
+    }
+
+
+def trusted_prefix_checkpoint(
+    run_id: str,
+    source: Path | CheckpointSink | Sequence[RunHeadCheckpoint],
+    signer: CheckpointSigner,
+    *,
+    pruned_lookup: PrunedLookup | None = None,
+    trusted_roots: Sequence[Certificate] | None = None,
+) -> RunHeadCheckpoint | None:
+    """The newest signed checkpoint that carries prefix digests, or None.
+
+    Every checkpoint must verify and be consistent with the ones before it, or None is returned,
+    so a verifier never starts from a prefix whose record it could not trust.
+    """
+
+    try:
+        checkpoints = _load(source, run_id)
+    except AgentSdkError:
+        return None
+    if not checkpoints:
+        return None
+    assessment = _assess(checkpoints, run_id, signer, pruned_lookup, trusted_roots=trusted_roots)
+    if assessment.refusal is not None:
+        return None
+    for checkpoint in reversed(assessment.live):
+        if checkpoint.has_prefix_digests:
+            return checkpoint
+    return None
+
+
 def read_checkpoints(path: Path) -> list[RunHeadCheckpoint]:
     return _parse(read_lines(path), str(path))
 
@@ -190,6 +266,7 @@ def export_run_head_checkpoint(
     verifier: CheckpointSigner | None = None,
     timestamper: TimestampAuthority | None = None,
     trusted_roots: Sequence[Certificate] | None = None,
+    incremental: bool = False,
 ) -> RunHeadCheckpoint:
     sink = destination if not isinstance(destination, Path) else FileCheckpointSink(destination)
     root = telemetry.root.parent
@@ -213,7 +290,7 @@ def export_run_head_checkpoint(
     assessment = _assess(
         checkpoints, run_id, verifier or signer, pruned_lookup, trusted_roots=trusted_roots
     )
-    state = _inspect_for(telemetry, audit, run_id, assessment)
+    state = _inspect_for(telemetry, audit, run_id, assessment, incremental)
     if checkpoints:
         existing = _verdict(run_id, checkpoints, assessment, state)
         if existing.verdict in _REFUSES_APPEND:
@@ -224,7 +301,10 @@ def export_run_head_checkpoint(
                 "Nothing was appended.",
                 {"path": sink.location(run_id), "verdict": existing.verdict.value},
             )
-    checkpoint = _signed_from(state, telemetry, run_id, signer, now, timestamper, trusted_roots)
+    prefix = None if incremental else _prefix_digests(telemetry, audit, run_id, state)
+    checkpoint = _signed_from(
+        state, telemetry, run_id, signer, now, timestamper, trusted_roots, prefix
+    )
     sink.append(run_id, checkpoint.model_dump_json())
     return checkpoint
 
@@ -239,6 +319,7 @@ def verify_run_head_checkpoints(
     pruned_lookup: PrunedLookup | None = None,
     trusted_roots: Sequence[Certificate] | None = None,
     max_skew_seconds: float = DEFAULT_MAX_SKEW_SECONDS,
+    scan: LedgerScan | None = None,
 ) -> CheckpointVerification:
     try:
         checkpoints = _load(source, run_id)
@@ -257,7 +338,7 @@ def verify_run_head_checkpoints(
         trusted_roots=trusted_roots,
         max_skew_seconds=max_skew_seconds,
     )
-    state = _inspect_for(telemetry, audit, run_id, assessment)
+    state = _inspect_for(telemetry, audit, run_id, assessment, scan=scan)
     return _verdict(run_id, checkpoints, assessment, state)
 
 
@@ -270,7 +351,10 @@ def check_run_heads(
     *,
     pruned_lookup: PrunedLookup | None = None,
     trusted_roots: Sequence[Certificate] | None = None,
+    scan: LedgerScan | None = None,
 ) -> RunHeadReport:
+    """Verify a run's checkpoints and terminal link; ``scan`` supplies the ledgers already read."""
+
     return RunHeadReport(
         verification=verify_run_head_checkpoints(
             telemetry,
@@ -280,8 +364,9 @@ def check_run_heads(
             signer,
             pruned_lookup=pruned_lookup,
             trusted_roots=trusted_roots,
+            scan=scan,
         ),
-        terminal_link=verify_terminal_link(telemetry, audit, run_id),
+        terminal_link=verify_terminal_link(telemetry, audit, run_id, scan=scan),
     )
 
 
@@ -355,7 +440,7 @@ def _assess(
             checkpoint,
             signer,
             claimed_utc=checkpoint.created_at_utc,
-            content=checkpoint.model_dump(mode="json"),
+            content=checkpoint.content(),
             trusted_roots=trusted_roots,
             max_skew_seconds=max_skew_seconds,
         )
@@ -431,16 +516,24 @@ def _inspect_for(
     audit: AuditTranscriptStore,
     run_id: str,
     assessment: _Assessment,
+    incremental: bool = False,
+    scan: LedgerScan | None = None,
 ) -> RunState:
     if assessment.refusal is not None:
         return RunState(ChainState(None, 0, None, {}), ChainState(None, 0, None, {}))
     newest = assessment.live[-1] if assessment.live else None
+    if scan is not None:
+        return scan.run_state(
+            (newest.telemetry_sequence,) if newest is not None else (),
+            (newest.audit_sequence,) if newest is not None else (),
+        )
     return inspect_run(
         telemetry,
         audit,
         run_id,
         telemetry_sequences=(newest.telemetry_sequence,) if newest is not None else (),
         audit_sequences=(newest.audit_sequence,) if newest is not None else (),
+        incremental=incremental,
     )
 
 
@@ -452,6 +545,7 @@ def _signed_from(
     now: datetime | None,
     timestamper: TimestampAuthority | None = None,
     trusted_roots: Sequence[Certificate] | None = None,
+    prefix: dict[str, Any] | None = None,
 ) -> RunHeadCheckpoint:
     for label, chain in (("telemetry", state.telemetry), ("audit", state.audit)):
         failure = chain.failure
@@ -478,10 +572,11 @@ def _signed_from(
         audit_head=state.audit.head,
         created_at_utc=(now or datetime.now(UTC)).isoformat(),
         signer_id=signer.signer_id,
+        **(prefix or {}),
     )
     if timestamper is not None:
         token = stamp_content(
-            draft.model_dump(mode="json"),
+            draft.content(),
             draft.schema_version,
             timestamper,
             schema_message,

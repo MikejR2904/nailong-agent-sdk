@@ -118,9 +118,25 @@ second independent witness and trusted timestamps reduce, and do not remove, tha
 | Item | Status | Notes |
 |---|---|---|
 | `invoke_agent` span | Yes | `gen_ai.agent.name`, `gen_ai.agent.id`, `gen_ai.agent.version`, `nailong.agent.definition_sha256` |
-| `chat` span | Partly | `gen_ai.provider.name`, `gen_ai.request.model`; response model and usage attributes not found |
-| `execute_tool` span | Partly | `gen_ai.tool.name`, `gen_ai.tool.call.id`; tool type not found |
+| `chat` span | Yes | `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.id`, `gen_ai.response.model`, `gen_ai.response.finish_reasons` and the token counters the provider reported; reasoning and cached tokens under `nailong.usage.*` because the convention names no attribute for them. An attribute the provider did not report is left out, not estimated |
+| `execute_tool` span | Yes | `gen_ai.tool.name`, `gen_ai.tool.call.id`, `gen_ai.tool.type` (always `function`) |
 | `create_agent` span, GenAI metrics, content-capture events | Unverified | `observability/otlp.py` was not read in full |
+
+## LangChain, LangGraph and OpenTelemetry in use
+
+| Use | Status | Notes |
+|---|---|---|
+| A LangChain or LangGraph application recorded by the SDK | Yes, observation only | `FrameworkObserver(...).callback_handler()` in `config={"callbacks": [...]}`; the ledger shows what the framework reported, not what it enforced |
+| OpenTelemetry spans from such a run | Yes, with a tracer | GenAI attributes on `chat`, `execute_tool` and `invoke_agent` spans; the ledger takes its ids from the active span; opening spans needs `opentelemetry-api` (the `otel` extra) and an SDK and exporter configured by the host |
+| The SDK driving LangChain or LangGraph and keeping authority | Yes | `LangChainSdkRunnable`, `LangGraphSdkNode` and the other adapters; unchanged |
+| OTLP export of the SDK's own runs | Yes | `observability/otlp.py`, from the profile events; not produced for a foreign run, which uses spans live and PROV or TRAIL afterwards |
+
+## Interchange formats
+
+| Format | Status | Notes |
+|---|---|---|
+| W3C PROV-JSON | Partly | `nailong-agent-sdk-dev export-prov` writes model turns, tool calls, artifact versions, approvals with who decided them and the delegation chain (`actedOnBehalfOf`); it checks that every reference resolves, not the PROV constraints, and a run's own agent is a software agent, not a person |
+| TRAIL traces and annotations | Partly | `judge-trail` and `score-trail` read traces and annotations, judge spans with a model the host supplies and score location accuracy, joint accuracy and category-weighted F1. The scorer is this SDK's reading of the published metrics, not the benchmark's; the categories come from the data; no trace has been run through it, so no number exists |
 
 ## OWASP agentic Top 10, ASI08 (repudiation and untraceability)
 
@@ -136,6 +152,7 @@ same account as the run.
 | RFC 6962 / 9162 Merkle trees and proofs | Yes | The published certificate-transparency roots, and every inclusion and consistency proof between every pair of sizes up to a bound |
 | RFC 8785 JSON canonicalization | Yes | Number, key-order and structure cases written from the RFC's examples; no second implementation was compared. Integers beyond ±2^53−1 are written exactly |
 | RFC 3161 time-stamp protocol | Partly | Client and verifier. Not checked: certificate revocation, signing-certificate attribute, policy OID, RSA-PSS; requests use SHA-256 only |
+| Witness cosigning (the C2SP tlog-witness idea) | Partly | `observability/cosigning.py`: a witness checks a consistency proof from the last head it cosigned and signs the name, size and root. Local objects and the SDK's own signed format, no network protocol, so it does not interoperate with existing witnesses |
 | RFC 9943 SCITT | No | Not a goal; a checkpoint with a witness and a timestamp is a lighter relative |
 
 ## Limitations to design around

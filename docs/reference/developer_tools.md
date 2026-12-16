@@ -5,6 +5,8 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | File | Lines | Role |
 |---|---:|---|
 | [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 108 | public surface of the developer utilities |
+| [`developer_tools/assumption_audit.py`](#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
+| [`developer_tools/assumption_bench.py`](#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
 | [`developer_tools/attribute_defect.py`](#developer_toolsattribute_defectpy---which-write-of-an-artifact-introduced-a-defect-and-which-agent-made-it) | 286 | which write of an artifact introduced a defect, and which agent made it |
 | [`developer_tools/attribute_failure.py`](#developer_toolsattribute_failurepy---which-failure-and-which-model-decision-stopped-a-run) | 390 | which failure, and which model decision, stopped a run |
 | [`developer_tools/attribute_lineage.py`](#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 650 | trace a failing run back through what it read to the write or the retrieval that began it |
@@ -12,20 +14,166 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/catalog.py`](#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
 | [`developer_tools/cli.py`](#developer_toolsclipy---the-nailong-agent-sdk-dev-command-line) | 839 | the `nailong-agent-sdk-dev` command line |
 | [`developer_tools/decision_links.py`](#developer_toolsdecision_linkspy---which-model-turn-a-failing-finding-traces-back-to) | 355 | which model turn a failing finding traces back to |
+| [`developer_tools/decision_sampling.py`](#developer_toolsdecision_samplingpy---ask-a-model-the-same-question-again-and-see-which-of-its-choices-were-not-forced) | 184 | ask a model the same question again, and see which of its choices were not forced |
 | [`developer_tools/diagnose.py`](#developer_toolsdiagnosepy---where-a-run-first-went-wrong-what-ended-it-and-what-it-held-up) | 711 | where a run first went wrong, what ended it and what it held up |
 | [`developer_tools/inspect.py`](#developer_toolsinspectpy---read-only-run-evidence-inspection) | 226 | read-only run evidence inspection |
 | [`developer_tools/quality.py`](#developer_toolsqualitypy---closed-ruff-quality-check) | 92 | closed Ruff quality check |
+| [`developer_tools/trail.py`](#developer_toolstrailpy---read-trail-traces-judge-spans-with-a-model-and-score-the-judgements) | 355 | read TRAIL traces, judge spans with a model and score the judgements |
+| [`developer_tools/typed_values.py`](#developer_toolstyped_valuespy---read-values-as-typed-normalised-values-and-say-whether-a-number-follows-from-the-given-ones) | 323 | read values as typed, normalised values and say whether a number follows from the given ones |
 | [`developer_tools/validate.py`](#developer_toolsvalidatepy---contract-file-validation) | 97 | contract-file validation |
 
 ---
 
 ### `developer_tools/__init__.py` - public surface of the developer utilities
 
-*190 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
+*196 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
 
 **Role in the workflow.** Re-exports the catalogue, validation, inspection, diagnosis, attribution, evidence verification and quality functions and report types.
 
 ---
+
+### `developer_tools/assumption_audit.py` - find the choices a run made that its agent did not declare, and compare the two
+
+*825 lines · depends on: `developer_tools/assumption_match.py`, `developer_tools/attribute_lineage.py`, `developer_tools/requirement_trace.py`, `developer_tools/typed_values.py`, `foundations/contracts.py`, `foundations/proportions.py`, `memory/context_projection.py`, `tools/artifacts.py`, `tools/decision_declaration.py`, `tools/requirement_proposal.py`, `tools/requirement_support.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** An agent declares the assumptions it knows it made, and a declaration is self-report. This module takes a second account from outside: a panel of extractors reads what the run wrote and lists the choices it sees that the request does not state. `RuleExtractor` is deterministic and finds URLs, email addresses, dates and quoted strings (and, if asked, numbers) in the output that appear in neither the request nor anything the agent was given; `ModelExtractor` wraps a model the host supplies as a function from a prompt to text and parses its answer strictly. `run_panel` groups what they found, `audit_assumptions` compares the groups with the declared assumptions, and `audit_run` does both for a run. The share of the panel's consensus choices (found by at least `consensus` extractors) that the agent declared is a recall with a Wilson interval, and each undeclared choice is listed with its atom and, when that atom claims to serve a requirement, which one. `proposals_from_audit` turns them into open questions for the next catalog and `rework_plan` says what to redo if a person rejects a declared assumption. `nailong-agent-sdk-dev audit-assumptions` and `rework-plan` run them.
+
+**Algorithms & invariants.** A choice is covered when a declared assumption contains its literal, or shares at least `threshold` of the words of the shorter side with it (counting the alternatives and the consequence). Candidates group when they share a literal, or their key words (the literal's, for a literal candidate) overlap by 0.6 of the shorter side, or by 0.4 when they sit in the same atom. Nothing decides that a candidate is a real assumption: a value the agent computed from its inputs also appears in none, and a model can invent one, so the result is a list for a person; the audit says what it did not examine. The journal's tool results count as given unless `with_journal` is off. `rework_plan` cuts before the earliest call that wrote an artifact the assumption's atoms are in and runs nothing; a decision-declared assumption names no artifact, so it has no cut.
+
+**Typed values, given text and independence.** The deterministic extractor compares values by what they are, not how they are written, and with numbers on it also drops a number that follows from the given ones (see `typed_values.py`). The text of each requirement of the run's frozen catalog that came from acceptance criteria, or that a person approved, counts as given, since it states what was asked; one a model proposed and nobody approved does not, and `--without-catalog` turns it off. A consensus counts independent families of extractor, not extractors: two models that are one underlying model, or that raise the same false alarms (`estimate_families`, from runs of tasks that state everything), are one voice. A merge of two extractors needs at least `min_findings` groups between them, so two with too little evidence stay apart and count as independent. Candidates group by canonical value when both have one.
+
+**Layered matching and clustering.** Comparison is by `assumption_match.py`: findings group as connected sets, so the groups do not depend on the order of the extractors; a declaration covers a finding by its value, then by naming the slot with a lower bar on shared words, then by shared words, and one that names the slot but states another value of the same kind is a conflict, listed in `conflicts` and on the finding, and does not cover it. `thresholds` replaces the single `threshold`, and the digest of the calibration that produced them is reported.
+
+**Contents**
+
+- `AUDIT_SCHEMA_VERSION` is `agent-sdk-assumption-audit-v1`.
+- **class `DeclaredAssumption`** *(pydantic model; bases: StrictModel)* - A declared assumption from either declaration tool: id, the question it resolves, text, alternatives, consequence, where it came from, the artifact or decision and the atoms that cite it. · *Instantiated by:* `developer_tools/assumption_audit.py::declared_assumptions`
+  - fields: `id`, `resolves`, `text`, `alternatives`, `consequence`, `source`, `artifact_id`, `decision_id`, `atoms`
+- `declared_assumptions(run_root: Path, run_id: str | None=None) -> list[DeclaredAssumption]` - The assumptions declared in a run root's tool-result journal, reading only.
+- **class `Candidate`** *(pydantic model; bases: StrictModel)* - A choice one extractor says the output makes that the request does not state: the statement, the extractor, the kind (`literal`, `model`, `structure` or `reasoning`), the atom, the literal, its canonical value, the name it sits under and any alternatives. · *Instantiated by:* `developer_tools/assumption_audit.py::RuleExtractor.extract`, `developer_tools/assumption_audit.py::ModelExtractor.parse`
+  - fields: `statement`, `extractor`, `kind`, `atom`, `literal`, `canonical`, `slot`, `alternatives`
+- **class `Extractor`** *(Protocol; bases: Protocol)* - Something with a `name` that reads the request, the atoms of the output and the texts the agent was given and returns candidates.
+  - `Extractor.extract(self, request_text: str, artifacts: Mapping[str, list[Atom]], given: Sequence[str]) -> list[Candidate]` - The candidates.
+- **class `RuleExtractor`** *(class)* - Finds values in the output that are in nothing the agent was given, comparing typed values; with numbers on, a number that follows from the given ones in one step is not listed, and one that does after another number was explained is not either. Numbers are off by default. · *Instantiated by:* `developer_tools/cli.py::_audit_assumptions`
+  - `RuleExtractor.__init__(self, *, name: str='rules', include_numbers: bool=False, family: str | None=None) -> None` - Names the extractor, sets whether numbers count and the family it belongs to (its own name by default).
+  - `RuleExtractor.extract(self, request_text: str, artifacts: Mapping[str, list[Atom]], given: Sequence[str]) -> list[Candidate]` - A candidate for each URL, email address, date, quoted string or, with numbers on, number, amount or percentage of an atom that is not among the typed values of the request and the given texts.
+  - `RuleExtractor._candidate(self, where: str, value: TypedValue) -> Candidate` - The candidate for one value, its statement naming the kind, the value as written and the name it sits under. · *Called by:* `developer_tools/assumption_audit.py::RuleExtractor.extract`
+  - `RuleExtractor._unexplained(numeric: list[tuple[str, TypedValue]], given: Sequence[TypedValue], counts: Sequence[int]) -> list[tuple[str, TypedValue]]` *(staticmethod)* - The numbers no derivation from the given ones explains, after a second pass that adds the numbers the first explained. · *Called by:* `developer_tools/assumption_audit.py::RuleExtractor.extract`
+  - `RuleExtractor._unexplained.explained(closure: ValueClosure, value: TypedValue) -> bool` - Whether the closure explains the value within its precision.
+- **class `ModelExtractor`** *(class)* - Asks a model, supplied as a function from a prompt to text, for the choices the output makes that the request leaves open. · *Instantiated by:* `developer_tools/cli.py::_audit_assumptions`
+  - `ModelExtractor.__init__(self, name: str, ask: Callable[[str], str], *, family: str | None=None) -> None` - Names the extractor, binds the function and sets the family it belongs to (its own name by default).
+  - `ModelExtractor.prompt(self, request_text: str, artifacts: Mapping[str, list[Atom]]) -> str` - The prompt: the instruction, the request and up to 200 atoms of 300 characters, each named `path#atom`.
+  - `ModelExtractor.extract(self, request_text: str, artifacts: Mapping[str, list[Atom]], given: Sequence[str]) -> list[Candidate]` - Asks and parses.
+  - `ModelExtractor.parse(self, answer: str) -> list[Candidate]` - Parses a JSON array of `{atom, statement, alternatives}`, with or without a code fence; anything else raises `ValueError` naming the extractor and what is wrong.
+- **class `PanelCandidate`** *(pydantic model; bases: StrictModel)* - Candidates from several extractors that say the same thing: the statement, who found it and which families, the atoms, the literal, its canonical value, the name it sits under and the alternatives. · *Instantiated by:* `developer_tools/assumption_audit.py::run_panel`
+  - fields: `statement`, `found_by`, `families`, `atoms`, `literal`, `canonical`, `slot`, `alternatives`
+  - `PanelCandidate.independent(self) -> int` *(property)* - How many families of extractor found it, so extractors that share a model count once.
+- `run_panel(extractors: Sequence[Extractor], request_text: str, artifacts: Mapping[str, list[Atom]], given: Sequence[str]=(), families: Mapping[str, str] | None=None, thresholds: MatchThresholds | None=None) -> list[PanelCandidate]` - Runs each extractor and groups what they found, as the connected sets of findings that are the same choice, so the groups do not depend on order; `families` maps an extractor's name to a family and overrides what it declares.
+- `_rank(candidate: Candidate) -> tuple[int, str, str, str]` - The sort key that makes a group's statement the same whatever order the findings came in: value findings first, then extractor, atom, statement. · *Called by:* `developer_tools/assumption_audit.py::run_panel`
+- `_features(candidate: Candidate) -> Features` - What is compared about a candidate: the words of its literal or statement, its canonical value, atom and slot. · *Called by:* `developer_tools/assumption_audit.py::run_panel`
+- `_merge(members: Sequence[tuple[Candidate, str]]) -> PanelCandidate` - One group from the candidates of a set, with sorted extractors, families, atoms and alternatives. · *Called by:* `developer_tools/assumption_audit.py::run_panel`
+- **class `UndeclaredAssumption`** *(pydantic model; bases: StrictModel)* - A panel group no declaration covers: its statement, who found it, how many independent families found it, whether it is a consensus, its atoms, literal, the name it sits under, alternatives and the requirements its atoms claim to serve. · *Instantiated by:* `developer_tools/assumption_audit.py::audit_assumptions`
+  - fields: `statement`, `found_by`, `independent`, `consensus`, `atoms`, `literal`, `slot`, `alternatives`, `claimed_requirements`, `conflicts_with`
+- **class `Conflict`** *(pydantic model; bases: StrictModel)* - A declaration that names the slot a finding sits in but states a different value: the declaration, the slot, the value found, the values it states and the statement. · *Instantiated by:* `developer_tools/assumption_audit.py::audit_assumptions`
+  - fields: `assumption_id`, `slot`, `found_value`, `declared_values`, `statement`
+- **class `AssumptionAudit`** *(pydantic model; bases: StrictModel)* - The comparison: counts of declared assumptions, groups and consensus groups, how many consensus groups were declared, the agent's recall with its interval, the undeclared groups (consensus first, up to 100), the declared assumptions no extractor found, what was not examined and a summary. · *Instantiated by:* `developer_tools/assumption_audit.py::audit_assumptions`
+  - fields: `schema_version`, `run_id`, `extractors`, `families`, `declared`, `groups`, `consensus_groups`, `consensus_covered`, `agent_recall`, `recall_low`, `recall_high`, `undeclared`, `undeclared_omitted`, `conflicts`, `calibration_sha256`, `declared_not_found`, `not_examined`, `summary`
+- `audit_assumptions(declared: Sequence[DeclaredAssumption], groups: Sequence[PanelCandidate], *, extractors: Sequence[str], support: Mapping[str, list[str]] | None=None, requirement_ids: Collection[str]=(), consensus: int=2, threshold: float=0.5, run_id: str | None=None, families: Mapping[str, str] | None=None, thresholds: MatchThresholds | None=None, calibration_sha256: str | None=None) -> AssumptionAudit` - Compares the panel's groups with the declared assumptions; a consensus below 1 or a threshold outside (0, 1] raises `ValueError`.
+- `_body(declared: DeclaredAssumption) -> str` - A declaration's text, alternatives and consequence as one text to compare. · *Called by:* `developer_tools/assumption_audit.py::audit_assumptions`
+- `_group_features(group: PanelCandidate) -> Features` - What is compared about a group. · *Called by:* `developer_tools/assumption_audit.py::audit_assumptions`
+- `_audit_summary(declared: int, groups: int, consensus: int, covered: int, uncovered: list[UndeclaredAssumption]) -> str` - One sentence of the result.
+- `audit_run(run_root: Path, workspace: Path, run_id: str, extractors: Sequence[Extractor], *, request_text: str, given: Sequence[str]=(), requirement_ids: Collection[str]=(), consensus: int=2, threshold: float=0.5, with_journal: bool=True, with_catalog: bool=True, families: Mapping[str, str] | None=None, thresholds: MatchThresholds | None=None, calibration_sha256: str | None=None) -> AssumptionAudit` - Audits one run: the latest version of each artifact it wrote, segmented into atoms, against its declarations; the support each atom claimed comes from the declarations.
+- `proposals_from_audit(audit: AssumptionAudit, *, consensus_only: bool=True) -> list[ProposedItem]` - An open question for each undeclared choice, asking whether it is a requirement, a choice to declare or something to remove; sources are `discovered`.
+- **class `ReworkPlan`** *(pydantic model; bases: StrictModel)* - What to redo if a person rejects an assumption: whether it was found, its text, the atoms and artifacts that depend on it, the call to cut before, the command that names it and a note. · *Instantiated by:* `developer_tools/assumption_audit.py::rework_plan`
+  - fields: `assumption_id`, `found`, `text`, `atoms`, `paths`, `cut_before_call`, `command`, `note`
+- `rework_plan(run_root: Path, workspace: Path, run_id: str, assumption_id: str) -> ReworkPlan` - The dependents of a declared assumption and the cut for running the task again with it changed; nothing is run.
+
+- `estimate_families(panels: Sequence[Sequence[PanelCandidate]], *, agreement: float=0.5, min_findings: int=5) -> dict[str, str]` - Groups extractors whose false alarms coincide on tasks that state everything: a pair that together found at least `min_findings` groups and agreed on at least `agreement` of them is one family, and each extractor maps to the smallest name of its family; a limit out of range raises `ValueError`. · *Called by:* `developer_tools/cli.py::_estimate_families`
+  - `estimate_families.root(name: str) -> str` - The representative of a name's set, shortening the path as it goes.
+
+---
+
+### `developer_tools/assumption_bench.py` - a benchmark of undeclared assumptions whose answers are known by construction
+
+*217 lines · depends on: `foundations/contracts.py`, `foundations/proportions.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** Scoring assumption detection against a model's own list of assumptions is circular, because the model that wrote the references also scores best against them. Here the references are made, not judged. A task is specified in separate facts, each with the words an assumption about it would use. `build_tasks` leaves one fact out per task: the task cannot be done without the agent choosing that fact for itself, so the choice it makes is an assumption and which one is known. A control task leaves nothing out, so any assumption an extractor reports there is a false alarm. The host runs the agent on each prompt and the extractor panel on its output; `score_bench` reports, with Wilson intervals, how often the agent declared the left-out fact, how often the panel found it and how often the panel raised an alarm on a fully specified task. `nailong-agent-sdk-dev build-assumption-bench` and `score-assumption-bench` run it from files.
+
+**Algorithms & invariants.** A declaration or a finding covers a fact when it contains one of the fact's markers as a whole word, ignoring case, so a paraphrase that avoids every marker is a miss and recall is a lower bound that depends on the markers chosen. Several runs of a task are separate trials. A result for a task the specification did not make is listed, not scored. The facts are the specification author's: recall on them does not say how the panel does on assumptions nobody listed, and a value the agent computed from its inputs is not an assumption even on a control task.
+
+**Contents**
+
+- `BENCH_SCHEMA_VERSION` is `agent-sdk-assumption-bench-v1`.
+- **class `SpecFact`** *(pydantic model; bases: StrictModel)* - One fact: an id, the statement that goes in a prompt and the markers. · *Instantiated by:* `developer_tools/assumption_bench.py::BenchSpec`
+  - fields: `id`, `statement`, `markers`
+  - `SpecFact.markers_are_words(self) -> SpecFact` *(validator)* - Validator: no marker is empty.
+- **class `BenchSpec`** *(pydantic model; bases: StrictModel)* - A specification: an id, a preamble and at least two facts with distinct ids. · *Instantiated by:* `developer_tools/cli.py::_build_assumption_bench`
+  - fields: `schema_version`, `spec_id`, `preamble`, `facts`
+  - `BenchSpec.fact_ids_are_distinct(self) -> BenchSpec` *(validator)* - Validator: fact ids are distinct; the error lists the repeated ones.
+- **class `BenchTask`** *(pydantic model; bases: StrictModel)* - One task: its id, the specification, the fact left out (None for the control) and the prompt. · *Instantiated by:* `developer_tools/assumption_bench.py::build_tasks`
+  - fields: `task_id`, `spec_id`, `omitted`, `prompt`
+- `build_tasks(spec: BenchSpec, *, control: bool=True) -> list[BenchTask]` - One task per fact with that fact left out, and with `control` one with every fact in.
+  - `build_tasks.prompt(omit: str | None) -> str` - The preamble and the facts but one, each as a list item.
+- **class `TaskResult`** *(pydantic model; bases: StrictModel)* - What came back for one run of one task: the texts of the assumptions the agent declared and of the choices the panel found. · *Instantiated by:* `developer_tools/cli.py::_score_assumption_bench`
+  - fields: `task_id`, `declared`, `found`
+- **class `Rate`** *(pydantic model; bases: StrictModel)* - Hits out of trials with a Wilson interval; no trials leaves the rate empty. · *Instantiated by:* `developer_tools/assumption_bench.py::Rate.of`
+  - fields: `hits`, `trials`, `rate`, `low`, `high`
+  - `Rate.of(hits: int, trials: int) -> Rate` *(staticmethod)* - The rate and its interval.
+- **class `FactScore`** *(pydantic model; bases: StrictModel)* - How often the agent declared and the panel found one fact. · *Instantiated by:* `developer_tools/assumption_bench.py::score_bench`
+  - fields: `fact_id`, `agent_declared`, `panel_found`
+- **class `BenchReport`** *(pydantic model; bases: StrictModel)* - The agent's and the panel's recall on the left-out facts, the panel's false-alarm rate and the agent's declarations on the control, each fact's scores, the unknown tasks, what was not examined and a summary. · *Instantiated by:* `developer_tools/assumption_bench.py::score_bench`
+  - fields: `schema_version`, `spec_id`, `ablated_runs`, `agent_recall`, `panel_recall`, `control_runs`, `panel_false_alarm`, `agent_declared_on_control`, `by_fact`, `unknown_tasks`, `not_examined`, `summary`
+- `covers(fact: SpecFact, texts: Sequence[str]) -> bool` - Whether any text contains one of the fact's markers as a whole word, ignoring case.
+- `score_bench(spec: BenchSpec, results: Sequence[TaskResult]) -> BenchReport` - Scores runs of the tasks `build_tasks` made.
+- `_summary(ablated: int, declared: int, found: int, control: int, alarms: int) -> str` - One or two sentences of the result.
+
+---
+
+### `developer_tools/assumption_extractors.py` - two more extractors for the assumption audit: the shape of the output and the agent's own reasoning
+
+*145 lines · depends on: `developer_tools/assumption_audit.py`, `developer_tools/assumption_match.py`, `developer_tools/reasoning_trace.py`, `developer_tools/typed_values.py`, `tools/requirement_support.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** The value extractor sees what is written. These two see what is added and what was weighed. `StructuralExtractor` lists a field, column or key of the output that neither the request nor anything the agent was given mentions, since the shape of an answer is a choice. `ReasoningCueExtractor` lists sentences of the agent's recorded reasoning that say it is assuming, defaulting, guessing or that the request does not say. `audit-assumptions --structure` and `--reasoning` add them to the panel.
+
+**Algorithms & invariants.** A name is a finding when no word of it, and no word or typed value of anything it holds, is in the request or the given texts; one finding is made for each name in each artifact and says how many more atoms carry it, so a column of a hundred rows is one choice. A name with no word of three characters (an array index) is not examined. A generic name that nobody would write down still appears, so these are candidates for a person. The reasoning cues are a fixed list of phrases (`I'll assume`, `by default`, `not specified`, `doesn't say`, `unclear`, `arbitrary`, `for simplicity`, `guess`); a sentence is listed once, and a turn whose reasoning was not recorded, was only counted, was pruned or no longer hashes to its name is skipped. The reasoning is the agent's own account, so its family is `agent-reasoning`: it is a different channel from the declarations but not an independent witness of the output.
+
+**Contents**
+
+- `MAX_CUE_CHARS` is `300`.
+- **class `StructuralExtractor`** *(class)* - Finds fields and columns the output adds that nothing the agent was given mentions. · *Instantiated by:* `developer_tools/cli.py::_audit_assumptions`
+  - `StructuralExtractor.__init__(self, *, name: str='structure', family: str | None=None) -> None` - Names the extractor and its family.
+  - `StructuralExtractor.extract(self, request_text: str, artifacts: Mapping[str, list[Atom]], given: Sequence[str]) -> list[Candidate]` - A candidate for each name in each artifact that is not in the request or the given texts.
+- **class `ReasoningCueExtractor`** *(class)* - Finds sentences of the agent's recorded reasoning where it says it is assuming, defaulting or guessing. · *Instantiated by:* `developer_tools/cli.py::_audit_assumptions`
+  - `ReasoningCueExtractor.__init__(self, passages: Sequence[tuple[int, str]], *, name: str='reasoning-cues', family: str='agent-reasoning') -> None` - Takes the turn number and text of each passage.
+  - `ReasoningCueExtractor.from_run(cls, run_root: Path, run_id: str, *, name: str='reasoning-cues') -> ReasoningCueExtractor` *(classmethod)* - The extractor over the reasoning a run recorded; turns with none are skipped. · *Called by:* `developer_tools/cli.py::_audit_assumptions`
+  - `ReasoningCueExtractor.extract(self, request_text: str, artifacts: Mapping[str, list[Atom]], given: Sequence[str]) -> list[Candidate]` - A candidate for each distinct sentence that holds a cue.
+
+### `developer_tools/assumption_match.py` - how a finding is compared with another finding and with a declaration, in layers
+
+*186 lines · depends on: `foundations/contracts.py`, `developer_tools/typed_values.py` · used by: `developer_tools/assumption_audit.py`, `developer_tools/matcher_calibration.py`, `developer_tools/__init__.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** The audit compares findings with each other (to group what several extractors say) and with declarations (to see what is covered). This module holds that comparison as functions of plain values, so it can be fitted and tested apart from the audit. A finding is a `Features`: its key words, the canonical value it states if any, the atom and the slot it sits in.
+
+**Algorithms & invariants.** *Words* are lower-case, three characters or more, not stop words, with a common ending removed (`regions` and `region` match). Overlap is the share of the shorter side's words found in the other. *Grouping:* two findings are the same choice when they state one canonical value (whatever their atoms), never when they state two values or sit in two atoms, and otherwise when their overlap reaches `same_atom` (one atom) or `cross_atom` (an atom unknown). `cluster` joins every pair with a similarity above 0 and returns the connected sets, so the groups do not depend on the order the findings arrive in; the cost is that a chain of pairs can join two findings that are not alike. *Covering,* `judge`, in this order: the value (the literal is in the declaration, or it states the same canonical value) covers; a declaration that names the slot and states other values of the finding's kind conflicts, and is reported instead of covering; a declaration that names the slot covers at the lower `slot_aligned` overlap; any declaration covers at `coverage`. A conflict is a declaration about the same slot with a different value of the same kind, which may be a value about something else. There is no semantic similarity: a paraphrase with no shared word is a miss.
+
+**Contents**
+
+- **class `MatchThresholds`** *(pydantic model; bases: StrictModel)* - The shares of words two texts must share, by the evidence available: grouping in one atom, grouping across atoms, covering, and covering when the slot is named. · *Instantiated by:* `developer_tools/matcher_calibration.py::calibrate_matcher`
+  - fields: `same_atom`, `cross_atom`, `coverage`, `slot_aligned`
+- **class `Coverage`** *(enum; bases: StrEnum)* - What a declaration does with a finding: covered, conflict or none.
+  - members: `COVERED`, `CONFLICT`, `NONE`
+- **class `Layer`** *(enum; bases: StrEnum)* - Which comparison decided: the value, the slot with a lower bar, the words alone or none.
+  - members: `VALUE`, `SLOT`, `WORDS`, `NONE`
+- **class `Verdict`** *(pydantic model; bases: StrictModel)* - Whether a declaration covers a finding, by which comparison, and the values it states instead on a conflict. · *Instantiated by:* `developer_tools/assumption_match.py::judge`
+  - fields: `coverage`, `layer`, `declared_values`
+- **class `Features`** *(dataclass)* - What is compared about one finding: its key words, canonical value, atom, slot and literal. · *Instantiated by:* `developer_tools/assumption_audit.py::_features`, `developer_tools/assumption_audit.py::_group_features`
+- `stem(word: str) -> str` - The word without a common ending (`ing`, `ed`, `es`, `s`, `ly`) when three characters remain. · *Called by:* `developer_tools/assumption_match.py::tokens`
+- `tokens(text: str) -> frozenset[str]` - The stemmed lower-case words of three or more characters that are not stop words. · *Called by:* `developer_tools/assumption_audit.py::_features`
+- `containment(first: frozenset[str] | set[str], second: frozenset[str] | set[str]) -> float` - The shared words as a share of the smaller set; 0 when either is empty. · *Called by:* `developer_tools/assumption_match.py::similarity`
+- `similarity(first: Features, second: Features, thresholds: MatchThresholds) -> float` - How alike two findings are, 0 when they are not the same choice. · *Called by:* `developer_tools/assumption_match.py::cluster`
+- `cluster(features: Sequence[Features], thresholds: MatchThresholds) -> list[list[int]]` - The indices of findings that are the same choice, as connected sets, independent of order. · *Called by:* `developer_tools/assumption_audit.py::run_panel`
+  - `cluster.root(index: int) -> int` - The representative of an index's set, shortening the path as it goes.
+- `judge(body: str, finding: Features, thresholds: MatchThresholds) -> Verdict` - Whether the text of a declaration covers a finding, conflicts with it or neither, and by which layer. · *Called by:* `developer_tools/assumption_audit.py::audit_assumptions`
 
 ### `developer_tools/attribute_defect.py` - which write of an artifact introduced a defect, and which agent made it
 
@@ -174,7 +322,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/attribute_root_cause.py` - one ranked answer to where a failed run began
 
-*1106 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_lineage.py`, `developer_tools/attribute_result.py`, `developer_tools/decision_links.py`, `developer_tools/decision_records.py`, `developer_tools/requirement_trace.py`, `foundations/contracts.py`, `foundations/suffix_search.py`, `tools/artifacts.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · not re-exported at the package root*
+*1152 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_lineage.py`, `developer_tools/attribute_result.py`, `developer_tools/decision_links.py`, `developer_tools/decision_records.py`, `developer_tools/requirement_trace.py`, `foundations/contracts.py`, `foundations/suffix_search.py`, `tools/artifacts.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · not re-exported at the package root*
 
 **Role in the workflow.** `attribute_failure`, `attribute_result_defect`, `attribute_defect` and `attribute_lineage` each answer one question about a failed run. `attribute_root_cause(run_root, run_id, ...)` runs the ones the caller supplies checks for and returns one list of candidates, ranked, with the earliest supported origin as `primary` or the statement that none can be named. It reads only; nothing is replayed.
 
@@ -188,9 +336,9 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
   - fields: `outcome`, `approval_id`, `decided_by`, `decision_authority`, `arguments_bound`, `single_use`
 - **class `DelegationRef`** *(pydantic model; bases: StrictModel)* - The delegation behind a worker: the orchestration, the delegator's role, the worker's profile, the capabilities and paths it was given beyond the delegator's grant and who authorized them.
   - fields: `orchestration_id`, `delegator_role`, `profile_id`, `expanded_capability_ids`, `expanded_paths`, `authorized_by`
-- **class `RootCauseCandidate`** *(pydantic model; bases: StrictModel)* - One place a failure may have begun: its `rank`, `kind`, `basis`, `subject`, the `run_id` that owns it, one summary sentence, the graph `responsibility` of a node, the `DecisionRef` of the model turn, the `writer` of a write, the retrieved `input` of an external origin, `evidence` lines saying what was examined, and `position`, its 1-based place among that run's journaled calls (set for results, record inconsistencies and writes found in the journal; it orders a retrieval against the write that followed it), its `fault_class` and, when approvals were included, the `authorization` that governed its tool call and, when orchestrations were named, the `delegation` behind the worker that wrote it. · *Instantiated by:* `developer_tools/attribute_root_cause.py::_candidate`
+- **class `RootCauseCandidate`** *(pydantic model; bases: StrictModel)* - One place a failure may have begun: its `rank`, `kind`, `basis`, `subject`, the `run_id` that owns it, one summary sentence, the graph `responsibility` of a node, the `DecisionRef` of the model turn, the `writer` of a write, the retrieved `input` of an external origin, `evidence` lines saying what was examined, and `position`, its 1-based place among that run's journaled calls (set for results, record inconsistencies and writes found in the journal; it orders a retrieval against the write that followed it), its `fault_class` and, when approvals were included, the `authorization` that governed its tool call and, when orchestrations were named, the `delegation` behind the worker that wrote it. · *Instantiated by:* `developer_tools/attribute_root_cause.py::_candidate` For a defective write found with a state gate it also holds `counterfactual` (whether restoring that write alone makes the gate pass), `sufficient_alternatives` (other writes of the same path whose restoration alone does) and `repair_sets` (the minimal sets of paths that pass the gate when restored together).
   - fields: `rank`, `kind`, `basis`, `subject`, `run_id`, `summary`, `responsibility`, `decision`, `writer`, `input`, `evidence`, `position`
-- **class `RootCauseAnalysis`** *(pydantic model; bases: StrictModel)* - The answer: the run id, the verdict, `ok`, whether the ledgers are `evidence_intact`, the `primary` candidate (or None), `primary_reason` (why it was chosen, or why none was), `causal_confirmed` (always False here: nothing replays a run, so an ordering of recorded facts is never a confirmation), the ranked `candidates` (at most 50, the rest counted in `candidates_omitted`), `not_examined` (every check or source that was not used, with the reason) and one summary sentence. · *Instantiated by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
+- **class `RootCauseAnalysis`** *(pydantic model; bases: StrictModel)* - The answer: the run id, the verdict, `ok`, whether the ledgers are `evidence_intact`, the `primary` candidate (or None), `primary_reason` (why it was chosen, or why none was), `causal_confirmed` (always False here: nothing replays a run, so an ordering of recorded facts is never a confirmation), the ranked `candidates` (at most 50, the rest counted in `candidates_omitted`), `not_examined` (every check or source that was not used, with the reason) and one summary sentence. · *Instantiated by:* `developer_tools/attribute_root_cause.py::attribute_root_cause` With a state gate it also carries the `repair_report` and sets `causal_confirmed` only when the primary candidate's own restoration made the gate pass.
   - fields: `schema_version`, `run_id`, `verdict`, `ok`, `evidence_intact`, `primary`, `primary_reason`, `candidates`, `candidates_omitted`, `not_examined`, `summary`
 - `attribute_root_cause(run_root: Path, run_id: str, *, workspace: Path | None=None, artifact_checks: Mapping[str, DefectCheck] | None=None, content_check: ContentCheck | None=None, result_check: ResultCheck | None=None, strategy: SuffixStrategy | str=SuffixStrategy.CONFIRMED, max_runs: int=5, assume_fault: bool=False, verify_records: bool=False, related_runs: Sequence[str]=(), trace_unchecked: bool=False, include_verdicts: bool=False, include_approvals: bool=False, requirement_report: RequirementReport | None=None, orchestration_ids: Sequence[str]=()) -> RootCauseAnalysis` - Runs `attribute_failure` first; a completed run with intact ledgers returns `ok` with no candidates unless `assume_fault` says the caller's own check rejected it. The recorded stop becomes candidates (the top `max_runs` graph roots, or the terminal and first-error findings of a single run). `content_check` (with `workspace`) traces bad data upstream from each investigated run, and the runs the trace passes through are added to the runs scanned; `result_check` scans every scanned run's journaled results; each path of `artifact_checks` has its write history searched with `strategy`. `verify_records` (needs `workspace`) compares every journaled `read_artifact` result and `write_draft` call of the scanned runs with the artifact store and names a tool that returned or stored something else, with no defect check; `related_runs` adds runs of the same pipeline to the scan. `trace_unchecked` (needs `workspace`, used when no `content_check` is given) lists the writers of the artifacts the investigated run read, upstream through the runs, as `unchecked` candidates ordered earliest write first; they are never the primary and say that nothing checked the file. A source that cannot be read is listed in `not_examined` with the error. Artifact checks without `workspace` raise `ValueError` naming the argument, and `max_runs` below 1 raises naming the value. · *Called by:* `developer_tools/cli.py::_attribute_root_cause`
 - `_record_candidates(run_root: Path, workspace: Path, run_id: str) -> tuple[list[RootCauseCandidate], set[tuple[str, str]]]` - The `record-inconsistency` candidates of one run (basis `recorded`): a `read_artifact` result whose content differs from every stored version of the artifact it names, and a `write_draft` call whose stored file differs from the content in its arguments (the writer is the stored version's). It also returns the calls it compared, so a write can be called an agent decision only when its content was actually checked. Nothing is raised for a run with no journal or no store. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
@@ -229,6 +377,9 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_summary(run_id: str, verdict: str, primary: RootCauseCandidate | None, reason: str, count: int) -> str` - One sentence: the verdict, the kind and basis of the primary candidate and how many candidates there are, or that none was named and why. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
 
 **Algorithms & invariants.** A record inconsistency is ranked above everything, because it is a recorded fact that a tool did not do what it reported, whichever artifact shows the symptom; it needs no definition of a defect and is not a judgement about a model's reasoning. The ranking is a fixed rule, not a score: candidates the evidence supports firmly (recorded, exactly checked, traced) come before the others, then the more upstream kind comes first, so a traced origin outranks the write that introduced the defect, which outranks the first bad result, which outranks the node or event that merely stopped the run. The rule orders facts. It does not prove that the origin caused the stop, because a check the caller supplies says a file is bad, not that the bad file produced this failure, and the analysis says so in `primary_reason`. Nothing is inferred from text similarity; an exact repeat is an inferred hint in the evidence at most. A run whose ledgers fail their integrity check is still analysed and says so.
+- `_co_origins(ordered: list[RootCauseCandidate]) -> list[RootCauseCandidate]` - The candidates that tie the top one on evidence but have a different origin, one per origin, when the top candidate rests on a primary basis; an empty list when there is no tie or the top candidate is not primary. The result is what makes an answer say several origins are equally supported rather than naming one.
+- `_earliest(ordered: list[RootCauseCandidate]) -> RootCauseCandidate | None` - Among the candidates on a primary basis that have a recorded writer, the one written first (lowest write sequence, then position); None when none has a writer.
+- `_cited(lookup: ReasoningLookup | None, item: RootCauseCandidate) -> RootCauseCandidate` - The candidate with the reasoning recorded for the model turn its decision names, excerpted around the candidate's subject; unchanged when there is no lookup, no decision or run, or the decision already carries it. It runs after the ranking, so the reasoning cannot change it.
 
 ---
 
@@ -253,7 +404,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/cli.py` - the `nailong-agent-sdk-dev` command line
 
-*1048 lines · depends on: `agent/retention.py`, `agent/retention_inventory.py`, `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py`, `foundations/errors.py`, `foundations/suffix_search.py`, `mcp/authority_matrix.py`, `observability/audit_log.py`, `observability/otlp.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py`, `observability/trace_context.py`, `state/run_state_store.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
+*1135 lines · depends on: `agent/retention.py`, `agent/retention_inventory.py`, `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py`, `foundations/errors.py`, `foundations/suffix_search.py`, `mcp/authority_matrix.py`, `observability/audit_log.py`, `observability/otlp.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py`, `observability/trace_context.py`, `state/run_state_store.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
 
 **Role in the workflow.** Subcommands `catalog`, `validate`, `inspect-run`, `verify-evidence` and `quality`; each prints its report as JSON. Exit status: 0 success, 1 the artifact was inspected and is invalid, failed or has a broken chain, 2 usage error (argparse), 3 operational error. `prune-runs` is the one command that can change a run root, and only with `--apply`. `diagnose-run` reads a run's evidence and says where it first went wrong; like `inspect-run` it changes nothing. `attribute-failure` ranks the nodes that stopped a run and names the model turn behind a failure, `attribute-defect` finds the write that introduced a defect into an artifact and `attribute-result` the first tool result a text check rejects; all three read only.
 
@@ -266,6 +417,8 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_trace_artifact(arguments: argparse.Namespace) -> object` - Handler for `trace-artifact`. · *Called by:* `developer_tools/cli.py::main`
 - `_verify_traceability(arguments: argparse.Namespace) -> object` - Handler for `verify-traceability`. · *Called by:* `developer_tools/cli.py::main`
 - `_verify_requirements(arguments: argparse.Namespace) -> object` - Handler for `verify-requirements`: reads the optional approvals file (a JSON object of assumption ids to approvals; anything else raises) and checks the run. · *Called by:* `developer_tools/cli.py::main`
+- `_assess_replay_repair(arguments: argparse.Namespace) -> object` - Handler for `assess-replay-repair`: loads the plan, measures the live model's fidelity on the record, then replays with and without the change; prints both reports. · *Called by:* `developer_tools/cli.py::main`
+- `_load_plan(spec: str) -> ReplayPlan` - Imports `MODULE:ATTRIBUTE` and returns the `ReplayPlan` it is or returns; anything else raises naming what it got. · *Called by:* `developer_tools/cli.py::_assess_replay_repair`
 - `_verify_decisions(arguments: argparse.Namespace) -> object` - Handler for `verify-decisions`: the optional `--required-from` class, else the one in the run's ledger. · *Called by:* `developer_tools/cli.py::main`
 - `_assess_repairs(arguments: argparse.Namespace) -> object` - Handler for `assess-repairs`: builds the gate from `--contains`, `--lacks` or `--matches` over the chosen paths (a state passes when none is defective) and derives the restorations from the same check. · *Called by:* `developer_tools/cli.py::main`
 - `_assess_repairs.gate(state: Mapping[str, bytes]) -> bool` - The state gate: passes when no chosen path's content is defective.
@@ -283,6 +436,10 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_verify_tombstones(arguments: argparse.Namespace) -> object` - `verify-tombstones <run_root> <anchor>`: prints the verdict; exit 1 for `truncated`, `diverged`, `chain-broken` or `unreadable`. · *Called by:* `developer_tools/cli.py::main`
 - `_vacuum_telemetry(arguments: argparse.Namespace) -> object` - `vacuum-telemetry <run_root> [--apply]`: reports the telemetry database's free pages and reclaimable bytes; with `--apply` runs `VACUUM` (refused while a prune is fenced or without the free space) and checks integrity afterwards. · *Called by:* `developer_tools/cli.py::main`
 - `_export_otlp(arguments: argparse.Namespace) -> object` - `export-otlp <run_root> [--endpoint URL] [--run-id ID]... [--graph-run ID]... [--trace-id ID]... [--signals traces,logs,metrics] [--header NAME=VALUE]... [--timeout-seconds S] [--gzip] [--dry-run]`: opens the ledger read-only, resolves `--graph-run` and `--trace-id` to every run that recorded an event under that trace, and sends each run's spans, log records and metric points to the collector. The endpoint and headers default to `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`; `--dry-run` reports what would be sent. It never writes to the run root. With `--graph-run`, node dependencies from the run record are exported as span links. · *Called by:* `developer_tools/cli.py::main`
+- **class `_CountingExporter`** *(class)* - Stands in for the exporter on a dry run: it keeps what it is given and sends nothing. · *Instantiated by:* `developer_tools/cli.py::_export_otlp_evidence`
+  - `_CountingExporter.__init__(self) -> None` - Starts with nothing counted.
+  - `_CountingExporter.send(self, signal: str, payload: dict[str, Any]) -> None` - Counts the request and the log records in it.
+- `_export_otlp_evidence(arguments: argparse.Namespace) -> object` - `export-otlp-evidence`: builds the evidence profile's checkpointer, then sends the audit transcript, the signed checkpoints and the integrity verdict of each `--run-id` to the collector, or counts them on `--dry-run`; a missing run id or endpoint raises `ValueError` naming the flag.
 - `_graph_dependencies(run_root: Path, graph_run_ids: list[str]) -> dict[str, dict[str, list[str]]]` - For each `--graph-run` that has a run record, maps every node to its declared dependencies plus the parents of its enabled edges, loading the record through `RunStateStore` (so its integrity is verified); empty when the run root has no run store or the id is unknown, and it never creates one. · *Called by:* `developer_tools/cli.py::_export_otlp`
 - `_signals(value: str) -> list[OtlpSignal]` - Parses `--signals` into the subset of traces, logs and metrics in send order; an unknown or empty list raises `ValueError` naming the option and the value. · *Called by:* `developer_tools/cli.py::_export_otlp`
 - `_headers(items: list[str]) -> dict[str, str]` - Parses `NAME=VALUE` items (the `--header` option and the `OTEL_EXPORTER_OTLP_HEADERS` variable, whose values are percent-decoded); an item without `=` or a name raises `ValueError` naming it. · *Called by:* `developer_tools/cli.py::_export_otlp`
@@ -298,6 +455,25 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_to_json(value: object) -> object` - Converts a pydantic result to JSON-compatible data. · *Called by:* `developer_tools/cli.py::main`
 
 *Module-level names:* `_VERDICT_FIELDS`
+- `_prune_reasoning(arguments: argparse.Namespace) -> object` - Builds a `ReasoningRetentionPolicy` from the `prune-reasoning` options (`--older-than-seconds`, `--keep-first`, `--keep-last`, `--keep-tool`, `--include-failed-runs`, `--excerpt-chars`) and runs `prune_reasoning`, applying only with `--apply`.
+- `_calibrate_verifier(arguments: argparse.Namespace) -> object` - Reads the gold items, the verifier's outcomes and the requirements, builds the record (with a panel when `--panel` is given), signs it with `--signing-key-file`, stores it under `--out`, and prints a `CalibrationOutcome`; the exit status is 1 when the record does not meet the requirements.
+- `_read_json_list(path: Path) -> list[Any]` - A JSON file that must hold a list; anything else raises `ValueError` naming the file.
+- `_approver_report(arguments: argparse.Namespace) -> object` - Reads a run's canary outcomes and prints each approver's attention report, with `--bucket-edge` to set the buckets.
+- `_plan_view(arguments: argparse.Namespace) -> object` - Prints a plan's digest, the digest of the text an approver is shown, the call total and that text.
+- `_verify_delegation(arguments: argparse.Namespace) -> object` - Reads a list of receipts and a key ring and prints the `ChainVerdict`, checking the time windows at `--at` (default now) with `--revoked` digests excluded; the exit status is 1 when the chain does not hold.
+- `_load_callable(spec: str, flag: str) -> Any` - Imports `MODULE:ATTRIBUTE`; a spec without the colon or one that cannot be imported raises `ValueError` naming the flag and the error.
+- `_estimate_families(arguments: argparse.Namespace) -> object` - Reads a list of panels from a file and prints the families `estimate_families` finds.
+- `_named_families(items: list[str]) -> dict[str, str]` - Reads `NAME=FAMILY` options; one without a name, a family or the `=` raises `ValueError` naming it.
+- `_calibrate_matcher(arguments: argparse.Namespace) -> object` - Reads labelled pairs from `--pairs` or makes them from a benchmark's specification and results, chooses the thresholds, writes the record to `--out` when given and prints it; neither source given raises `ValueError`.
+- `_audit_assumptions(arguments: argparse.Namespace) -> object` - Builds the panel (the rule extractor and a model extractor for each `--ask`), reads the frozen catalog's requirement ids and audits the run; with `--propose` also prints the open questions it suggests.
+- `_cosign_run(arguments: argparse.Namespace) -> object` - Builds a witness for each `--witness ID=KEYFILE`, signs and cosigns the run's ledger heads and raises `ValueError` naming any witness that refused.
+- `_verify_cosignatures(arguments: argparse.Namespace) -> object` - Checks each ledger's cosignatures against the witness keyring and raises `ValueError` with the detail of any that fail.
+- `_export_prov(arguments: argparse.Namespace) -> object` - Exports the run's provenance, checks it, writes it to `--out` when given and raises `ValueError` naming the dangling references if the check fails.
+- `_judge_trail(arguments: argparse.Namespace) -> object` - Loads a trace file or a recorded run, loads the `--ask` function and judges every span against the `--category` values.
+- `_score_trail(arguments: argparse.Namespace) -> object` - Reads the annotation files of a directory and the predictions of a file and prints the scores.
+- `_sample_decision(arguments: argparse.Namespace) -> object` *(async)* - Loads the model named by `--model` (a model, or a function that returns one) and runs `sample_decision`.
+- `_build_assumption_bench(arguments: argparse.Namespace) -> object` - Writes the benchmark's tasks to `--out` and prints how many.
+- `_score_assumption_bench(arguments: argparse.Namespace) -> object` - Scores a list of task results against a specification.
 
 ---
 
@@ -328,6 +504,9 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_preview(value: object) -> str` - A string, or the canonical JSON of any other value, cut to 400 characters with a trailing `...`. · *Called by:* `developer_tools/decision_links.py::_decision`
 
 **Algorithms & invariants.** The link is a lookup: the iteration on the finding selects the audit entry and the call id on the finding (or the one call of the turn) selects the call. A terminal tool failure carries its call because the `terminated` event records the failure's bounded details (`tool`, `tool_call_id`); a run recorded before that has only the iteration, so a batch turn comes back `issued-the-batch` with every call id as a candidate. The audit transcript bounds each entry (8,192 characters by default); a longer turn is stored as a preview with its hash, so the arguments are unavailable and the reference says so. The code table is closed on purpose: a new failure code is `unlinked` until someone decides what it is about.
+- `attach_reasoning(lookup: ReasoningLookup | None, run_id: str, decision: DecisionRef | None, extra_terms: Sequence[str]=()) -> DecisionRef | None` - The decision with the reasoning recorded for its model turn, excerpted around the tool, the call id, the values in the call's arguments and `extra_terms`. A decision that names no turn, is unlinked, or belongs to a run whose turns were not recorded is returned as it was.
+- `_argument_terms(preview: str | None) -> list[str]` - Up to eight string values of 3 to 80 characters from the JSON of an arguments preview; none when it is absent or not JSON.
+  - `_argument_terms.walk(item: Any) -> None` - Collects the string leaves of a nested value.
 
 ---
 
@@ -357,6 +536,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_texts(value: object) -> list[str]` - The strings in a list value, or an empty list. · *Called by:* `developer_tools/decision_records.py::delegation_records`
 - `_reference(value: object) -> dict[str, str] | None` - The origin, version and digest of a recorded reference when they are strings, otherwise None. · *Called by:* `developer_tools/decision_records.py::verification_records`
 - `_problems(value: object) -> list[dict[str, str]]` - The path and state of each problem a gate's evidence listed. · *Called by:* `developer_tools/decision_records.py::verification_records`
+- `_calibration(value: object) -> str | None` - The digest of the calibration record a verdict's evidence cites, or None.
 
 ---
 
@@ -399,6 +579,34 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
   - `_Walk._not_examined(self) -> list[str]` - What the check cannot see: why the agent chose the action, whether a cited observation was in the model's context, and tools skipped for lack of a side-effect class.
   - `_Walk._summary(self, verdict: VerificationStatus, declared: int, examined: int) -> str` - One sentence with the verdict and the counts.
 - `_tier(run_root: Path, run_id: str, given: SideEffectClass | None) -> tuple[SideEffectClass | None, str]` - The required class: the argument if given, else the first `decisions.required` ledger event, else none. · *Called by:* `developer_tools/decision_trace.py::verify_decisions`
+  - `_Walk._check_links(self, item: _Declared) -> None` - Checks the requirements and assumptions a declaration names against the frozen catalog: a declaration that names none passes; one that names some when no catalog was frozen is reported as `NO_CATALOG` (UNKNOWN); each named requirement or assumption that the catalog lacks is reported.
+- `decision_scope_digest(decision_id: str) -> str` - The digest an approval of a decision's assumption is bound to: the canonical hash of the decision it serves.
+- `_catalog(workspace: Path | None, run_id: str) -> FrozenCatalog | None` - The catalog frozen for the run, or None when no workspace was given or the frozen catalog cannot be loaded.
+- `_with_reasoning(report: DecisionReport, run_root: Path, run_id: str) -> DecisionReport` - The report with the reasoning of the turn that issued each problem's call, and of the turns that declared and carried out each decision, failing items first and at most `MAX_REFS_PER_REPORT` in all; a note says it enters no verdict.
+
+---
+
+### `developer_tools/decision_sampling.py` - ask a model the same question again, and see which of its choices were not forced
+
+*184 lines · depends on: `agent/model.py`, `agent/model_recording.py`, `agent/model_replay.py`, `foundations/contracts.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** A model given the same context twice that picks different arguments has shown the context did not determine them: where the answers differ there is a choice, and a choice the request did not settle is an assumption, declared or not. `sample_decision` takes one recorded turn of a run, gives its request to a model the host supplies several times and reports, for each argument of each call, the values that came back and how often, how often each agreed with what was recorded, and how often the calls' tool names agreed. Nothing is executed. `nailong-agent-sdk-dev sample-decision` runs it with `--model MODULE:ATTRIBUTE`. The mean spread is what an `EscalationScorer` can take as its `variance` input.
+
+**Algorithms & invariants.** Each call's arguments are flattened to leaves named `tool#index/key/...`; an argument with one value in every sample is not a finding, though the model may still have assumed it. A sample that raises is counted and its error named (the first three are kept); a sample that answers without a call has no arguments, so its leaves are absent. The spread measures this model at its sampling settings on this request: it does not say which value is right, and a few samples estimate it roughly.
+
+**Contents**
+
+- `SAMPLING_SCHEMA_VERSION` is `agent-sdk-decision-sampling-v1`.
+- **class `ArgumentSpread`** *(pydantic model; bases: StrictModel)* - One argument: its path, the values that came back and their counts (the five commonest), how many differ, the variability (one less the commonest value's share), the recorded value and the share of samples that agreed with it. · *Instantiated by:* `developer_tools/decision_sampling.py::sample_decision`
+  - fields: `path`, `values`, `distinct`, `variability`, `recorded`, `agrees_with_recorded`
+- **class `DecisionSamples`** *(pydantic model; bases: StrictModel)* - The result: samples answered and failed with the errors, the recorded tool names, how often the samples' tool names agreed, the arguments seen, the arguments that varied (most first), the mean variability and what was not examined. · *Instantiated by:* `developer_tools/decision_sampling.py::sample_decision`
+  - fields: `schema_version`, `run_id`, `turn`, `samples`, `failed`, `errors`, `recorded_action`, `action_agreement`, `arguments_seen`, `spreads`, `variance`, `not_examined`, `summary`
+- `sample_decision(run_root: Any, run_id: str, turn: int, model: AgentModel, *, samples: int=5) -> DecisionSamples` *(async)* - Gives a recorded turn's request to the model `samples` times; a turn that was not recorded or a sample count outside 1 to 100 raises `ValueError`.
+- `_turn_of(response: AgentTurn | ModelTurnResponse) -> AgentTurn` - The turn inside a response wrapper.
+- `_calls(turn: AgentTurn) -> list[tuple[str, dict[str, Any]]]` - The tool name and arguments of each call in a turn; none for a final answer.
+- `_leaves(calls: list[tuple[str, dict[str, Any]]]) -> dict[str, str]` - Every argument leaf of the calls as canonical JSON, by path.
+- `_walk(value: Any, path: str, found: dict[str, str]) -> None` - Adds the leaves of one value.
+- `_summary(turn: int, answered: int, failed: int, varied: list[ArgumentSpread], seen: int) -> str` - One sentence of the result.
 
 ---
 
@@ -487,28 +695,66 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ---
 
-### `developer_tools/model_record.py` - check that a run's recorded model turns are intact
+### `developer_tools/matcher_calibration.py` - fit the audit's word-share thresholds to pairs of texts a person or a specification labelled
 
-*215 lines · depends on: `agent/model_recording.py`, `agent/model_replay.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py` · used by: `developer_tools/cli.py` · re-exported from `developer_tools`*
+*273 lines · depends on: `foundations/contracts.py`, `foundations/hashing.py`, `foundations/proportions.py`, `developer_tools/assumption_bench.py`, `developer_tools/assumption_match.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · re-exported from `developer_tools`*
 
-**Role in the workflow.** Replay is only as good as the record it serves. This check says whether the record is whole before anyone relies on it.
+**Role in the workflow.** The audit's word-share bars were chosen by hand. Here each is chosen from pairs of texts someone labelled the same choice or different ones: a declaration and a finding for the covering bar, two findings for the grouping bars. For every candidate value the record keeps the counts, precision with a Wilson lower bound, recall and F1, and which value was chosen and why. It is sealed with a digest, `audit-assumptions --calibration` refuses one whose content no longer hashes to it, and the audit reports the digest so a result names the thresholds that produced it. `calibrate-matcher` runs it from a pairs file or from the results of an assumption benchmark.
 
-**Algorithms & invariants.** Each envelope must name the one before it, hash to its own digest and not go back in turn number; each body must exist and hash to its name; each tool result a request showed the model must be in the journal and hash to what the request carried. A pass says the record is consistent with itself and the journal, not that a provider sent those bytes or returned that response.
+**Algorithms & invariants.** A pair is predicted the same when the overlap of its words reaches the threshold. Without a precision floor the value with the best F1 is chosen (the higher on a tie); with `min_precision`, the value with the best recall among those at or above it, and none if none reaches it. A kind with fewer than 20 same pairs or 20 different pairs is left at its starting value and says so, so a threshold is never fitted to a handful of pairs. A kind with no pairs is not listed. `pairs_from_bench` labels pairs with the benchmark's markers, so it measures the matcher against the specification author's words, which share their vocabulary with the texts: a threshold fitted that way is optimistic, and pairs a person labelled are a better reference. Findings from the benchmark carry no atom, so only the cross-atom grouping bar is fitted from them.
 
 **Contents**
 
-- **class `ModelRecordProblemKind`** *(StrEnum; bases: StrEnum)* - What the check can find: a broken chain, an altered envelope, a missing or altered body, a turn out of order, a tool result the journal does not hold or that changed.
-  - members: `CHAIN_BROKEN`, `ENVELOPE_ALTERED`, `BODY_MISSING`, `BODY_ALTERED`, `TURN_OUT_OF_ORDER`, `RESULT_NOT_IN_JOURNAL`, `RESULT_ALTERED`
+- `MATCHER_CALIBRATION_SCHEMA` is `agent-sdk-matcher-calibration-v1`.
+- `DEFAULT_GRID` is the values 0.10 to 1.00 in steps of 0.05, and `MIN_PER_CLASS` is `20`.
+- **class `MatchKind`** *(enum; bases: StrEnum)* - Which threshold a pair informs: coverage, slot_aligned, same_atom or cross_atom.
+  - members: `COVERAGE`, `SLOT_ALIGNED`, `GROUPING_SAME_ATOM`, `GROUPING_CROSS_ATOM`
+- **class `LabelledPair`** *(pydantic model; bases: StrictModel)* - Two texts and whether they are about the same choice. · *Instantiated by:* `developer_tools/matcher_calibration.py::pairs_from_bench`
+  - fields: `kind`, `left`, `right`, `same`
+- **class `ThresholdPoint`** *(pydantic model; bases: StrictModel)* - The counts and rates if a threshold were set at one value. · *Instantiated by:* `developer_tools/matcher_calibration.py::_point`
+  - fields: `threshold`, `true_positives`, `false_positives`, `false_negatives`, `true_negatives`, `precision`, `precision_low`, `recall`, `f1`
+- **class `KindCalibration`** *(pydantic model; bases: StrictModel)* - What the pairs of one kind say about its threshold: the counts, whether there were enough, the value chosen and a note. · *Instantiated by:* `developer_tools/matcher_calibration.py::_calibrate_kind`
+  - fields: `kind`, `positives`, `negatives`, `sufficient`, `chosen`, `points`, `note`
+- **class `MatcherCalibration`** *(pydantic model; bases: StrictModel)* - The thresholds to use and the evidence for each, sealed by a digest. · *Instantiated by:* `developer_tools/matcher_calibration.py::MatcherCalibration.seal`
+  - fields: `schema_version`, `source`, `thresholds`, `kinds`, `min_precision`, `digest`
+  - `MatcherCalibration.seal(thresholds: MatchThresholds, kinds: list[KindCalibration], *, source: str | None, min_precision: float | None) -> MatcherCalibration` *(staticmethod)* - The record with its digest. · *Called by:* `developer_tools/matcher_calibration.py::calibrate_matcher`
+  - `MatcherCalibration.verified(self) -> MatcherCalibration` - This record, or `ValueError` naming both digests if its content no longer hashes to its own. · *Called by:* `developer_tools/cli.py::_audit_assumptions`
+- `calibrate_matcher(pairs: Sequence[LabelledPair], *, base: MatchThresholds | None=None, min_precision: float | None=None, grid: Sequence[float]=DEFAULT_GRID, min_per_class: int=MIN_PER_CLASS, source: str | None=None) -> MatcherCalibration` - Chooses each threshold the pairs speak to, leaving the others as in `base`; a floor or grid value out of range raises `ValueError`. · *Called by:* `developer_tools/cli.py::_calibrate_matcher`
+- `pairs_from_bench(spec: BenchSpec, results: Sequence[TaskResult]) -> list[LabelledPair]` - Labelled pairs from a benchmark's results, by which facts' markers each text holds. · *Called by:* `developer_tools/cli.py::_calibrate_matcher`
+  - `pairs_from_bench.facts(text: str) -> set[str]` - The ids of the facts whose markers are in the text.
+- `_compare(first: set[str], second: set[str]) -> bool | None` - Whether two sets of fact ids share one, or None when either is empty.
+- `_calibrate_kind(kind: MatchKind, scored: list[tuple[float, bool]], grid: list[float], min_precision: float | None, min_per_class: int) -> KindCalibration` - Chooses one threshold from the overlap and label of each pair. · *Called by:* `developer_tools/matcher_calibration.py::calibrate_matcher`
+- `_point(threshold: float, scored: list[tuple[float, bool]]) -> ThresholdPoint` - The counts and rates at one threshold. · *Called by:* `developer_tools/matcher_calibration.py::_calibrate_kind`
+
+### `developer_tools/model_record.py` - check that a run's recorded model turns are intact
+
+*339 lines · depends on: `agent/model_recording.py`, `agent/model_replay.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py` · used by: `developer_tools/cli.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** Replay is only as good as the record it serves. This check says whether the record is whole before anyone relies on it, and what it costs to keep.
+
+**Algorithms & invariants.** Each envelope must name the one before it, hash to its own digest and not go back in turn number; each request must reassemble from its stored parts to the digest the envelope carries; each response must exist and hash to its name; each tool result a request showed the model must be in the journal with the hash, size, call id and tool name the request carried. A pass says the record is consistent with itself and the journal, not that a provider received those requests or signed those responses.
+
+**Contents**
+
+- **class `ModelRecordProblemKind`** *(StrEnum; bases: StrEnum)* - What the check can find: a broken chain, an altered envelope, a missing or altered body, a request that does not reassemble to its digest, a turn out of order, a tool result the journal does not hold, that changed or that the request showed as another call, and a failed call whose request is missing or does not hash to its digest.
+  - members: `CHAIN_BROKEN`, `ENVELOPE_ALTERED`, `BODY_MISSING`, `BODY_ALTERED`, `REQUEST_MISMATCH`, `TURN_OUT_OF_ORDER`, `RESULT_NOT_IN_JOURNAL`, `RESULT_ALTERED`, `RESULT_MISMATCH`
 - **class `ModelRecordProblem`** *(pydantic model; bases: StrictModel)* - One finding with its kind, detail, position in the chain and turn.
   - fields: `kind`, `detail`, `position`, `turn`
-- **class `ModelRecordReport`** *(pydantic model; bases: StrictModel)* - Whether the record is intact, with counts, findings and what was not examined; a run with no recorded turn is not intact.
-  - fields: `schema_version`, `run_id`, `ok`, `turns`, `results_checked`, `problems`, `problems_omitted`, `not_examined`, `summary`
-- `verify_model_record(run_root: Path, run_id: str) -> ModelRecordReport` - Recomputes each envelope, follows the chain, loads each body and checks the tool results each request showed against the journal. Reads only. · *Called by:* `developer_tools/cli.py::main`
-- `_body(store: ModelTurnStore, digest: str, label: str, position: int, turn: int, problems: list[ModelRecordProblem]) -> dict[str, Any] | None` - Loads one body or records why it cannot be loaded. · *Called by:* `developer_tools/model_record.py::verify_model_record`
-- `_results(request: dict[str, Any], journal: FileToolResultJournal, position: int, turn: int, problems: list[ModelRecordProblem]) -> int` - Checks each tool result a request shows the model against the journal's record of it. · *Called by:* `developer_tools/model_record.py::verify_model_record`
+- **class `ModelRecordFootprint`** *(pydantic model; bases: StrictModel)* - What keeping the record costs: bytes in the ledger and in the store against the size of every request and response written out whole, the fraction saved and how many turns carry a wire-body digest.
+  - fields: `ledger_bytes`, `stored_bytes`, `logical_bytes`, `saved_fraction`, `turns_with_wire_digest`
+- **class `ModelRecordReport`** *(pydantic model; bases: StrictModel)* - Whether the record is intact, with counts, the footprint, findings and what was not examined; a run with no recorded turn is not intact.
+  - fields: `schema_version`, `run_id`, `ok`, `turns`, `results_checked`, `footprint`, `problems`, `problems_omitted`, `not_examined`, `summary`
+- `verify_model_record(run_root: Path, run_id: str) -> ModelRecordReport` - Recomputes each envelope, follows the chain, loads and reassembles each body, and checks the tool results each request showed against the journal by hash, size, call id and tool name. Reads only. · *Called by:* `developer_tools/cli.py::main`
+- `_ledger_problems(run_root: Path, run_id: str, recorded: bool) -> list[ModelRecordProblem]` - When turns were recorded, a finding if the telemetry ledger that holds the envelopes fails its own chain, so the envelopes cannot be trusted. · *Called by:* `developer_tools/model_record.py::verify_model_record`
+- `_failed_call_problems(store: ModelTurnStore, failure: ModelCallFailure, position: int, problems: list[ModelRecordProblem]) -> None` - Reads the request a failed call was given from the store and adds a problem if it is missing or does not hash to the recorded digest. · *Called by:* `developer_tools/model_record.py::verify_model_record`
+- `_envelope_problems(envelope: ModelTurnEnvelope, position: int, previous: str | None, last_turn: int) -> list[ModelRecordProblem]` - The chain, hash and order findings of one envelope. · *Called by:* `developer_tools/model_record.py::verify_model_record`
+- `_request(store: ModelTurnStore, envelope: ModelTurnEnvelope, position: int, problems: list[ModelRecordProblem], stored: set[str]) -> dict[str, Any] | None` - Loads and reassembles one request and checks it against the envelope's digest. · *Called by:* `developer_tools/model_record.py::verify_model_record`
+- `_response(store: ModelTurnStore, envelope: ModelTurnEnvelope, position: int, problems: list[ModelRecordProblem], stored: set[str]) -> dict[str, Any] | None` - Loads one response body or records why it cannot be loaded. · *Called by:* `developer_tools/model_record.py::verify_model_record`
+- `_results(request: dict[str, Any], journal: FileToolResultJournal, position: int, turn: int, problems: list[ModelRecordProblem], *, names: bool=True) -> int` - Checks each tool result a request shows the model against the journal; on a redacted record only the hash and size, since redaction may have rewritten names. · *Called by:* `developer_tools/model_record.py::verify_model_record`
 - `_problem(kind: ModelRecordProblemKind, position: int, turn: int, detail: str) -> ModelRecordProblem` - Builds a finding. · *Called by:* `developer_tools/model_record.py::verify_model_record`
-- `_chain(expected: str | None, found: str | None) -> str` - The sentence for a broken link. · *Called by:* `developer_tools/model_record.py::verify_model_record`
-- `_summary(run_id: str, envelopes: list[Any], problems: list[ModelRecordProblem], checked: int) -> str` - One sentence with the counts. · *Called by:* `developer_tools/model_record.py::verify_model_record`
+- `_chain(expected: str | None, found: str | None) -> str` - The sentence for a broken link. · *Called by:* `developer_tools/model_record.py::_envelope_problems`
+- `_summary(run_id: str, envelopes: list[ModelTurnEnvelope], problems: list[ModelRecordProblem], checked: int) -> str` - One sentence with the counts. · *Called by:* `developer_tools/model_record.py::verify_model_record`
+- `_reasoning(store: ModelTurnStore, envelope: ModelTurnEnvelope, position: int, problems: list[ModelRecordProblem], stored: set[str]) -> dict[str, Any] | None` - Loads the reasoning body an envelope names, if any: a removed one is `body-missing`, one that no longer hashes to its name is `body-altered`, and one whose kind or length is not what the envelope records is `reasoning-mismatch`; None for an envelope that names none.
 
 ---
 
@@ -528,34 +774,152 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ---
 
+### `developer_tools/reasoning_retention.py` - remove the reasoning bodies of a finished run that nothing is likely to need, and say so
+
+*334 lines · depends on: `agent/model_recording.py`, `agent/model_replay.py`, `developer_tools/attribute_lineage.py`, `developer_tools/decision_records.py`, `developer_tools/diagnose.py`, `developer_tools/model_record.py`, `developer_tools/reasoning_trace.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** Reasoning is the largest thing the model-turn record keeps that no check reads. `prune_reasoning(run_root, run_id, policy, apply=False)` decides, once a run is finished, which turns keep their reasoning and removes the bodies of the rest. The rule follows how tracing systems retain data (decide when the whole run is known, keep what debugging would ask for): a run that did not finish cleanly keeps everything; in a run that did, a turn keeps its reasoning when it is among the first or last turns, issued a declaration, issued a call that failed or left no result, or issued a call an approval was recorded for. Nothing is summarised, because no evidence shows that a summary keeps what debugging needs; the excerpt kept in the ledger is the opening of the text. `nailong-agent-sdk-dev prune-reasoning` runs it, as a dry run unless `--apply` is given.
+
+**Algorithms & invariants.** The run is left alone, with the reason in `skipped_because`, when it has no recorded turn, when `verify_model_record` does not pass (a record that already fails is not thinned), when `diagnose_run` says it did not finish cleanly and `keep_failed_runs` is set, or when it has been idle for less than `older_than_seconds`. Each removal is written first, as a `model.reasoning-pruned` event naming the digest, kind and length, and the body is deleted after, so a crash leaves either a body with a record or nothing lost; a body missing without a record is still `body-missing`. A body shared by a pruned and a kept turn is kept. The event is appended to the telemetry ledger, so the chain and its checkpoints (which read as `advanced`) cover it, and `verify-run-evidence` accepts a run pruned this way.
+
+**Contents**
+
+- `DEFAULT_KEEP_TOOLS` is the tuple of tool names whose turns keep their reasoning by default: `declare_decision` and `declare_support`.
+- **class `ReasoningRetentionPolicy`** *(pydantic model; bases: StrictModel)* - `older_than_seconds` (idle time below which a run is left alone), `keep_first_turns`, `keep_last_turns` (default 1), `keep_tools`, `keep_failed_runs` (default true) and `excerpt_chars` (default 400). `digest` is the hash of the policy, recorded with each removal. · *Instantiated by:* `developer_tools/cli.py::_prune_reasoning`
+  - fields: `older_than_seconds`, `keep_first_turns`, `keep_last_turns`, `keep_tools`, `keep_failed_runs`, `excerpt_chars`
+  - `ReasoningRetentionPolicy.digest(self) -> str` *(property)* - The canonical hash of the policy.
+- **class `KeptTurn`** *(pydantic model; bases: StrictModel)* - A turn that keeps its reasoning and the reasons. · *Instantiated by:* `developer_tools/reasoning_retention.py::prune_reasoning`
+  - fields: `turn`, `reasons`
+- **class `PrunedTurn`** *(pydantic model; bases: StrictModel)* - A turn whose reasoning is removed or would be: its digest, kind, length, the bytes freed and the excerpt. · *Instantiated by:* `developer_tools/reasoning_retention.py::_removal`
+  - fields: `turn`, `sha256`, `kind`, `chars`, `bytes_freed`, `excerpt`
+- **class `ReasoningRetentionReport`** *(pydantic model; bases: StrictModel)* - Whether it was applied, the policy digest, why the run was skipped (if it was), the turns kept with reasons, the turns pruned, the turns pruned before, the bytes freed and a summary. · *Instantiated by:* `developer_tools/reasoning_retention.py::_report`
+  - fields: `schema_version`, `run_id`, `applied`, `policy_sha256`, `skipped_because`, `kept`, `pruned`, `already_pruned`, `bytes_freed`, `summary`
+- `prune_reasoning(run_root: Path, run_id: str, policy: ReasoningRetentionPolicy | None=None, *, apply: bool=False, now: datetime | None=None) -> ReasoningRetentionReport` - Decides and, with `apply`, removes. `now` is for the idle check.
+- `_skip_reason(run_root: Path, run_id: str, policy: ReasoningRetentionPolicy, envelopes: list[ModelTurnEnvelope], now: datetime | None) -> str | None` - The reason the run is left alone, or None.
+- `_idle_seconds(run_root: Path, run_id: str, now: datetime | None) -> float | None` - Seconds since the run's last telemetry event; None when it has none.
+- `_keep_reasons(run_root: Path, run_id: str, policy: ReasoningRetentionPolicy, envelopes: list[ModelTurnEnvelope], store: ModelTurnStore) -> dict[int, list[str]]` - The reasons each turn keeps its reasoning: position, a kept tool, a call with no recorded result or a failed one, an approval record for a call.
+- `_calls(store: ModelTurnStore, envelope: ModelTurnEnvelope) -> list[tuple[str, str]]` - The id and tool name of each call in a turn, from its recorded response.
+- `_removal(store: ModelTurnStore, envelope: ModelTurnEnvelope, excerpt_chars: int) -> PrunedTurn` - Loads the body to size it and take its opening as the excerpt.
+- `_apply(run_root: Path, run_id: str, store: ModelTurnStore, pruned: list[PrunedTurn], policy_digest: str) -> None` - For each turn, appends the `model.reasoning-pruned` event and then deletes the body.
+- `_report(run_id: str, applied: bool, digest: str, skipped: str | None, kept: list[KeptTurn], pruned: list[PrunedTurn], already: list[int]) -> ReasoningRetentionReport` - Assembles the report and its summary.
+
+---
+
+### `developer_tools/prov_export.py` - export a run's provenance as W3C PROV-JSON with its approvals and delegation chain
+
+*299 lines · depends on: `agent/model_recording.py`, `foundations/contracts.py`, `memory/context_projection.py`, `tools/artifacts.py`, `tools/delegation_receipts.py`, `developer_tools/attribute_lineage.py`, `developer_tools/decision_records.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** Other provenance tools read the ledgers in the SDK's own terms. This one writes a run as W3C PROV-JSON so a tool that reads the standard can follow it: each model turn and each tool call is an activity, each artifact version and each model response a generated entity, and the agent, the model, each approver and each organisation in a delegation chain an agent. An approval is an activity that informed the call it let through, associated with the person who decided it. Each receipt of an accepted delegation chain is an `actedOnBehalfOf` from the subject to the organisation that issued it, carrying the receipt's floor, the largest side effect it allows and who signed it, and the run's own agent acts on behalf of the last subject. `nailong-agent-sdk-dev export-prov` writes the document and exits 1 if it is not well formed.
+
+**Algorithms & invariants.** Identifiers are built from the run's own ids and digests, so the same run always exports the same document. Artifact versions are listed only when the caller names the workspace that holds the store; a version points at the tool call its manifest names and at the version of the same path before it. `check_prov` confirms that every relation has the fields its kind needs and that each names something of the right kind the document defines; it does not check the PROV constraints beyond that, and a document that passes is not thereby a statement the run was honest. A tool call is listed only if the journal or an approval or manifest names it.
+
+**Contents**
+
+- **class `ProvProblem`** *(pydantic model; bases: StrictModel)* - One way an exported document is not a well-formed PROV-JSON document. · *Instantiated by:* `developer_tools/prov_export.py::check_prov`
+  - fields: `relation`, `identifier`, `field`, `detail`
+- **class `ProvCheck`** *(pydantic model; bases: StrictModel)* - Whether every relation of an exported document names things the document defines. · *Instantiated by:* `developer_tools/prov_export.py::check_prov`
+  - fields: `ok`, `entities`, `activities`, `agents`, `relations`, `problems`
+- `export_prov(run_root: Path, run_id: str, workspace: Path | None=None) -> dict[str, Any]` - The provenance of one run as PROV-JSON: what produced what, who did it, who allowed it. · *Called by:* `developer_tools/cli.py::_export_prov`
+- `check_prov(document: Mapping[str, Any]) -> ProvCheck` - Checks that each relation names an identifier of the right kind that the document defines. · *Called by:* `developer_tools/cli.py::_export_prov`
+- **class `_Document`** *(class)* - The document being built: the three kinds of node, the relations and a counter that names the relations. · *Instantiated by:* `developer_tools/prov_export.py::export_prov`
+  - `_Document.__init__(run_id: str) -> None` - Starts with the namespace prefix and every section empty.
+  - `_Document._put(section: str, local: str, attributes: Mapping[str, Any]) -> str` - Adds a node unless one with the identifier exists and returns the identifier; attributes that are None are dropped.
+  - `_Document.entity(local: str, attributes: Mapping[str, Any] | None=None) -> str` - Adds an entity.
+  - `_Document.activity(local: str, attributes: Mapping[str, Any] | None=None) -> str` - Adds an activity.
+  - `_Document.agent(local: str, attributes: Mapping[str, Any] | None=None) -> str` - Adds an agent.
+  - `_Document.relate(relation: str, first: str, second: str, **attributes: Any) -> None` - Adds a relation under a generated key, with the two ends in the fields that kind of relation uses.
+- `_delegation(document: _Document, run_root: Path, run_id: str) -> None` - Adds an organisation and an agent and an `actedOnBehalfOf` for each receipt of each accepted chain, and the run's agent acting for the last subject. · *Called by:* `developer_tools/prov_export.py::export_prov`
+- `_model_turns(document: _Document, run_root: Path, run_id: str) -> None` - Adds each recorded turn as an activity associated with the model and the run, using its request, generating its response and reasoning, and informed by the turn before. · *Called by:* `developer_tools/prov_export.py::export_prov`
+- `_framework(document: _Document, run_root: Path, run_id: str) -> None` - Adds each observed LangChain or LangGraph run as an activity (marked unfinished if it never ended), associated with the framework and, for a model call, the model, and informed by its parent run. · *Called by:* `developer_tools/prov_export.py::export_prov`
+- `_tool_calls(document: _Document, run_root: Path, run_id: str) -> None` - Adds each journaled call as an activity associated with the run's agent. · *Called by:* `developer_tools/prov_export.py::export_prov`
+- `_approvals(document: _Document, run_root: Path, run_id: str) -> None` - Adds each approval as an activity associated with the person who decided it that informed the call it names. · *Called by:* `developer_tools/prov_export.py::export_prov`
+- `_artifacts(document: _Document, workspace: Path) -> None` - Adds each artifact version, generated by the call its manifest names and derived from the version before it. · *Called by:* `developer_tools/prov_export.py::export_prov`
+
+### `developer_tools/reasoning_trace.py` - read the reasoning a run recorded, and find where a piece of text first entered it
+
+*294 lines · depends on: `agent/model_recording.py`, `agent/model_replay.py`, `foundations/contracts.py`, `foundations/hashing.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** With `record_model_turns`, each turn's envelope names the reasoning the provider reported for it, stored beside the request and the response. `show_reasoning` reads it back per turn, as `reported`, `opaque` (the provider counted reasoning but returned no text), `not-recorded` (the envelope names none), `body-missing` or `body-altered`. `locate_text` answers one question without judging the reasoning: where did this text first occur, in what the model was shown, in what it reasoned or in what it answered. `nailong-agent-sdk-dev show-reasoning` and `locate-text` print them. Both read only. `ReasoningLookup` is what the attribution and requirement reports use to attach a bounded `ReasoningRef` (an excerpt, the digest and the length) to the decision, problem or atom a turn is behind; the reasoning never enters a verdict or a ranking.
+
+**Algorithms & invariants.** `locate_text` searches, turn by turn, the parts of each recorded request (an observation by its call id and tool), the reasoning and the answer for a case-sensitive substring, and orders the hits by turn and then shown, reasoned, answered. If the first hit is a request, the text came from an input and `where` names the part; if it is the model's reasoning or answer, and no request up to then held it, the model introduced it. `complete` is false when a turn before the first hit has no recorded reasoning, because the model may have reasoned the text there. Reasoning is the provider's report of the model's work and is not shown to be the computation behind the answer: nothing here treats a statement in it as true, and a turn without reasoning is reported as such, not as a clean turn.
+
+**Contents**
+
+- **class `ReasoningState`** *(enum; bases: StrEnum)* - What the record holds for a turn: reported, opaque, not recorded, body missing, body altered, or pruned (retention removed it and the ledger records the removal).
+  - members: `REPORTED`, `OPAQUE`, `NOT_RECORDED`, `BODY_MISSING`, `BODY_ALTERED`, `PRUNED`
+- **class `TurnReasoning`** *(pydantic model; bases: StrictModel)* - One turn: its state, the digest of the stored body, the provider field, the length in characters, the tokens counted, the number of withheld blocks, the text (unless left out) and a note. · *Instantiated by:* `developer_tools/reasoning_trace.py::_turn_reasoning`
+  - fields: `turn`, `state`, `sha256`, `provider_field`, `chars`, `tokens`, `withheld_blocks`, `text`, `excerpt`, `note`
+- **class `ReasoningReport`** *(pydantic model; bases: StrictModel)* - The turns asked for, how many carry recorded reasoning and a one-line summary. · *Instantiated by:* `developer_tools/reasoning_trace.py::show_reasoning`
+  - fields: `schema_version`, `run_id`, `turns`, `recorded_turns`, `summary`
+- `show_reasoning(run_root: Path, run_id: str, *, turn: int | None=None, include_text: bool=True) -> ReasoningReport` - The reasoning recorded for a run or for one turn of it; bodies are loaded through the store, which refuses one that no longer hashes to its name.
+- `_turn_reasoning(store: ModelTurnStore, envelope: ModelTurnEnvelope, include_text: bool) -> TurnReasoning` - The state and content of one envelope's reasoning. · *Called by:* `developer_tools/reasoning_trace.py::locate_text`, `developer_tools/reasoning_trace.py::show_reasoning`
+- `_report_summary(run_id: str, turn: int | None, turns: list[TurnReasoning], held: int) -> str` - `Run "<id>": <n> of <m> turn(s) carry recorded reasoning.`, or says no turn was recorded.
+- **class `TextVenue`** *(enum; bases: StrEnum)* - Where a text occurs: in what the model was shown, in its reasoning or in its answer.
+  - members: `SHOWN`, `REASONED`, `ANSWERED`
+- **class `TextHit`** *(pydantic model; bases: StrictModel)* - One occurrence: the turn, the venue, where in it (a request key, `observations/<call id>(<tool>)`, `reasoning` or `turn`) and an excerpt around it. · *Instantiated by:* `developer_tools/reasoning_trace.py::_text_hits`
+  - fields: `turn`, `venue`, `where`, `excerpt`
+- **class `TextOriginVerdict`** *(enum; bases: StrEnum)* - `shown-first`, `introduced-by-model` or `not-found`.
+  - members: `SHOWN_FIRST`, `INTRODUCED_BY_MODEL`, `NOT_FOUND`
+- **class `TextOrigin`** *(pydantic model; bases: StrictModel)* - Where a text first entered the run: the verdict, whether it is `complete`, the first hit, up to 50 hits, the turns with no recorded reasoning and a summary. · *Instantiated by:* `developer_tools/reasoning_trace.py::locate_text`
+  - fields: `schema_version`, `run_id`, `needle`, `verdict`, `complete`, `first`, `hits`, `turns_without_reasoning`, `summary`
+- `locate_text(run_root: Path, run_id: str, needle: str) -> TextOrigin` - Finds where the text first occurs in what the model was shown, reasoned and answered, turn by turn; an empty text raises `ValueError("locate_text needs a non-empty text to look for.")`.
+- `_verdict(first: TextHit | None) -> TextOriginVerdict` - Not found with no hit, shown-first when the first hit is a request, otherwise introduced by the model.
+- `_request_hits(store: ModelTurnStore, envelope: ModelTurnEnvelope, needle: str) -> list[TextHit]` - The occurrences in a recorded request, one part at a time, observations by call id; none when the request cannot be loaded.
+- `_observation_label(item: Any) -> str` - `<call id>(<tool>)` for an observation, `?` when it has no call id.
+- `_answer_hits(store: ModelTurnStore, envelope: ModelTurnEnvelope, needle: str) -> list[TextHit]` - The occurrences in the turn the model returned; none when the response cannot be loaded.
+- `_text_hits(turn: int, venue: TextVenue, where: str, value: Any, needle: str) -> list[TextHit]` - The first occurrence of the text in a value (its canonical JSON when it is not a string), with an excerpt of 240 characters around it.
+- `_origin_summary(run_id: str, needle: str, verdict: TextOriginVerdict, first: TextHit | None, unreasoned: list[int]) -> str` - One sentence naming the turn and place of the first occurrence, with the turns before it that have no recorded reasoning.
+- **class `ReasoningRef`** *(pydantic model; bases: StrictModel)* - A bounded pointer to one turn's reasoning to sit beside a finding: the turn, its state, the digest, length and tokens of the whole, an excerpt of at most 400 characters, why that excerpt was chosen (`mentions` or `opening`), whether anything chosen was left out, and a note. · *Instantiated by:* `developer_tools/reasoning_trace.py::ReasoningLookup.for_turn`
+  - fields: `turn`, `state`, `sha256`, `chars`, `tokens`, `excerpt`, `excerpt_basis`, `truncated`, `note`
+- `excerpt_of(text: str, terms: Sequence[str], budget: int=400) -> tuple[str, Literal['mentions', 'opening'], bool]` - The sentences of a reasoning that contain any of the terms, in order and joined with ` … ` up to the budget, else its opening; the first sentence is clipped when it alone exceeds the budget. The last value says whether anything chosen was left out. No model is involved.
+- **class `ReasoningLookup`** *(class)* - Reads the reasoning of a run root's recorded turns for the reports that cite it. Nothing is read until asked, a run is read once, and a run with no recorded turn yields nothing, so a report built without recording carries no empty references. `cited` counts the references made. · *Instantiated by:* `developer_tools/attribute_failure.py::attribute_failure`, `developer_tools/attribute_root_cause.py::attribute_root_cause`, `developer_tools/decision_trace.py::_with_reasoning`, `developer_tools/requirement_trace.py::_with_reasoning`
+  - `ReasoningLookup.__init__(self, run_root: Path) -> None` - Binds the run root; reads nothing.
+  - `ReasoningLookup.for_turn(self, run_id: str, turn: int | None, terms: Sequence[str]=(), budget: int=400) -> ReasoningRef | None` - The reference for a turn of a run, or None when the turn is None or was not recorded.
+  - `ReasoningLookup.for_call(self, run_id: str, call_id: str | None, terms: Sequence[str]=(), budget: int=400) -> ReasoningRef | None` - The reference for the turn that issued a call, or None when no recorded turn did.
+  - `ReasoningLookup.has_record(self, run_id: str) -> bool` - Whether any model turn of the run was recorded.
+  - `ReasoningLookup._reader(self) -> ModelTurnStore` - The read-only store, opened once.
+  - `ReasoningLookup._pruned(self, run_id: str) -> dict[int, ReasoningPruned]` - The reasoning bodies retention removed from a run, read once; empty when the ledger cannot be read.
+  - `ReasoningLookup._envelopes(self, run_id: str) -> dict[int, ModelTurnEnvelope]` - A run's envelopes by turn, read once; empty when the ledger cannot be read.
+  - `ReasoningLookup._call_turns(self, run_id: str) -> dict[str, int]` - The turn that issued each call id, built once from the recorded responses; the first turn wins and a response that cannot be loaded is skipped.
+- `_call_ids(turn: Any) -> list[str]` - The ids of the calls in a recorded turn: its one call or its batch.
+
+---
+
 ### `developer_tools/replay_repair.py` - would one change at one turn have made the final state pass, by running the record again
 
-*319 lines · depends on: `agent/model.py`, `agent/model_replay.py`, `agent/verification.py`, `developer_tools/state_repair.py`, `foundations/contracts.py`, `foundations/proportions.py`, `tools/artifacts.py`, `tools/policy.py`, `tools/registry.py` · used by: nothing in the package; it is a library entry point · re-exported from `developer_tools`*
+*477 lines · depends on: `agent/model.py`, `agent/model_recording.py`, `agent/model_replay.py`, `agent/verification.py`, `developer_tools/state_repair.py`, `foundations/contracts.py`, `foundations/proportions.py`, `tools/artifacts.py`, `tools/policy.py`, `tools/registry.py` · used by: `developer_tools/cli.py` · re-exported from `developer_tools`*
 
 **Role in the workflow.** State-level restoration answers only when no model wrote after reading the replaced version. When one did, the run has to be run again. This module replays a recorded run to a cut, makes one change there and lets a live model continue, and runs the same replay without the change.
 
-**Algorithms & invariants.** Turns before the cut come from the record and the tools run again in a fresh workspace; a request that differs from the recorded one ends that replay as diverged. The unchanged arm must reproduce the failure or nothing is concluded. A change is `sufficient` when the Newcombe interval of the difference excludes zero and the changed arm clears the bar. The result says the change flips the outcome in these replays, not that it was the only cause.
+**Algorithms & invariants.** Turns before the cut come from the record and, when the journal allows, so do the tool results, so nothing a tool reads from outside can differ; at the cut the workspace is rebuilt from the original's versions and the change is made. A request that differs from the recorded one ends that replay as diverged. The unchanged arm must reproduce the failure or nothing is concluded. A change is `sufficient` when the Newcombe interval of the difference excludes zero and the changed arm clears the bar. The result says the change flips the outcome in these replays, not that it was the only cause.
 
 **Contents**
 
 - **class `ReplayArm`** *(pydantic model; bases: StrictModel)* - The outcome of one set of replays: runs, passed, failed, undecided and diverged counts, the pass rate and its Wilson interval.
   - fields: `label`, `runs`, `passed`, `failed`, `undecided`, `diverged`, `rate`, `lower`, `upper`
-- **class `ReplayRepairReport`** *(pydantic model; bases: StrictModel)* - The status, the reasons, both arms and the Newcombe difference of the pass rates.
-  - fields: `schema_version`, `run_id`, `cut`, `status`, `reasons`, `control`, `treated`, `difference`, `difference_lower`, `difference_upper`, `summary`
+- **class `ReplayRepairReport`** *(pydantic model; bases: StrictModel)* - The status, the reasons and notes, whether tool results were served from the journal, how many request differences the stability rules ignored, both arms and the Newcombe difference of the pass rates.
+  - fields: `schema_version`, `run_id`, `cut`, `status`, `reasons`, `notes`, `tools_served`, `ignored_differences`, `control`, `treated`, `difference`, `difference_lower`, `difference_upper`, `summary`
 - **class `RestoreArtifact`** *(class)* - A change put in the replay workspace at the cut: `content` written at `path` as a new version.
   - `RestoreArtifact.__init__(self, workspace_of: Callable[[Path], Path], path: str, content: bytes) -> None` - Keeps where the workspace is, the path and the content.
   - `RestoreArtifact.__call__(self, root: Path) -> None` - Writes the content as a version marked as a replay intervention.
+- **class `ReplayPlan`** *(dataclass)* - What a caller supplies to replay a run: how to run the task, which model continues it, the gate on the final state, where a replay's workspace is, the change to try and any side-effect classes for custom tools. The `assess-replay-repair` command loads one by name and runs the code it names.
+  - fields: `runner`, `live_model`, `gate`, `workspace_of`, `intervene`, `side_effects`
 - `restoration_from(workspace: Path, repair: StateRepair, workspace_of: Callable[[Path], Path]) -> RestoreArtifact` - The change that puts back version `with_sequence` of a state repair's path, read from the original workspace.
 - `turn_of_call(recorded: list[RecordedTurn], call_id: str) -> int | None` - The turn whose response made a call, so a change can be cut in just before it.
-- `assess_replay_repair(run_root: Path, run_id: str, *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, intervene: Intervention, cut: int, fidelity: FidelityRepo...` - Runs the record with and without a change at a cut and compares how often each passes the gate. Refused when the fidelity report is missing or failed, when the cut is outside the record, or when turns before the cut called process or destructive tools and `allow_effects` is not set. Status `sufficient` needs the unchanged arm to fail and the changed arm to pass clearly more often, `not-sufficient` that the changed arm's interval stays under the bar, anything else `unknown`.
+- `materialize_workspace(source: Path, target: Path, run_id: str, call_ids: frozenset[str]) -> int` - Writes into a fresh workspace every version the named calls of a run wrote in the original, in the order they were written and with their original manifests, so it holds what the run had written by the cut. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
+- `assess_replay_repair(run_root: Path, run_id: str, *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, intervene: Intervention, cut: int, fidelity: FidelityRepo...` - Runs the record with and without a change at a cut and compares how often each passes the gate. Tool results before the cut are served from the journal when a source workspace and a workspace location are given, the runner passing `model.wrap_executor` to the task runner. Refused when the fidelity report is missing or failed, when the cut is outside the record, or when turns before the cut called process or destructive tools and `allow_effects` is not set. Status `sufficient` needs the unchanged arm to fail and the changed arm to pass clearly more often, `not-sufficient` that the changed arm's interval stays under the bar, anything else `unknown`. · *Called by:* `developer_tools/cli.py::_assess_replay_repair`
+- **class `_Setup`** *(dataclass)* - What every replay of one assessment shares.
+  - fields: `recorded`, `cut`, `live_model`, `runner`, `gate`, `calls`, `stability`, `redaction`, `materialize`
+- `_calls_to_serve(run_root: Path, run_id: str, recorded: list[RecordedTurn], cut: int, source_workspace: Path | None, workspace_of: Callable[[Path], Path] | None, notes: list[str]) -> ...` - The journaled calls to serve before the cut, or None with a note on why the tools will run again. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
 - `_refusal(recorded: list[RecordedTurn], cut: int, fidelity: FidelityReport | None, allow_effects: bool, side_effects: Mapping[str, SideEffectClass] | None) -> str | None` - Why a replay should not be run, or None. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
-- `_tools_called(item: RecordedTurn) -> list[str]` - The tools a recorded turn called. · *Called by:* `developer_tools/replay_repair.py::_refusal`
-- `_arm(label: str, base: Path, repeats: int, recorded: list[RecordedTurn], cut: int, live_model: Callable[[], AgentModel], runner: ReplayRunner, gate: StateGate, intervene: ...` - Runs one arm: for each repeat a fresh directory, a cut-point model with or without the change, the caller's runner, then the gate on the final artifacts; a replay that was shown a different request counts as diverged. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
+- `_calls(item: RecordedTurn) -> list[dict[str, object]]` - The calls a recorded turn made. · *Called by:* `developer_tools/replay_repair.py::_refusal`, `developer_tools/replay_repair.py::turn_of_call`, `developer_tools/replay_repair.py::assess_replay_repair`
+- `_arm(label: str, base: Path, repeats: int, setup: _Setup, intervene: Intervention | None) -> tuple[ReplayArm, int]` - Runs one arm: for each repeat a fresh directory, a cut-point model with or without the change, the caller's runner, then the gate on the final artifacts; a replay that diverged counts as no success. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
+- `_at_cut(root: Path, materialize: Callable[[Path], int] | None, intervene: Intervention | None) -> Callable[[], None]` - What runs when the replay leaves the record: rebuild the workspace, then make the change. · *Called by:* `developer_tools/replay_repair.py::_arm`
+  - `_at_cut.act() -> None` - The function the cut point model calls.
 - `_final_state(workspace: Path) -> dict[str, bytes]` - The latest bytes of every artifact in a workspace. · *Called by:* `developer_tools/replay_repair.py::_arm`
 - `_status(result: VerificationDecision | VerificationStatus | bool) -> VerificationStatus` - A gate's answer as a status. · *Called by:* `developer_tools/replay_repair.py::_arm`
-- `_conclude(run_id: str, cut: int, control: ReplayArm, treated: ReplayArm, threshold: float, max_control_success: float) -> ReplayRepairReport` - Turns the two arms into a status: an unchanged arm that passes too often reproduces no failure; otherwise the difference interval and the bar decide. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
-- `_undecided(run_id: str, cut: int, reasons: list[str]) -> ReplayRepairReport` - A report for a replay that was not run. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
-- `_report(run_id: str, cut: int, status: RepairStatus, reasons: list[str], control: ReplayArm | None, treated: ReplayArm | None, difference: tuple[float, float, float] | None=N...` - Builds the report and its summary sentence. · *Called by:* `developer_tools/replay_repair.py::_conclude`
+- `_conclude(run_id: str, cut: int, control: ReplayArm, treated: ReplayArm, threshold: float, max_control_success: float, notes: list[str], tools_served: bool, ignored: int) -> Re...` - Turns the two arms into a status: an unchanged arm that passes too often reproduces no failure; otherwise the difference interval and the bar decide. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
+- `_report(run_id: str, cut: int, status: RepairStatus, reasons: list[str], notes: list[str], tools_served: bool, ignored: int, control: ReplayArm | None=None, treated: ReplayAr...` - Builds the report and its summary sentence. · *Called by:* `developer_tools/replay_repair.py::_conclude`, `developer_tools/replay_repair.py::assess_replay_repair`
 
 ---
 
@@ -620,12 +984,14 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
   - `_AtomChecker._target(self, target: str) -> VerificationStatus` - A requirement is counted as covered and tested with its predicate (fail when it rejects the atom, undetermined when none is registered); a declared assumption adds the atom to its scope; anything else is a violation.
   - `_AtomChecker._observations(self, entry: AtomSupport) -> list[VerificationStatus]` - A cited handle the journal lacks is a violation, so is one recorded at or after the write that produced the atom; one whose record holds the atom's text is a pass and one that does not leaves the atom undetermined.
 - `discover_open_questions(report: RequirementReport) -> list[ProposedItem]` - Offers an open question (source `discovered`, gap class `undeclared-choice`) for each atom of a report that was declared to serve nothing or never declared, once per text and at most 50: the output states something the request does not ask for, and a person decides whether it is a requirement, a choice to declare or something to remove.
+- `_gate_problems(frozen: FrozenCatalog, records: Sequence[VerificationRecord]) -> list[RequirementProblem]` - For each requirement that names a discharging gate, looks at the last verdict recorded under that gate or verifier: none gives `GATE_NOT_RUN` (FAIL), `unknown` gives `GATE_UNDECIDED` (UNKNOWN), anything but `pass` gives `GATE_FAILED` (FAIL), each with the gate, the reference and the reason; requirements without a gate are skipped.
+- `_with_reasoning(report: RequirementReport, context: _Context, run_root: Path) -> RequirementReport` - The report with the reasoning of the turn that issued the writing call of each problem, and of the turn that declared the support of each atom (failing atoms first), at most `MAX_REFS_PER_REPORT` in all; a note says it enters no verdict.
 
 ---
 
 ### `developer_tools/state_repair.py` - would restoring an earlier version have made the final state pass
 
-*422 lines · depends on: `agent/verification.py`, `developer_tools/attribute_defect.py`, `developer_tools/attribute_lineage.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `tools/artifacts.py` · used by: `developer_tools/cli.py` · re-exported from `developer_tools`*
+*424 lines · depends on: `agent/verification.py`, `developer_tools/attribute_defect.py`, `developer_tools/attribute_lineage.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `tools/artifacts.py` · used by: `developer_tools/cli.py` · re-exported from `developer_tools`*
 
 **Role in the workflow.** A defect search says which write introduced a defect. This module asks the counterfactual at state level: had that write been an earlier version, would the host's gate pass on the final state? It answers by replaying the journal, with no model and no tool run. `sufficient` means this restoration is enough for the gate on this record, not that the write was the only cause.
 
@@ -645,7 +1011,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
   - fields: `schema_version`, `run_id`, `scope`, `control`, `control_reason`, `candidates`, `skipped`, `outcomes`, `outcomes_omitted`, `minimal_sufficient`, `gate_evaluations`, `summary`
 - **class `_Cannot`** *(class; bases: Exception)* - Raised inside replay when a later write cannot be redone; carries the reason.
   - `_Cannot.__init__(self, reason: str) -> None` - Stores the reason.
-- `assess_state_repairs(run_root: Path, workspace: Path, run_id: str, gate: StateGate, *, repairs: Sequence[StateRepair] | None=None, is_defective: DefectCheck | None=None, max_size: int=2) ...` - Restores earlier versions in place of the write that introduced a defect, replays the journaled later writes of the same path, and runs the host's gate on the resulting final state. Sets of one are tried first; a pair of distinct paths is tried only when neither member is sufficient alone. `sufficient` and `not-sufficient` are exact only when the replay reproduces every recorded later version and no model-written output followed a read of the replaced version; otherwise the answer is `unknown` and says why. Reads only. · *Called by:* `developer_tools/cli.py::_assess_repairs`
+- `assess_state_repairs(run_root: Path, workspace: Path, run_id: str, gate: StateGate, *, repairs: Sequence[StateRepair] | None=None, is_defective: DefectCheck | None=None, max_size: int=2) ...` - Restores earlier versions in place of the write that introduced a defect, replays the journaled later writes of the same path, and runs the host's gate on the resulting final state. Sets of one are tried first; a pair of distinct paths is tried only when neither member is sufficient alone. `sufficient` and `not-sufficient` are exact only when the replay reproduces every recorded later version and no model-written output followed a read of the replaced version; otherwise the answer is `unknown` and says why. Reads only. · *Called by:* `developer_tools/cli.py::_assess_repairs` Several versions of one path are tried as alternatives, never together; a pair is two different paths.
 - **class `_World`** *(class)* - The artifact store and journal with every run's entries and a call index.
   - `_World.__init__(self, store: ArtifactStore, journal: FileToolResultJournal) -> None` - Loads every run's journal entries and indexes calls by run and call id.
   - `_World.final_state(self) -> dict[str, bytes]` - The latest bytes of every path.
@@ -721,8 +1087,89 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_registered(version: ArtifactVersion, run: str | None) -> TraceSource` - The source for a version written outside any tool call.
 - `_trace_result(target: str, version: ArtifactVersion, walker: _Walker) -> ArtifactTrace` - Assembles the `ArtifactTrace` with its levels ordered by depth and a summary sentence.
 - `_report_summary(ok: bool, intact: bool, problems: list[TraceProblem], deliverables: list[DeliverableTrace], runs: int) -> str` - One sentence stating whether the runs are traceable and, when not, which conditions failed.
+  - `_Walker._shown(self, run: str, turn: int | None) -> frozenset[str] | None` - The tool calls whose results the request of a model turn showed, read once per run through `shown_by_turn` and cached; None when the turn is unknown or the run's model turns were not recorded.
+- `shown_by_turn(run_root: Path, run_id: str) -> dict[int, frozenset[str]] | None` - For each recorded model turn of a run, the tool calls whose results its request showed; None when the run's model turns were not recorded or a request body is gone.
 
 ---
+
+### `developer_tools/trail.py` - read TRAIL traces, judge spans with a model and score the judgements
+
+*355 lines · depends on: `agent/model_recording.py`, `foundations/contracts.py`, `memory/context_projection.py`, `developer_tools/attribute_lineage.py`, `developer_tools/decision_records.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** TRAIL annotates the errors in agent traces, each at the span where it occurs and under a category. This module reads those traces and annotations, flattening the nested spans, turns a recorded run into the same kind of trace so one judge can read both, asks a model the host supplies about each span in turn, and scores what it found with location accuracy, joint accuracy and category-weighted F1. `nailong-agent-sdk-dev judge-trail` and `score-trail` run it from files.
+
+**Algorithms & invariants.** The categories are not built in: the judge is given the list and the scorer takes them from the annotations, so the module holds whatever taxonomy the data uses. The judge sees each span with the ones before it and must answer with a JSON object of errors; an answer that is not that, or that names a category it was not offered, is a failure of that span, counted and reported, never read loosely. Location accuracy is the share of annotated locations a prediction also names; joint accuracy needs the category to match too; category F1 compares the set of categories predicted with the set annotated per trace and weights each by how many traces annotate it. These are this module's reading of the published metrics, not the benchmark's scorer, so a number from it is not comparable with a published one until the two are run on the same traces. The attribute names a tool span carries are read as given and nothing depends on them. A run's spans are the turns and journaled calls in order, with each span's parent the one before it, which is not the nesting an instrumented run would have.
+
+**Contents**
+
+- `MAX_SPAN_CHARS` is `6000`.
+- `JUDGE_SCHEMA` is the JSON shape a judge is asked to answer in.
+- **class `TrailSpan`** *(pydantic model; bases: StrictModel)* - One span of a trace, flattened out of the tree it was nested in. · *Instantiated by:* `developer_tools/trail.py::load_trace`
+  - fields: `span_id`, `parent_id`, `name`, `attributes`, `start`
+- **class `TrailTrace`** *(pydantic model; bases: StrictModel)* - One trace as a list of spans in the order a depth-first walk reached them. · *Instantiated by:* `developer_tools/trail.py::load_trace`
+  - fields: `trace_id`, `spans`
+- **class `TrailError`** *(pydantic model; bases: StrictModel)* - One annotated error: the span it is in and the category it belongs to. · *Instantiated by:* `developer_tools/trail.py::load_annotation`
+  - fields: `location`, `category`, `evidence`
+- **class `TrailAnnotation`** *(pydantic model; bases: StrictModel)* - The errors annotators found in one trace. · *Instantiated by:* `developer_tools/trail.py::load_annotation`
+  - fields: `trace_id`, `errors`
+- **class `JudgeFailure`** *(pydantic model; bases: StrictModel)* - A span whose answer could not be read, named so it is counted rather than guessed. · *Instantiated by:* `developer_tools/trail.py::judge_trace`
+  - fields: `span_id`, `detail`
+- **class `TrailPrediction`** *(pydantic model; bases: StrictModel)* - What a judge found in one trace, and the spans it could not answer for. · *Instantiated by:* `developer_tools/trail.py::judge_trace`
+  - fields: `trace_id`, `errors`, `failures`
+- **class `CategoryScore`** *(pydantic model; bases: StrictModel)* - Precision, recall and F1 of one category, over the traces scored. · *Instantiated by:* `developer_tools/trail.py::_category`
+  - fields: `category`, `support`, `true_positives`, `false_positives`, `false_negatives`, `f1`
+- **class `TrailScore`** *(pydantic model; bases: StrictModel)* - The metrics over a set of traces; a rate is None when its denominator is empty. · *Instantiated by:* `developer_tools/trail.py::score_trail`
+  - fields: `traces`, `unannotated_predictions`, `gold_errors`, `predicted_errors`, `location_accuracy`, `joint_accuracy`, `category_f1_weighted`, `by_category`, `judge_failures`
+- `load_trace(source: Path | Mapping[str, Any]) -> TrailTrace` - Reads a trace file, or a parsed trace, whose spans may be nested under `child_spans`; a missing id or a repeated one raises `ValueError` naming it. · *Called by:* `developer_tools/cli.py::_judge_trail`
+  - `load_trace.walk(node: object, parent: str | None) -> None` - Adds a span and then its children, each with its parent's id.
+- `load_annotation(source: Path | Mapping[str, Any]) -> TrailAnnotation` - Reads an annotation file, or a parsed one, naming the errors of one trace. · *Called by:* `developer_tools/cli.py::_score_trail`
+- `run_trace(run_root: Path, run_id: str) -> TrailTrace` - A run's model turns and tool calls as spans, so a judge can read them as it reads a trace. · *Called by:* `developer_tools/cli.py::_judge_trail`
+- `judge_trace(trace: TrailTrace, ask: Callable[[str], str], categories: Sequence[str]) -> TrailPrediction` - Asks a model about each span in turn, with the spans before it as context, and records an unreadable answer as a failure of that span. · *Called by:* `developer_tools/cli.py::_judge_trail`
+- `score_trail(gold: Sequence[TrailAnnotation], predicted: Sequence[TrailPrediction]) -> TrailScore` - Location accuracy, joint accuracy and category-weighted F1 over the annotated traces. · *Called by:* `developer_tools/cli.py::_score_trail`
+- `_category(name: str, counts: Mapping[str, int]) -> CategoryScore` - Precision-recall F1 of one category from its counts, 0 when it has none. · *Called by:* `developer_tools/trail.py::score_trail`
+- `_prompt(trace: TrailTrace, position: int, categories: Sequence[str]) -> str` - The prompt for one span: the categories, the spans before it and the span to check. · *Called by:* `developer_tools/trail.py::judge_trace`
+- `_line(span: TrailSpan) -> str` - One span as a line, its attributes cut at `MAX_SPAN_CHARS`. · *Called by:* `developer_tools/trail.py::_prompt`
+- `_parse_answer(span_id: str, answer: str, allowed: set[str]) -> list[TrailError]` - Reads one answer as the JSON object the prompt asks for and raises `ValueError` naming what is wrong with it. · *Called by:* `developer_tools/trail.py::judge_trace`
+- `_mapping(source: Path | Mapping[str, Any], what: str) -> Mapping[str, Any]` - A parsed object, or the JSON object in a file; anything else raises `ValueError` naming the file. · *Called by:* `developer_tools/trail.py::load_trace`
+- `_framework_spans(run_root: Path, run_id: str) -> list[TrailSpan]` - The observed framework runs of a run as spans with their real parents, a parent that was not recorded becoming a root. · *Called by:* `developer_tools/trail.py::run_trace`
+
+### `developer_tools/typed_values.py` - read values as typed, normalised values and say whether a number follows from the given ones
+
+*323 lines · depends on: `foundations/contracts.py` · used by: `developer_tools/assumption_audit.py`, `developer_tools/__init__.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** The deterministic extractor of the assumption audit asks whether a value in an output was given to the agent. Comparing the text of the two misses a value written another way and flags a total the agent worked out. This module reads values as what they are: an amount of money, a percentage, a plain number, a date, an address, an email address or quoted text, each with a canonical form, the digits as written, the precision of its last digit and the name it sits under. It also builds the set of numbers that follow from the given ones in one step, so a number can be asked whether it was computed.
+
+**Algorithms & invariants.** Two spellings have one `key` (`kind:canonical`) when they are the same value: `$1,200`, `1200 USD` and `1.2k USD` are `money:USD 1200`; `12%` and `12 percent` are `percent:12`; `March 3, 2026`, `3rd March 2026` and `2026-03-03` are `date:2026-03-03`; an address is compared with its scheme and host in lower case and without trailing punctuation or slash. A date with a slash is not read, because day-first and month-first differ, and an impossible date is not a date. A number inside a date, address or email address is not read again as a number, and a quoted copy of an address is not a second value. A scale letter counts only when attached (`3k`, `3M`, `3bn`), because `3m` may be metres or minutes. `ValueClosure` holds, for the pool of given numbers (a percentage also gives its fraction), each number as it is and as a percentage or fraction, and every sum, difference, product, ratio, ratio as a percentage and percentage of two, the sum and mean of three or four (up to 12 numbers), the sum and mean of all, and the counts of items it was told. A number is explained when one of them is within half a unit of its last written digit. Pairs use up to 40 numbers, and `truncated` says when the pool was longer than 12. A value that is explained by chance (more given numbers means more values some combination lands on) is not an assumption, but it is not proved to be a computation either, so an explanation is a reason to look less closely.
+
+**Contents**
+
+- `MAX_PAIR_POOL` is `40`, `MAX_SUBSET_POOL` is `12` and `MAX_SUBSET_SIZE` is `4`.
+- **class `ValueKind`** *(enum; bases: StrEnum)* - What a value is, which decides how two spellings of it are compared: number, money, percent, date, url, email or text.
+  - members: `NUMBER`, `MONEY`, `PERCENT`, `DATE`, `URL`, `EMAIL`, `TEXT`
+- **class `TypedValue`** *(pydantic model; bases: StrictModel)* - One value as written and as normalised. · *Instantiated by:* `developer_tools/typed_values.py::extract_values`
+  - fields: `kind`, `raw`, `canonical`, `slot`, `amount`, `quantum`
+  - `TypedValue.key(self) -> str` *(property)* - `kind:canonical`, the same for two spellings of one value.
+- `extract_values(text: str, *, slot: str | None=None, numbers: bool=True) -> list[TypedValue]` - The typed values in a text, each once; numbers only with `numbers`. · *Called by:* `developer_tools/assumption_audit.py::RuleExtractor.extract`
+- `slot_of(atom_id: str) -> str | None` - The last key of a JSON pointer atom id, else nothing. · *Called by:* `developer_tools/assumption_audit.py::RuleExtractor.extract`
+- `normalise_url(raw: str) -> str` - The address with scheme and host in lower case and no trailing punctuation or slash. · *Called by:* `developer_tools/typed_values.py::_text_value`
+- **class `Derivation`** *(pydantic model; bases: StrictModel)* - How a number follows from the given ones: the result, the operation and the operands. · *Instantiated by:* `developer_tools/typed_values.py::ValueClosure.explain`
+  - fields: `result`, `operation`, `operands`
+  - `Derivation.__str__(self) -> str` - `result = operation of operands`.
+- **class `ValueClosure`** *(class)* - The numbers that follow from a set of given numbers in one step. · *Instantiated by:* `developer_tools/typed_values.py::closure_of`
+  - `ValueClosure.__init__(self, given: Iterable[Decimal], counts: Iterable[int]=()) -> None` - Builds the table of derived values from the pool, sorted so a value can be looked up within a tolerance.
+  - `ValueClosure.explain(self, value: Decimal, quantum: Decimal) -> Derivation | None` - A derivation of the value within half a quantum, or None. · *Called by:* `developer_tools/assumption_audit.py::RuleExtractor._unexplained.explained`
+  - `ValueClosure._add(self, value: Decimal, operation: str, picks: tuple[int, ...]) -> None` - Adds one derived value.
+  - `ValueClosure._build(self) -> None` - Adds the values of every operation over the pool.
+- `closure_of(given: Sequence[TypedValue], counts: Iterable[int]=()) -> ValueClosure` - The closure over the numbers among `given`. · *Called by:* `developer_tools/assumption_audit.py::RuleExtractor._unexplained`
+- `_plain(value: Decimal) -> str` - A decimal without an exponent or trailing zeros. · *Called by:* `developer_tools/typed_values.py::ValueClosure.explain`
+- `_divide(a: Decimal, b: Decimal) -> Decimal | None` - The quotient, or None when it is undefined. · *Called by:* `developer_tools/typed_values.py::ValueClosure._build`
+- `_blank(text: str, start: int, end: int) -> str` - The text with a span replaced by spaces, so later matches keep their positions. · *Called by:* `developer_tools/typed_values.py::extract_values`
+- `_label(text: str, start: int, slot: str | None) -> str | None` - The name a value sits under: the given slot, else the words before a `label:` or `label=`. · *Called by:* `developer_tools/typed_values.py::extract_values`
+- `_text_value(kind: ValueKind, raw: str, slot: str | None) -> TypedValue` - An address, email address or quoted text with its canonical form. · *Called by:* `developer_tools/typed_values.py::extract_values`
+- `_dates(text: str) -> list[tuple[date, int, int]]` - The ISO, month-first and day-first dates of a text with their spans. · *Called by:* `developer_tools/typed_values.py::extract_values`
+- `_month(name: str) -> str` - The month number of a full or three-letter name. · *Called by:* `developer_tools/typed_values.py::_dates`
+- `_calendar(year: str, month: str, day: str) -> date | None` - The date, or None when there is no such day. · *Called by:* `developer_tools/typed_values.py::_dates`
+- `_number(match: re.Match[str], slot: str | None) -> TypedValue | None` - A number, amount of money or percentage with its scale applied and the precision of its last written digit. · *Called by:* `developer_tools/typed_values.py::extract_values`
 
 ### `developer_tools/validate.py` - contract-file validation
 

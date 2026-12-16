@@ -42,6 +42,10 @@ PYTHON_ONLY_CAPABILITIES: Mapping[str, str] = {
         "the reason kept with an advance approval is written by the host process that makes it"
     ),
     "tool_executor": "a tool executor is an object in the host process",
+    "tool_executor_wrapper": (
+        "a tool executor wrapper is a function in the host process; replay serves recorded tool "
+        "results through one"
+    ),
     "transport": "a transport is an object in the host process",
     "streaming_transport": "a transport is an object in the host process",
     "sub_agents": (

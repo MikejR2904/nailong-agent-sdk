@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ..foundations.contracts import StrictModel
 from .policy import SideEffectClass
@@ -28,6 +28,7 @@ DECISION_CAPABILITY = "decisions.declare"
 DECISION_NOT_DECLARED = "DECISION_NOT_DECLARED"
 DECISION_DIFFERS = "DECISION_DIFFERS_FROM_DECLARED"
 MAX_BASIS = 16
+MAX_ALTERNATIVES = 8
 MAX_TEXT_CHARS = 2_000
 MAX_ID_CHARS = 200
 ID_PATTERN = r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
@@ -68,11 +69,26 @@ class DecisionExpectation(StrictModel):
 
 
 class DecisionAssumption(StrictModel):
-    """A choice the request left open that the decision settles, and the question it answers."""
+    """A choice the request left open that the decision settles, and the question it answers.
+
+    ``alternatives`` and ``consequence`` are as in a support declaration: the other values that
+    would also satisfy the request and what differs if one is chosen.
+    """
 
     id: str = Field(pattern=ID_PATTERN)
     resolves: str = Field(pattern=ID_PATTERN)
     text: str = Field(min_length=1, max_length=MAX_TEXT_CHARS)
+    alternatives: list[str] = Field(default_factory=list, max_length=MAX_ALTERNATIVES)
+    consequence: str | None = Field(default=None, min_length=1, max_length=MAX_TEXT_CHARS)
+
+    @field_validator("alternatives")
+    @classmethod
+    def alternatives_are_distinct_texts(cls, value: list[str]) -> list[str]:
+        if any(not item.strip() or len(item) > MAX_TEXT_CHARS for item in value):
+            raise ValueError(f"Each alternative must be 1 to {MAX_TEXT_CHARS} characters of text.")
+        if len(set(value)) != len(value):
+            raise ValueError("The alternatives of an assumption must be distinct.")
+        return value
 
 
 class DecisionDeclaration(StrictModel):

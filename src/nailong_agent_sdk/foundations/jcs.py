@@ -13,11 +13,52 @@ from .hashing import canonical_hash, canonical_json, sha256_hex
 
 CURRENT_SCHEMA_SUFFIX = "-v2"
 _EXPONENT_FORM_ABOVE = 21
+_BASIC_PLANE_END = 0xFFFF
 _EXPONENT_FORM_BELOW = -6
 
 
 def jcs_json(value: Any) -> str:
+    """The RFC 8785 text of a JSON value.
+
+    A value made only of null, booleans, integers, strings, lists and objects with ordinary keys
+    is written by the C JSON encoder, which gives the same bytes: with no floats there is no number
+    to reformat, and keys that stay inside the Basic Multilingual Plane sort the same by code point
+    as by UTF-16 code unit. Anything else, and any string with a lone surrogate, takes the path
+    that follows the RFC rule by rule and says where a value cannot be written.
+    """
+
+    if _is_plain(value):
+        text = json.dumps(
+            value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        )
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:
+            pass
+        else:
+            return text
     return "".join(_emit(value, "$"))
+
+
+def _is_plain(value: Any) -> bool:
+    kind = type(value)
+    if kind is str or kind is int or kind is bool or value is None:
+        return True
+    if kind is dict:
+        for key, item in value.items():
+            if type(key) is not str:
+                return False
+            if not key.isascii() and ord(max(key)) > _BASIC_PLANE_END:
+                return False
+            if not _is_plain(item):
+                return False
+        return True
+    if kind is list or kind is tuple:
+        for item in value:
+            if not _is_plain(item):
+                return False
+        return True
+    return False
 
 
 def jcs_bytes(value: Any) -> bytes:

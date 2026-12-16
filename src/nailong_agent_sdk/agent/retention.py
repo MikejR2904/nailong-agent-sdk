@@ -312,9 +312,13 @@ class RunRetention:
         protected_run_ids: Collection[str] = RESERVED_STREAM_IDS,
         anchor_path: Path | None = None,
         signer: CheckpointSigner | None = None,
+        minimum_age_seconds: float | None = None,
     ) -> None:
         if lock_timeout_seconds <= 0:
             raise ValueError("lock_timeout_seconds must be positive.")
+        if minimum_age_seconds is not None and minimum_age_seconds <= 0:
+            raise ValueError("minimum_age_seconds must be positive when set.")
+        self._minimum_age_seconds = minimum_age_seconds
         self._run_root = run_root.resolve()
         self._telemetry = telemetry
         self._audit_logs = audit_logs
@@ -335,6 +339,15 @@ class RunRetention:
         moment = now or datetime.now(UTC)
         if moment.tzinfo is None:
             raise ValueError("now must be timezone-aware.")
+        floor = self._minimum_age_seconds
+        if floor is not None and policy.older_than_seconds < floor:
+            raise AgentSdkError(
+                "RETENTION_BELOW_MINIMUM",
+                f"The policy prunes runs older than {policy.older_than_seconds:g}s but this run "
+                f"root keeps every run for at least {floor:g}s (minimum_age_seconds), so nothing "
+                "was examined or removed.",
+                {"older_than_seconds": policy.older_than_seconds, "minimum": floor},
+            )
         if dry_run:
             report = self._pass(policy, moment, None)
             return self._reported_anchor(report)

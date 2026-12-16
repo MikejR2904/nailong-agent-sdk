@@ -27,6 +27,7 @@ from ..foundations.identifiers import file_safe_name, require_unique
 from ..foundations.paths import relative_to_base
 from ..mcp.client_types import McpServerConfig, McpStdioServerConfig
 from ..memory.context_projection import ContextProjectionPolicy
+from ..observability.keyring import KeyRing
 from ..observability.telemetry_models import (
     DecisionSource,
     TelemetryActor,
@@ -37,21 +38,32 @@ from ..observability.trace_context import new_trace_id, parse_traceparent
 from ..state.planning import ModelTier, PlanTask
 from ..state.project_state_models import ProjectStateProjectionPolicy
 from ..tools.approval_audit import TelemetryApprovalSink
+from ..tools.approval_plan import ApprovalPlan, PlanDecision, PlanEnforcer, TelemetryPlanSink
 from ..tools.approvals import (
     ApprovalEventKind,
     ApprovalEventSink,
     ApprovalRegistry,
     ApprovalRequest,
     ApprovalStatus,
+    ApproverKeyCheck,
 )
 from ..tools.artifacts import ArtifactStore
 from ..tools.authorization import DEFAULT_APPROVAL_BINDING, ApprovalBinding
 from ..tools.authorization_policy import AuthorizationPolicy, Deriver, EffectivePolicy
 from ..tools.core import DuckDuckGoHtmlClient, core_tool_definitions
 from ..tools.decision_declaration import DECISION_CAPABILITY, DECLARE_DECISION_TOOL
+from ..tools.delegation_receipts import (
+    DELEGATION_ACCEPTED_EVENT,
+    AcceptedChain,
+    DelegationGuard,
+    DelegationReceipt,
+    verify_chain,
+)
+from ..tools.escalation import EscalationPolicy, EscalationScorer
 from ..tools.policy import CapabilityGrant, CapabilityPolicy, SideEffectClass
 from ..tools.registry import HarnessExecutionContext, HarnessToolExecutor, HarnessToolRegistry
 from ..tools.requirement_support import RequirementCatalog, freeze_catalog
+from ..tools.sandbox_profile import SANDBOX_PROFILE_EVENT, SandboxProfile
 from ..tools.supervisor import CommandTemplate, ProcessSupervisor
 from ..tools.tools import (
     InMemoryTaskToolExecutor,
@@ -61,9 +73,18 @@ from ..tools.tools import (
     ToolInvocationContext,
 )
 from .base_agent import AgentWatchdogPolicy, CancellationToken, PostToolHook, PreToolHook
+from .continuity import DEFAULT_HEARTBEAT_SECONDS, Heartbeat, WriteAheadExecutor
 from .definition_digest import definition_digests
 from .model import AgentModel, FailoverAgentModel, ScriptedModel
-from .model_recording import MODEL_TURN_EVENT, ModelTurnStore, record_model_turns
+from .model_recording import (
+    DEFAULT_STABILITY,
+    MODEL_CALL_FAILED_EVENT,
+    MODEL_TURN_EVENT,
+    ModelTurnStore,
+    RedactionRules,
+    StabilityRules,
+    record_model_turns,
+)
 from .openai_compatible import (
     AsyncJsonHttpTransport,
     HttpxAsyncJsonTransport,
@@ -153,10 +174,21 @@ class TaskRunOptions(RuntimeOptions):
     checkpoint_interval_seconds: float | None = Field(default=None, gt=0, le=86_400)
     requirements: RequirementCatalog | None = None
     authorization_policy: AuthorizationPolicy | None = None
+    approval_plan: ApprovalPlan | None = None
+    plan_approval: PlanDecision | None = None
+    escalation_policy: EscalationPolicy | None = None
+    delegation: list[DelegationReceipt] | None = None
     approved_inputs: ApprovedInputs | None = None
     approved_definition_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     decision_requirement: SideEffectClass | None = None
-    record_model_turns: bool = False
+    record_model_turns: bool = True
+    record_reasoning: bool = True
+    recover_from_unknown_tools: bool = False
+    write_ahead_calls: bool = True
+    heartbeat_seconds: float | None = Field(default=DEFAULT_HEARTBEAT_SECONDS, gt=0, le=3_600)
+    sandbox_profile: SandboxProfile | None = None
+    stability_rules: StabilityRules = Field(default_factory=lambda: DEFAULT_STABILITY)
+    redaction: RedactionRules = Field(default_factory=RedactionRules)
 
     @field_validator("traceparent")
     @classmethod
@@ -272,8 +304,12 @@ class AgentTaskRunner:
         streaming_transport: StreamingJsonHttpTransport | None = None,
         authorization_policy: AuthorizationPolicy | None = None,
         authorization_derive: Deriver | None = None,
+        approver_keys: ApproverKeyCheck | None = None,
+        delegation_keys: KeyRing | None = None,
     ) -> None:
         self._services = services
+        self._approver_keys = approver_keys
+        self._delegation_keys = delegation_keys
         self._authorization_policy = authorization_policy
         self._authorization_derive = authorization_derive
         self._allow_process_options = allow_process_options
@@ -347,6 +383,7 @@ class AgentTaskRunner:
         cancellation: CancellationToken | None = None,
         approved_by: DecisionSource | None = None,
         approval_reason: str | None = None,
+        tool_executor_wrapper: Callable[[ToolExecutor], ToolExecutor] | None = None,
     ) -> AgentResult:
         options = options or TaskRunOptions()
         self._require_process_options_allowed(options)
@@ -399,6 +436,13 @@ class AgentTaskRunner:
                 approved_by=approved_by,
                 approval_reason=approval_reason,
             )
+            if tool_executor_wrapper is not None:
+                executor = tool_executor_wrapper(executor)
+            if options.write_ahead_calls:
+                executor = WriteAheadExecutor(
+                    executor,
+                    lambda kind, status, payload: self._emit(kind, context, status, payload),
+                )
             run_definition, verification_gates = self._with_approved_inputs(
                 run_definition, task, options, verification_gates, context
             )
@@ -409,6 +453,12 @@ class AgentTaskRunner:
                     ModelTurnStore(self._services.run_root),
                     task.id,
                     lambda envelope: self._emit(MODEL_TURN_EVENT, context, "recorded", envelope),
+                    stability=options.stability_rules,
+                    redaction=options.redaction,
+                    record_reasoning=options.record_reasoning,
+                    emit_failure=lambda failure: self._emit(
+                        MODEL_CALL_FAILED_EVENT, context, "failed", failure
+                    ),
                 )
             permissions = options.permissions
             self._emit(
@@ -424,6 +474,16 @@ class AgentTaskRunner:
                     "mcp_servers": [server.name for server in options.mcp_servers],
                 },
             )
+            if options.sandbox_profile is not None:
+                self._emit(
+                    SANDBOX_PROFILE_EVENT,
+                    context,
+                    "declared",
+                    {
+                        "profile": options.sandbox_profile.model_dump(mode="json"),
+                        "profile_sha256": options.sandbox_profile.digest,
+                    },
+                )
             self._record_preapprovals(token, task.id, context)
             agent = self._services.create_agent(
                 run_definition,
@@ -431,6 +491,7 @@ class AgentTaskRunner:
                 tool_executor=executor,
                 tool_authorizer=token.authorizer,
                 require_tool_authorization=token.authorizer is not None,
+                recover_from_unknown_tools=options.recover_from_unknown_tools,
                 verification_gates=verification_gates,
                 pre_tool_hooks=pre_tool_hooks,
                 post_tool_hooks=post_tool_hooks,
@@ -471,9 +532,19 @@ class AgentTaskRunner:
                 if options.checkpoint_interval_seconds is not None
                 else None
             )
+            beats = (
+                Heartbeat(
+                    lambda kind, status, payload: self._emit(kind, context, status, payload),
+                    options.heartbeat_seconds,
+                ).start()
+                if options.heartbeat_seconds is not None
+                else None
+            )
             try:
                 result = await agent.run(task, token)
             finally:
+                if beats is not None:
+                    beats.stop()
                 if periodic is not None:
                     periodic.stop()
             self._emit(
@@ -620,11 +691,26 @@ class AgentTaskRunner:
                 "required",
                 {"required_from": options.decision_requirement.value},
             )
+        scorer = (
+            EscalationScorer(options.escalation_policy)
+            if options.escalation_policy is not None
+            else None
+        )
         effective = EffectivePolicy.of(
             self._authorization_policy,
             options.authorization_policy,
             derive=self._authorization_derive,
+            advisor=None if scorer is None else scorer.advise,
         )
+        if scorer is not None and effective is None:
+            raise TaskOptionError(
+                "escalation_policy only raises the class an authorization policy requires: set an "
+                "authorization_policy on the runner or in the options."
+            )
+        enforcer = self._plan_enforcer(options)
+        if enforcer is not None:
+            enforcer.announce(task.id, task.id)
+        guard = self._delegation_guard(options, definition.identity, telemetry_context)
         if effective is not None:
             self._announce_policy(
                 telemetry_context, self._authorization_policy, options.authorization_policy
@@ -689,6 +775,8 @@ class AgentTaskRunner:
             approval_max_age_seconds=permissions.approval_max_age_seconds,
             requirements=options.requirements,
             authorization_policy=effective,
+            approval_plan=enforcer,
+            delegation=guard,
             decision_requirement=options.decision_requirement,
         )
         harness = HarnessToolExecutor(registry, context)
@@ -704,6 +792,54 @@ class AgentTaskRunner:
                 ),
             )
         return definition.model_copy(update={"tools": tools}), executor
+
+    def _delegation_guard(
+        self, options: TaskRunOptions, identity: str, telemetry_context: TelemetryContext
+    ) -> DelegationGuard | None:
+        if not options.delegation:
+            return None
+        if self._delegation_keys is None:
+            raise TaskOptionError(
+                "delegation needs the runner's delegation_keys: the keys of the organisations "
+                "whose receipts it may trust."
+            )
+        verdict = verify_chain(options.delegation, self._delegation_keys)
+        if not verdict.ok:
+            raise TaskOptionError(
+                "The delegation chain does not verify: " + "; ".join(verdict.problems[:3]) + "."
+            )
+        leaf = options.delegation[-1]
+        if leaf.subject != identity:
+            raise TaskOptionError(
+                f'The delegation was granted to "{leaf.subject}", but this agent is "{identity}".'
+            )
+        accepted = AcceptedChain(
+            receipts=list(options.delegation),
+            leaf_sha256=leaf.digest,
+            cross_org_hops=verdict.cross_org_hops,
+        )
+        self._emit(DELEGATION_ACCEPTED_EVENT, telemetry_context, "accepted", accepted.payload())
+        return DelegationGuard(options.delegation, verdict)
+
+    def _plan_enforcer(self, options: TaskRunOptions) -> PlanEnforcer | None:
+        if options.approval_plan is None:
+            if options.plan_approval is not None:
+                raise TaskOptionError("plan_approval is set but approval_plan is not.")
+            return None
+        if options.plan_approval is None:
+            raise TaskOptionError(
+                f'approval_plan "{options.approval_plan.plan_id}" needs plan_approval: the '
+                "decision of the person who approved it."
+            )
+        try:
+            return PlanEnforcer(
+                options.approval_plan,
+                options.plan_approval,
+                approver_keys=self._approver_keys,
+                sink=TelemetryPlanSink(self._services.telemetry),
+            )
+        except ValueError as error:
+            raise TaskOptionError(str(error)) from error
 
     @staticmethod
     def _builtin_definitions(names: Sequence[str]) -> list[ToolDefinition]:

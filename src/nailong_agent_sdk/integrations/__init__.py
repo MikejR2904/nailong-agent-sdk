@@ -55,6 +55,7 @@ from .langgraph import (
     build_langgraph_state_graph,
     langgraph_interrupt_payload,
 )
+from .observer import FrameworkObserver, llm_attributes, llm_result_attributes
 from .receipts import (
     InMemoryInteropReceiptStore,
     InteropReceiptSink,
@@ -63,6 +64,7 @@ from .receipts import (
 
 __all__ = [
     "ExplorationCandidate",
+    "FrameworkObserver",
     "InMemoryJevReceiptStore",
     "InMemoryInteropReceiptStore",
     "InteropFailureMode",
@@ -104,6 +106,8 @@ __all__ = [
     "TypeSafeJevDecisionEvaluator",
     "assert_sanitized_interop_value",
     "build_langgraph_state_graph",
+    "llm_attributes",
+    "llm_result_attributes",
     "langgraph_interrupt_payload",
     "parse_structured_sdk_turn",
 ]

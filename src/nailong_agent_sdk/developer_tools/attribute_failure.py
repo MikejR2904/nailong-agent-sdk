@@ -14,7 +14,13 @@ from pydantic import Field
 from ..foundations.contracts import StrictModel
 from ..observability.audit_log import AuditTranscriptStore
 from ..state.graph import StateGraph
-from .decision_links import DecisionRef, decision_sentence, link_decisions, unlinked_note
+from .decision_links import (
+    DecisionRef,
+    attach_reasoning,
+    decision_sentence,
+    link_decisions,
+    unlinked_note,
+)
 from .diagnose import (
     DiagnosisFinding,
     OpenLedgers,
@@ -23,6 +29,7 @@ from .diagnose import (
     open_ledgers,
     scan_events,
 )
+from .reasoning_trace import ReasoningLookup
 
 ATTRIBUTION_SCHEMA_VERSION = "agent-sdk-failure-attribution-v1"
 MAX_ATTRIBUTED_ROOTS = 50
@@ -91,17 +98,22 @@ class FailureAttribution(StrictModel):
 
 
 def attribute_failure(
-    run_root: Path, run_id: str, *, node_id: str | None = None
+    run_root: Path, run_id: str, *, node_id: str | None = None, with_reasoning: bool = True
 ) -> FailureAttribution:
-    """Name what stopped a run, what each stop held up and the model turn behind it, read-only."""
+    """Name what stopped a run, what each stop held up and the model turn behind it, read-only.
 
+    With ``with_reasoning`` each model turn named carries the reasoning recorded for it, as an
+    excerpt and a pointer; it is not used to decide anything here.
+    """
+
+    lookup = ReasoningLookup(run_root) if with_reasoning else None
     with open_ledgers(run_root, run_id) as ledgers:
         diagnosed = diagnose_open(ledgers, run_id)
         diagnosis, graph = diagnosed.diagnosis, diagnosed.graph
         terminal, first_error = diagnosis.terminal, diagnosis.first_error
         terminal_decision = first_error_decision = attribution = None
         if graph is not None:
-            attribution = _linked(ledgers, attribute_graph(graph, node_id=node_id))
+            attribution = _linked(ledgers, attribute_graph(graph, node_id=node_id), lookup)
         elif node_id is not None:
             raise ValueError(
                 f'Node "{node_id}" was requested but run "{run_id}" has no readable graph run '
@@ -110,6 +122,12 @@ def attribute_failure(
         else:
             terminal_decision, first_error_decision = _agent_decisions(
                 ledgers.audit, run_id, diagnosed.scan.findings, terminal, first_error
+            )
+            terminal_decision = attach_reasoning(lookup, run_id, terminal_decision)
+            first_error_decision = (
+                terminal_decision
+                if first_error is not None and first_error == terminal
+                else attach_reasoning(lookup, run_id, first_error_decision)
             )
         intact = None if diagnosis.integrity is None else diagnosis.integrity.intact
         return FailureAttribution(
@@ -285,7 +303,9 @@ def _agent_decisions(
     return terminal_ref, terminal_ref if same else next(refs)
 
 
-def _linked(ledgers: OpenLedgers, attribution: GraphAttribution) -> GraphAttribution:
+def _linked(
+    ledgers: OpenLedgers, attribution: GraphAttribution, lookup: ReasoningLookup | None = None
+) -> GraphAttribution:
     linked: list[RootAttribution] = []
     for position, root in enumerate(attribution.roots):
         if root.agent_run_id is None:
@@ -297,7 +317,9 @@ def _linked(ledgers: OpenLedgers, attribution: GraphAttribution) -> GraphAttribu
                 "to model decisions."
             )
             if position >= MAX_LINKED_ROOTS
-            else _root_decision(ledgers, root.agent_run_id)
+            else attach_reasoning(
+                lookup, root.agent_run_id, _root_decision(ledgers, root.agent_run_id)
+            )
         )
         linked.append(root.model_copy(update={"agent_terminal_decision": decision}))
     return attribution.model_copy(update={"roots": linked})

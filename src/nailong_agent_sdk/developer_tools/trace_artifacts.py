@@ -669,9 +669,10 @@ def shown_by_turn(run_root: Path, run_id: str) -> dict[int, frozenset[str]] | No
     store = ModelTurnStore(run_root, read_only=True)
     found: dict[int, frozenset[str]] = {}
     for envelope in envelopes:
-        if not store.has(envelope.request_sha256):
+        try:
+            body = store.get_request(envelope.request_manifest_sha256)
+        except ValueError:
             return None
-        body = store.get(envelope.request_sha256)
         observations = body.get("observations", []) if isinstance(body, dict) else []
         found[envelope.turn] = frozenset(
             item["tool_call_id"]

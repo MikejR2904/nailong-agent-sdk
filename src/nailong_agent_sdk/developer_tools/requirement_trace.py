@@ -22,7 +22,7 @@ from pydantic import Field
 
 from ..agent.verification import VerificationStatus
 from ..foundations.contracts import StrictModel
-from ..foundations.hashing import canonical_hash, sha256_hex
+from ..foundations.hashing import canonical_hash
 from ..memory.context_projection import FileToolResultJournal
 from ..tools.artifacts import ArtifactStore, ArtifactVersion
 from ..tools.requirement_proposal import ProposedItem
@@ -37,12 +37,14 @@ from ..tools.requirement_support import (
     Requirement,
     SourceKind,
     SupportDeclaration,
+    assumption_digest,
     load_frozen_catalog,
     segment,
 )
 from .attribute_defect import DefectWriter, _writer
 from .attribute_lineage import _entries, _Entry
 from .decision_records import VerificationRecord, frozen_catalog_events, verification_records
+from .reasoning_trace import MAX_REFS_PER_REPORT, ReasoningLookup, ReasoningRef
 
 REQUIREMENT_SCHEMA_VERSION = "agent-sdk-requirement-trace-v1"
 DECLARE_TOOL = "declare_support"
@@ -94,6 +96,7 @@ class RequirementProblemKind(StrEnum):
     GATE_NOT_RUN = "gate-not-run"
     GATE_FAILED = "gate-failed"
     GATE_UNDECIDED = "gate-undecided"
+    NO_ALTERNATIVES = "no-alternatives"
 
 
 class RequirementProblem(StrictModel):
@@ -107,6 +110,7 @@ class RequirementProblem(StrictModel):
     run_id: str | None = None
     tool_call_id: str | None = None
     writer: DefectWriter | None = None
+    reasoning: ReasoningRef | None = None
 
 
 class AtomResult(StrictModel):
@@ -114,6 +118,7 @@ class AtomResult(StrictModel):
     text: str
     support: list[str]
     status: VerificationStatus
+    declared_reasoning: ReasoningRef | None = None
 
 
 class ArtifactCheck(StrictModel):
@@ -173,8 +178,16 @@ def verify_requirements(
     paths: Sequence[str] | None = None,
     predicates: Mapping[str, Predicate] | None = None,
     approvals: Mapping[str, ApprovedAssumption] | None = None,
+    with_reasoning: bool = True,
+    require_alternatives: bool = False,
 ) -> RequirementReport:
-    """Check what a run wrote against the catalog frozen for it, reading only."""
+    """Check what a run wrote against the catalog frozen for it, reading only.
+
+    With ``with_reasoning`` each problem carries the reasoning recorded for the turn that issued
+    the call that wrote the output, and each atom the reasoning for the turn that declared what it
+    serves (at most ``MAX_REFS_PER_REPORT`` in all, failing atoms first). It explains what the
+    agent said it was doing and enters no verdict.
+    """
 
     if not (workspace / ".agent-artifacts").is_dir():
         raise ValueError(f'"{workspace}" holds no .agent-artifacts directory: pass the workspace.')
@@ -212,9 +225,74 @@ def verify_requirements(
     context.problems.extend(_item_problems(frozen, run_id))
     checks = [_check_artifact(context, path) for path in _paths(store, paths)]
     context.problems.extend(_coverage_problems(context))
-    context.problems.extend(_assumption_problems(context, approvals or {}))
+    context.problems.extend(_assumption_problems(context, approvals or {}, require_alternatives))
     context.problems.extend(_gate_problems(frozen, verification_records(run_root, run_id)))
-    return _report(run_id, context, checks, journal is None)
+    report = _report(run_id, context, checks, journal is None)
+    return _with_reasoning(report, context, run_root) if with_reasoning else report
+
+
+def _with_reasoning(
+    report: RequirementReport, context: _Context, run_root: Path
+) -> RequirementReport:
+    lookup = ReasoningLookup(run_root)
+    budget = MAX_REFS_PER_REPORT
+    problems: list[RequirementProblem] = []
+    for item in report.problems:
+        ref = None
+        if budget > 0 and item.run_id is not None and item.tool_call_id is not None:
+            terms = [x for x in (item.atom_id, item.requirement_id, item.assumption_id) if x]
+            ref = lookup.for_call(item.run_id, item.tool_call_id, terms)
+            budget -= ref is not None
+        problems.append(item if ref is None else item.model_copy(update={"reasoning": ref}))
+    order = sorted(
+        (
+            (check_index, result_index)
+            for check_index, check in enumerate(report.artifacts)
+            for result_index in range(len(check.results))
+        ),
+        key=lambda pair: (
+            report.artifacts[pair[0]].results[pair[1]].status is VerificationStatus.PASS,
+            pair,
+        ),
+    )
+    attached: dict[tuple[int, int], ReasoningRef] = {}
+    for check_index, result_index in order:
+        check = report.artifacts[check_index]
+        result = check.results[result_index]
+        merged = context.declarations.get(check.artifact_id)
+        where = None if merged is None else merged.declared_by.get(result.atom_id)
+        if budget <= 0 or where is None:
+            continue
+        terms = [result.atom_id, *result.support]
+        ref = lookup.for_call(where[0], where[1], terms)
+        if ref is not None:
+            attached[(check_index, result_index)] = ref
+            budget -= 1
+    artifacts = [
+        check.model_copy(
+            update={
+                "results": [
+                    item
+                    if (check_index, result_index) not in attached
+                    else item.model_copy(
+                        update={"declared_reasoning": attached[(check_index, result_index)]}
+                    )
+                    for result_index, item in enumerate(check.results)
+                ]
+            }
+        )
+        for check_index, check in enumerate(report.artifacts)
+    ]
+    notes = list(report.not_examined)
+    if lookup.cited:
+        notes.append(
+            "Reasoning attached to a problem or an atom is what the provider reported for the "
+            "turn that issued the call; it shows what the agent said it was doing and enters no "
+            f"verdict. At most {MAX_REFS_PER_REPORT} are attached to a report."
+        )
+    return report.model_copy(
+        update={"problems": problems, "artifacts": artifacts, "not_examined": notes}
+    )
 
 
 def _has_journal(run_root: Path) -> bool:
@@ -691,7 +769,9 @@ def _coverage_problems(context: _Context) -> list[RequirementProblem]:
 
 
 def _assumption_problems(
-    context: _Context, approvals: Mapping[str, ApprovedAssumption]
+    context: _Context,
+    approvals: Mapping[str, ApprovedAssumption],
+    require_alternatives: bool = False,
 ) -> list[RequirementProblem]:
     found: list[RequirementProblem] = []
     declared = {
@@ -711,6 +791,16 @@ def _assumption_problems(
                 )
             )
             continue
+        if require_alternatives and not assumption.alternatives:
+            found.append(
+                _problem(
+                    RequirementProblemKind.NO_ALTERNATIVES,
+                    VerificationStatus.FAIL,
+                    f'Assumption "{identifier}" names no alternative, so nobody can tell what else '
+                    "would also have satisfied the request.",
+                    assumption_id=identifier,
+                )
+            )
         question = context.frozen.catalog.question(assumption.resolves)
         if question is None:
             found.append(
@@ -744,8 +834,8 @@ def _approval_problems(
                 assumption_id=identifier,
             )
         ]
-    if approved.text_sha256 == sha256_hex(
-        assumption.text
+    if approved.text_sha256 == assumption_digest(
+        assumption.text, assumption.alternatives
     ) and approved.scope_sha256 == scope_digest(scope):
         return []
     return [

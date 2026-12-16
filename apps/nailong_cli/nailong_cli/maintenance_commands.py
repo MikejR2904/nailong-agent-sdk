@@ -11,6 +11,7 @@ from nailong_agent_sdk.foundations.errors import AgentSdkError
 from . import ci, schedule
 from .state import ReplState
 from .utilities import editor_command, stats_command
+from .wiki_packs import install_pack, pack_names, pack_pages
 
 SECONDS_PER_DAY = 86_400
 DEFAULT_DAYS = 30.0
@@ -166,6 +167,24 @@ def _wiki(state: ReplState, arguments: list[str]) -> bool:
         for line in fixed or ["nothing needed repair"]:
             console.line(f"  {line}")
         return True
+    if arguments[:1] == ["packs"]:
+        for name in pack_names():
+            pages = pack_pages(name)
+            console.line(f"  {name}: {len(pages)} page(s); /wiki install {name}")
+        return True
+    if arguments[:1] == ["install"]:
+        if len(arguments) != 2:
+            console.line(f"Usage: /wiki install PACK   (packs: {', '.join(pack_names())})")
+            return True
+        done = install_pack(wiki, arguments[1])
+        console.line(
+            f"  pack {done['pack']} ({done['version']}): {len(done['created'])} created, "
+            f"{len(done['updated'])} updated, {len(done['unchanged'])} unchanged, "
+            f"{len(done['kept'])} kept because they were edited"
+        )
+        for name in done["kept"]:
+            console.line(console.style(f"  kept {name}: it differs from the pack", "yellow"))
+        return True
     if arguments:
         page = wiki.read(arguments[0])
         console.line(page["text"].rstrip())
@@ -317,7 +336,9 @@ MAINTENANCE_HELP = {
     "stale": "/stale [REF]: what in the wiki, discoveries and knowledge base no longer holds",
     "discoveries": "/discoveries [open|accepted|rejected|all|ID]: findings agents published",
     "kb": "/kb [add PATH|list|remove PATH|refresh|embed|search TEXT]: files the agent can cite",
-    "wiki": "/wiki [PAGE|search TEXT|history PAGE|repair]: the pages the agent keeps",
+    "wiki": (
+        "/wiki [PAGE|search TEXT|history PAGE|repair|packs|install PACK]: the pages the agent keeps"
+    ),
     "connect": "choose a model service and save settings, then switch to it now",
     "ci": "/ci github|github-review|gitlab [write]: a workflow for comments, PR reviews or CI",
     "editor": "/editor [text]: write a long prompt in your editor ($VISUAL or $EDITOR)",

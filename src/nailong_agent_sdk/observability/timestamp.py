@@ -349,6 +349,25 @@ def _x509() -> ModuleType:
 
 
 def _signed_data(response: bytes) -> tuple[list[_Node], _TstInfo, bytes]:
+    """Read a time-stamp reply; whatever is wrong with the bytes comes out as ``AgentSdkError``.
+
+    The reply is untrusted network input, and the walk through it indexes into children that a
+    malformed one does not have, so a structural failure that is not one of the checks below is
+    reported as an invalid reply and not as the ``IndexError`` or ``ValueError`` it started as.
+    """
+
+    try:
+        return _read_signed_data(response)
+    except AgentSdkError:
+        raise
+    except (IndexError, ValueError, UnicodeDecodeError, OverflowError) as error:
+        raise AgentSdkError(
+            "TIMESTAMP_DER_INVALID",
+            f"The reply is not a well-formed time-stamp token ({type(error).__name__}: {error}).",
+        ) from error
+
+
+def _read_signed_data(response: bytes) -> tuple[list[_Node], _TstInfo, bytes]:
     top, _ = read_one(response)
     parts = top.children()
     if not parts or parts[0].tag != 0x30:
@@ -402,8 +421,34 @@ def parse_token(
         )
     subject = ""
     if trusted_roots is not None:
-        subject = _check_signature(signed, econtent, info, trusted_roots)
+        try:
+            subject = _check_signature(signed, econtent, info, trusted_roots)
+        except AgentSdkError:
+            raise
+        except _malformed_token_errors() as error:
+            raise AgentSdkError(
+                "TIMESTAMP_CERTIFICATE_INVALID",
+                "The token's certificates or signature could not be processed "
+                f"({type(error).__name__}: {error}), so it is not trusted.",
+            ) from error
     return VerifiedTimestamp(info.gen_time, info.serial, subject)
+
+
+@functools.cache
+def _malformed_token_errors() -> tuple[type[Exception], ...]:
+    """What the certificate and signature libraries raise on bytes that are not what they claim."""
+
+    from cryptography.exceptions import UnsupportedAlgorithm
+
+    return (
+        ValueError,
+        IndexError,
+        KeyError,
+        TypeError,
+        OverflowError,
+        UnsupportedAlgorithm,
+        _x509().InvalidVersion,
+    )
 
 
 def _check_signature(

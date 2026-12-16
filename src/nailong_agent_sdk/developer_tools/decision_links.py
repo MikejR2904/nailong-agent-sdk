@@ -4,7 +4,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+import json
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import closing
 from typing import Any, Literal
 
@@ -15,6 +16,7 @@ from ..foundations.errors import AgentSdkError
 from ..foundations.hashing import canonical_json
 from ..observability.audit_log import AuditLogEntry, AuditTranscriptStore
 from .diagnose import DiagnosisFinding
+from .reasoning_trace import ReasoningLookup, ReasoningRef
 
 MAX_CANDIDATE_CALLS = 20
 MAX_PREVIEW_CHARS = 400
@@ -63,6 +65,7 @@ class DecisionRef(StrictModel):
     detail: str | None = None
     entry_truncated: bool = False
     note: str | None = None
+    reasoning: ReasoningRef | None = None
 
 
 def link_decisions(
@@ -114,6 +117,61 @@ def link_call(
         details={"tool_call_id": tool_call_id},
     )
     return link_decisions(audit, run_id, [finding], [])[0]
+
+
+def attach_reasoning(
+    lookup: ReasoningLookup | None,
+    run_id: str,
+    decision: DecisionRef | None,
+    extra_terms: Sequence[str] = (),
+) -> DecisionRef | None:
+    """The decision with the reasoning recorded for its model turn, when there is any.
+
+    The excerpt favours the sentences that mention the tool, the call id, the values in the call's
+    arguments or one of ``extra_terms``. A decision that names no turn, or a run whose turns were
+    not recorded, is returned as it was.
+    """
+
+    if lookup is None or decision is None or decision.iteration is None:
+        return decision
+    if decision.relation == "unlinked":
+        return decision
+    terms = [
+        item
+        for item in (
+            decision.tool,
+            decision.tool_call_id,
+            *decision.candidate_call_ids,
+            *_argument_terms(decision.arguments_preview),
+            *extra_terms,
+        )
+        if item
+    ]
+    found = lookup.for_turn(run_id, decision.iteration, terms)
+    return decision if found is None else decision.model_copy(update={"reasoning": found})
+
+
+def _argument_terms(preview: str | None) -> list[str]:
+    if not preview:
+        return []
+    try:
+        value = json.loads(preview)
+    except ValueError:
+        return []
+    found: list[str] = []
+
+    def walk(item: Any) -> None:
+        if isinstance(item, str) and 3 <= len(item) <= 80:
+            found.append(item)
+        elif isinstance(item, dict):
+            for part in item.values():
+                walk(part)
+        elif isinstance(item, list):
+            for part in item:
+                walk(part)
+
+    walk(value)
+    return found[:8]
 
 
 def decision_sentence(decision: DecisionRef) -> str:

@@ -274,6 +274,57 @@ class Wiki:
             "broken_links": broken,
         }
 
+    def install(
+        self, pages: dict[str, str], pack: str, *, version: str, author: str = "main"
+    ) -> dict[str, list[str]]:
+        """Write a shipped set of pages without overwriting anything someone has changed.
+
+        A page that does not exist is created; one whose text already matches is left alone; one
+        this pack wrote earlier and nobody edited since is updated; any other page is kept and
+        named in the result.
+        """
+
+        prefix = f"pack {pack}:"
+        result: dict[str, list[str]] = {"created": [], "updated": [], "unchanged": [], "kept": []}
+        for page in sorted(pages):
+            name = self._name(page)
+            text = pages[page].strip()
+            path = self._directory / f"{name}.md"
+            try:
+                if not path.is_file():
+                    self.write(name, text, f"{prefix} installed ({version})", author=author)
+                    result["created"].append(name)
+                    continue
+                if path.read_text(encoding="utf-8").strip() == text:
+                    result["unchanged"].append(name)
+                    continue
+                last = next(
+                    (
+                        item
+                        for item in reversed(self.journal(name))
+                        if item.get("action") != "recovered"
+                    ),
+                    None,
+                )
+                ours = last is not None and str(last.get("why", "")).startswith(prefix)
+                untouched = last is not None and last.get("sha256") == _digest(path.read_bytes())
+                if not (ours and untouched):
+                    result["kept"].append(name)
+                    continue
+                self.write(
+                    name,
+                    text,
+                    f"{prefix} updated ({version})",
+                    base_revision=self.revision(name),
+                    author=author,
+                )
+                result["updated"].append(name)
+            except ValueError as error:
+                raise ValueError(
+                    f'Installing pack "{pack}" failed at page "{name}": {error}'
+                ) from error
+        return result
+
     def _cite(self, sources: list[str]) -> dict[str, str]:
         if len(sources) > MAX_SOURCES:
             raise ValueError(f"A page can cite at most {MAX_SOURCES} files; got {len(sources)}.")

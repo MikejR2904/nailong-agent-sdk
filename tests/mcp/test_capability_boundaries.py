@@ -104,6 +104,7 @@ def test_every_python_only_parameter_of_the_runner_has_a_documented_reason():
         "cancellation",
         "approved_by",
         "approval_reason",
+        "tool_executor_wrapper",
     }
     assert python_only <= set(PYTHON_ONLY_CAPABILITIES)
 

@@ -8,11 +8,12 @@ import hashlib
 import json
 import os
 import re
+import sys
 import threading
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -89,6 +90,16 @@ class HistoryCheck(StrictModel):
     head: str | None = None
     broken_at: int | None = Field(default=None, ge=1)
     reason: str | None = None
+
+
+class DiskDifference(StrictModel):
+    """A tracked path whose file on disk is not what its last recorded write left."""
+
+    relative_path: str = Field(min_length=1)
+    problem: Literal["missing", "changed", "present-after-deletion", "unreadable"]
+    recorded_sha256: str | None = None
+    found_sha256: str | None = None
+    detail: str
 
 
 class ArtifactStore:
@@ -241,6 +252,65 @@ class ArtifactStore:
         knows the log predates the chain and accepts an unchained prefix."""
 
         return _check_log(self._write_log, accept_unchained_prefix=accept_unchained_prefix)
+
+    def verify_on_disk(self) -> list[DiskDifference]:
+        """Compare each tracked path's file with the last write the log recorded for it."""
+
+        found: list[DiskDifference] = []
+        for relative_path in self.paths(limit=sys.maxsize):
+            versions = self.history(relative_path)
+            if not versions:
+                continue
+            last = versions[-1]
+            target = self._resolve_relative(relative_path)
+            if last.kind == DELETED_KIND:
+                if target.exists():
+                    found.append(
+                        DiskDifference(
+                            relative_path=relative_path,
+                            problem="present-after-deletion",
+                            detail=f'"{relative_path}" was recorded as deleted at write '
+                            f"{last.write_sequence} but a file is on disk.",
+                        )
+                    )
+                continue
+            if not target.is_file():
+                found.append(
+                    DiskDifference(
+                        relative_path=relative_path,
+                        problem="missing",
+                        recorded_sha256=last.sha256,
+                        detail=f'"{relative_path}" was last written at write {last.write_sequence} '
+                        "and is not on disk.",
+                    )
+                )
+                continue
+            try:
+                actual = hashlib.sha256(target.read_bytes()).hexdigest()
+            except OSError as error:
+                found.append(
+                    DiskDifference(
+                        relative_path=relative_path,
+                        problem="unreadable",
+                        recorded_sha256=last.sha256,
+                        detail=f'"{relative_path}" cannot be read: '
+                        f"{type(error).__name__}: {error}.",
+                    )
+                )
+                continue
+            if actual != last.sha256:
+                found.append(
+                    DiskDifference(
+                        relative_path=relative_path,
+                        problem="changed",
+                        recorded_sha256=last.sha256,
+                        found_sha256=actual,
+                        detail=f'"{relative_path}" on disk hashes to {actual[:12]} but its last '
+                        f"recorded write (write {last.write_sequence}) hashed to "
+                        f"{last.sha256[:12]}.",
+                    )
+                )
+        return found
 
     def sync_log(self) -> None:
         """Force the write log to stable storage, so an anchor taken next covers only what a

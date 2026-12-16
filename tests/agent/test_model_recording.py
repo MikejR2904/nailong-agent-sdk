@@ -106,7 +106,7 @@ def test_a_stored_body_that_was_changed_is_found(tmp_path):
 def test_a_stored_body_that_was_removed_is_found(tmp_path):
     _result, services = recorded_run(tmp_path)
     first = recorded_envelopes(services.run_root, "t1")[0]
-    (services.run_root / MODEL_TURN_DIRECTORY / f"{first.request_sha256}.json").unlink()
+    (services.run_root / MODEL_TURN_DIRECTORY / f"{first.request_manifest_sha256}.json").unlink()
     kinds = [item.kind for item in verify_model_record(services.run_root, "t1").problems]
     assert Kind.BODY_MISSING in kinds
 

@@ -4,11 +4,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
 from collections import OrderedDict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -113,6 +114,7 @@ class AuditTranscriptStore:
         self._max_payload_chars = max_payload_chars
         self._max_open_handles = max_open_handles
         self._lock = threading.RLock()
+        self._verified_prefix: dict[str, tuple[int, str, int]] = {}
         self._append_listeners = AppendListeners("audit")
         # A bounded LRU avoids repeated opens for active runs without allowing a
         # long-lived host to retain one descriptor for every historical run.
@@ -348,9 +350,188 @@ class AuditTranscriptStore:
     def verify(self, run_id: str) -> bool:
         return self.chain_break(run_id) is None
 
-    def chain_break(self, run_id: str) -> ChainBreak | None:
+    def chain_break(
+        self,
+        run_id: str,
+        *,
+        incremental: bool = False,
+        observe: Callable[[AuditLogEntry], None] | None = None,
+    ) -> ChainBreak | None:
+        """The first place the chain fails, or None; ``observe`` sees each entry as it is read."""
+
         boundary = self.snapshot_sequence(run_id)
-        return _entries_chain_break(self.iter_entries(run_id, through_sequence=boundary))
+        resume = self._verified_prefix.get(run_id) if incremental else None
+        if resume is None:
+            walk = self._walk(run_id, boundary, 0, None, observe)
+        else:
+            problem = self._prefix_problem(run_id, resume, boundary)
+            if problem is not None:
+                self._verified_prefix.pop(run_id, None)
+                return problem
+            walk = self._walk(run_id, boundary, resume[2], (resume[0], resume[1]), observe)
+        failure, mark = walk
+        if failure is not None:
+            self._verified_prefix.pop(run_id, None)
+        elif mark is not None:
+            self._verified_prefix[run_id] = mark
+        return failure
+
+    def verified_prefix(self, run_id: str) -> tuple[int, str] | None:
+        mark = self._verified_prefix.get(run_id)
+        return None if mark is None else (mark[0], mark[1])
+
+    def verified_offset(self, run_id: str) -> tuple[int, str, int] | None:
+        """The sequence, hash and end offset of the longest prefix verified in this process."""
+
+        return self._verified_prefix.get(run_id)
+
+    def read_prefix(
+        self,
+        run_id: str,
+        offset: int,
+        *,
+        keep_marks: bool = False,
+        keep_types: frozenset[str] = frozenset(),
+    ) -> tuple[str, list[tuple[int, str, str]], list[str], bool]:
+        """The digest of the first ``offset`` bytes of a transcript, read without parsing entries.
+
+        Returns the digest, each entry's sequence, hash and time as its line states them (with
+        ``keep_marks``), the lines of entries whose event type is in ``keep_types``, and whether
+        the file held at least ``offset`` bytes ending on a line boundary.
+        """
+
+        path = self._jsonl_path(run_id)
+        digest = hashlib.sha256()
+        marks: list[tuple[int, str, str]] = []
+        kept: list[str] = []
+        position = 0
+        if not path.exists():
+            return digest.hexdigest(), marks, kept, offset == 0
+        with path.open("rb") as handle:
+            for raw in handle:
+                if position + len(raw) > offset:
+                    break
+                position += len(raw)
+                digest.update(raw)
+                if not raw.strip() or not (keep_marks or keep_types):
+                    continue
+                record = json.loads(raw)
+                if keep_marks:
+                    marks.append(
+                        (
+                            int(record["sequence"]),
+                            record["integrity_hash"],
+                            record["occurred_at_utc"],
+                        )
+                    )
+                if record.get("event_type") in keep_types:
+                    kept.append(raw.decode("utf-8"))
+        return digest.hexdigest(), marks, kept, position == offset
+
+    def chain_break_from(
+        self,
+        run_id: str,
+        authenticated: tuple[int, str, int],
+        observe: Callable[[AuditLogEntry], None] | None = None,
+    ) -> ChainBreak | None:
+        """Check the chain after a prefix the caller has already authenticated.
+
+        ``authenticated`` is the sequence, hash and end offset of the last entry of a prefix whose
+        bytes the caller has shown to be what was verified. Only later entries are read.
+        """
+
+        boundary = self.snapshot_sequence(run_id)
+        failure, mark = self._walk(
+            run_id,
+            boundary,
+            authenticated[2],
+            (authenticated[0], authenticated[1]),
+            observe,
+        )
+        if failure is not None:
+            self._verified_prefix.pop(run_id, None)
+        else:
+            self._verified_prefix[run_id] = mark if mark is not None else authenticated
+        return failure
+
+    def hash_at(self, run_id: str, sequence: int) -> str | None:
+        path = self._jsonl_path(run_id)
+        if not path.exists():
+            return None
+        with path.open("rb") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    return None
+                if record.get("sequence") == sequence:
+                    value = record.get("integrity_hash")
+                    return value if isinstance(value, str) else None
+                if isinstance(record.get("sequence"), int) and record["sequence"] > sequence:
+                    return None
+        return None
+
+    def _walk(
+        self,
+        run_id: str,
+        boundary: int,
+        offset: int,
+        resume: tuple[int, str] | None,
+        observe: Callable[[AuditLogEntry], None] | None = None,
+    ) -> tuple[ChainBreak | None, tuple[int, str, int] | None]:
+        mark: list[tuple[int, str, int]] = []
+        stream = self._entries_from(run_id, boundary, offset)
+        failure = _entries_chain_break(_marking(mark, stream, observe), resume_from=resume)
+        return failure, (mark[0] if mark else None)
+
+    def _entries_from(
+        self, run_id: str, boundary: int, offset: int
+    ) -> Iterator[tuple[AuditLogEntry, int]]:
+        path = self._jsonl_path(run_id)
+        if not path.exists():
+            return
+        position = offset
+        with path.open("rb") as handle:
+            handle.seek(offset)
+            for raw in handle:
+                position += len(raw)
+                if not raw.strip():
+                    continue
+                if not raw.endswith(b"\n") and _is_torn(raw):
+                    return
+                entry = AuditLogEntry.model_validate_json(raw)
+                _require_transcript_owner(entry, run_id, path.name)
+                if entry.sequence > boundary:
+                    return
+                yield entry, position
+
+    def _prefix_problem(
+        self, run_id: str, resume: tuple[int, str, int], boundary: int
+    ) -> ChainBreak | None:
+        sequence, head, offset = resume
+        path = self._jsonl_path(run_id)
+        size = path.stat().st_size if path.exists() else 0
+        if boundary < sequence or size < offset:
+            return ChainBreak(
+                sequence=min(boundary, sequence - 1) + 1,
+                kind="previous-hash-mismatch",
+                message=(
+                    f"The transcript holds {boundary} entries but {sequence} were verified "
+                    "earlier in this process: entries were removed."
+                ),
+            )
+        if self.hash_at(run_id, sequence) != head:
+            return ChainBreak(
+                sequence=sequence,
+                kind="previous-hash-mismatch",
+                message=(
+                    f"The audit entry at sequence {sequence} no longer has the hash it was "
+                    "verified with: it was replaced."
+                ),
+            )
+        return None
 
     @staticmethod
     def _verify_entries(entries: Iterator[AuditLogEntry]) -> bool:
@@ -561,12 +742,27 @@ def _verified_entry_count(entries: Iterator[AuditLogEntry], failure: ChainBreak 
     return count
 
 
-def _entries_chain_break(entries: Iterator[AuditLogEntry]) -> ChainBreak | None:
+def _marking(
+    mark: list[tuple[int, str, int]],
+    stream: Iterator[tuple[AuditLogEntry, int]],
+    observe: Callable[[AuditLogEntry], None] | None = None,
+) -> Iterator[AuditLogEntry]:
+    for entry, end in stream:
+        mark[:] = [(entry.sequence, entry.integrity_hash, end)]
+        if observe is not None:
+            observe(entry)
+        yield entry
+
+
+def _entries_chain_break(
+    entries: Iterator[AuditLogEntry], resume_from: tuple[int, str] | None = None
+) -> ChainBreak | None:
     return first_chain_break(
         entries,
         noun="audit entry",
         previous_attribute="previous_hash",
         expected_hash=audit_entry_hash,
+        resume_from=resume_from,
     )
 
 

@@ -14,6 +14,7 @@ from ..foundations.identifiers import require_unique
 from ..memory.context_projection import ToolResultJournal
 from ..state.elastic import ELASTIC_REQUEST_TOOL_NAME
 from ..state.planning import PlanTask
+from .approval_plan import PlanEnforcer
 from .approvals import ApprovalRegistry
 from .artifacts import ArtifactStore
 from .authorization import DEFAULT_APPROVAL_BINDING, ApprovalBinding, CapabilityToolAuthorizer
@@ -30,6 +31,7 @@ from .decision_declaration import (
     requires_declaration,
     unbound_arguments,
 )
+from .delegation_receipts import DelegationGuard
 from .policy import CapabilityPolicy, SideEffectClass
 from .requirement_support import RequirementCatalog
 from .result_cache import ToolResultCache
@@ -64,6 +66,8 @@ class HarnessExecutionContext:
     approval_max_age_seconds: float | None = None
     requirements: RequirementCatalog | None = None
     authorization_policy: EffectivePolicy | None = None
+    approval_plan: PlanEnforcer | None = None
+    delegation: DelegationGuard | None = None
     decision_requirement: SideEffectClass | None = None
 
 

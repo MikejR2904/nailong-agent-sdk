@@ -16,6 +16,7 @@ Nothing in this package is imported by the core runtime. Each adapter loads its 
 | [`integrations/jev/receipts.py`](#integrationsjevreceiptspy---receipt-sinks-for-jev-evaluations) | 57 | receipt sinks for Jev evaluations |
 | [`integrations/langchain.py`](#integrationslangchainpy---optional-langchain-adapters) | 266 | optional LangChain adapters |
 | [`integrations/langgraph.py`](#integrationslanggraphpy---optional-langgraph-adapters) | 317 | optional LangGraph adapters |
+| [`integrations/observer.py`](#integrationsobserverpy---record-a-langchain-or-langgraph-run-in-the-ledger-and-as-opentelemetry-spans) | 601 | record a LangChain or LangGraph run in the ledger and as OpenTelemetry spans |
 | [`integrations/receipts.py`](#integrationsreceiptspy---receipt-sinks-for-external-operations) | 65 | receipt sinks for external operations |
 
 ---
@@ -294,6 +295,69 @@ Nothing in this package is imported by the core runtime. Each adapter loads its 
 *Module-level names:* `LangGraphTaskAdapter`, `LangGraphModelFactory`, `LangGraphToolExecutorFactory`, `LangGraphInputProjector`, `LangGraphOutputReducer`
 
 ---
+
+### `integrations/observer.py` - record a LangChain or LangGraph run in the ledger and as OpenTelemetry spans
+
+*451 lines · depends on: `foundations/hashing.py`, `integrations/_utils.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `observability/trace_context.py` · used by: `integrations/__init__.py`, `developer_tools/prov_export.py`, `developer_tools/trail.py` · re-exported from `integrations`*
+
+**Role in the workflow.** The other adapters here let the SDK drive a framework and keep authority. This one is the other direction: the application is a LangChain or LangGraph program the SDK does not run, and the SDK only watches. A callback handler passed as `config={"callbacks": [handler]}` (LangGraph uses LangChain's callbacks) writes each model call, tool call and graph node to the hash-chained telemetry ledger as a started event and a completed or failed one, with its parent, duration, the model and token counts the provider reported, and the digest and size of what went in and out. With a tracer, or `FrameworkObserver.with_opentelemetry`, it opens an OpenTelemetry span for each with the GenAI attributes and takes the ledger event's trace and span ids from the active span, so the ledger and the exported trace name the same things. A run observed this way can be verified for chain integrity, exported as PROV-JSON (`export-prov`) and read as a trace by a judge (`judge-trail`); the existing OTLP export of the SDK's own runs is separate.
+
+**Algorithms & invariants.** This is observation, not control: the framework decides what runs and the ledger shows what it said it did, with the authority label of what produced the content (model-mediated for a model call, tool for a tool, deterministic for a node). Prompts and outputs are not stored, only digests and character counts, unless `excerpt_chars` is set. A node of a LangGraph graph is recorded as a chain with its `langgraph_node` and step; other chains only when `record_chains` is set or they are the root. Token counts, the response model and the stop reason are what the provider reported and are left out, not estimated, when it did not. A start with no end is a run that died or is running, listed by `unfinished()`; a failure to record or to open a span is counted in `failures` and never raised into the application. The handler's `raise_error` is False for the same reason.
+
+**Contents**
+
+- `FRAMEWORK_STARTED_EVENT` is `framework.started`, `FRAMEWORK_COMPLETED_EVENT` is `framework.completed` and `FRAMEWORK_FAILED_EVENT` is `framework.failed`; `KINDS` is `llm`, `tool` and `chain`; `MAX_NAME_CHARS` is `200`.
+- **class `SpanLike`** *(Protocol; bases: Protocol)* - What the observer needs of a span: `set_attribute`, `end` and `get_span_context`.
+  - `SpanLike.set_attribute(self, key: str, value: Any) -> None` - Sets one attribute.
+  - `SpanLike.end(self) -> None` - Ends the span.
+  - `SpanLike.get_span_context(self) -> Any` - The span's context, with `is_valid`, `trace_id` and `span_id`.
+- **class `TracerLike`** *(Protocol; bases: Protocol)* - What the observer needs of a tracer: `start_span`.
+  - `TracerLike.start_span(self, name: str, context: Any=None, attributes: Mapping[str, Any] | None=None) -> SpanLike` - Opens a span, with a parent context when one is given.
+- **class `_Open`** *(dataclass)* - A run that has started and not ended: its kind, name, parent, start, ids, span and the digest of its input. · *Instantiated by:* `integrations/observer.py::FrameworkObserver.started`
+- **class `FrameworkObserver`** *(class)* - Turns the lifecycle of a framework's model, tool and chain runs into ledger events and spans. · *Instantiated by:* `integrations/observer.py::FrameworkObserver.with_opentelemetry`
+  - `FrameworkObserver.__init__(self, telemetry: TelemetryStore, run_id: str, *, framework: str='langchain', tracer: TracerLike | None=None, context_for: Callable[[SpanLike], Any] | None=None, excerpt_chars: int=0, record_chains: bool=False, trace_id: str | None=None, background: bool=False, queue_size: int=DEFAULT_QUEUE_SIZE, max_batch: int=DEFAULT_BATCH) -> None` - A negative `excerpt_chars` raises `ValueError`; without a tracer no span is opened. With `background` events go to a `BackgroundAppender`: a callback returns without waiting for the disk, and an event handed over and not yet stored is lost if the process dies, so call `flush` or `close` (or use `with`).
+  - `FrameworkObserver.with_opentelemetry(cls, telemetry: TelemetryStore, run_id: str, **fields: Any) -> FrameworkObserver` *(classmethod)* - An observer that opens spans on the global OpenTelemetry tracer provider; without `opentelemetry-api` it raises `OptionalDependencyError` naming the `otel` extra.
+  - `FrameworkObserver.callback_handler(self) -> Any` - A LangChain callback handler that reports to this observer.
+  - `FrameworkObserver.started(self, kind: str, key: str, *, name: str, parent: str | None=None, attributes: Mapping[str, Any] | None=None, node: str | None=None, step: int | None=None, inputs: Any=None) -> None` - Records that a run began; a kind outside `KINDS` raises `ValueError`.
+  - `FrameworkObserver.finished(self, key: str, *, outputs: Any=None, attributes: Mapping[str, Any] | None=None) -> None` - Records that a run ended well, with what the provider or tool reported.
+  - `FrameworkObserver.failed(self, key: str, error: BaseException | str) -> None` - Records that a run ended with an error and marks its span.
+  - `FrameworkObserver.unfinished(self) -> list[str]` - The framework ids of runs that started and have not ended.
+  - `FrameworkObserver.written(self) -> int` *(property)* - How many events are in the ledger; with `background` fewer than `recorded` until `flush`.
+  - `FrameworkObserver.flush(self, timeout: float | None=None) -> bool` - Waits until every event recorded so far is in the ledger; True at once when not in the background.
+  - `FrameworkObserver.close(self, timeout: float | None=None) -> None` - Writes what is queued and stops the writer.
+  - `FrameworkObserver.__enter__(self) -> FrameworkObserver` - Returns itself.
+  - `FrameworkObserver.__exit__(self, *details: object) -> None` - Closes it.
+  - `FrameworkObserver._wanted_chain(self, parent: str | None, node: str | None) -> bool` - Whether a chain is recorded: a graph node, a root, or any when `record_chains` is set.
+  - `FrameworkObserver._open_span(self, kind: str, name: str, attributes: Mapping[str, Any] | None, enclosing: _Open | None) -> SpanLike | None` - Opens a span under its parent's, or None without a tracer or when opening fails.
+  - `FrameworkObserver._ids(self, key: str, span: SpanLike | None) -> tuple[str, str]` - The trace and span ids of the active span, or ones derived from the run and the key.
+  - `FrameworkObserver._close_span(self, opened: _Open, details: Mapping[str, Any], error: str | None) -> None` - Sets the final attributes and ends the span.
+  - `FrameworkObserver._excerpt_of(self, label: str, text: str) -> dict[str, str]` - The excerpt entry for a payload, empty when excerpts are off.
+  - `FrameworkObserver._record(self, event_type: str, status: str, key: str, opened: _Open, payload: Mapping[str, Any], *, severity: TelemetrySeverity=TelemetrySeverity.INFO) -> None` - Writes one event to the ledger, counting a failure instead of raising.
+- `_span_name(kind: str, name: str, attributes: Mapping[str, Any] | None) -> str` - `chat gpt-x`, `execute_tool add` or `invoke_agent node`. · *Called by:* `integrations/observer.py::FrameworkObserver._open_span`
+- `_text(value: Any) -> str` - A value as text for hashing and sizing. · *Called by:* `integrations/observer.py::FrameworkObserver.started`
+- `_describe(value: Any) -> Any` - A JSON-able form of a framework object. · *Called by:* `integrations/observer.py::_text`
+- `_plain_attributes(values: Mapping[str, Any]) -> dict[str, Any]` - Attribute values reduced to what OpenTelemetry accepts, without the ones that are None. · *Called by:* `integrations/observer.py::FrameworkObserver.finished`
+- `llm_attributes(serialized: Mapping[str, Any] | None, metadata: Mapping[str, Any] | None, invocation: Mapping[str, Any] | None) -> dict[str, Any]` - The GenAI request attributes of a model call, from what LangChain passes at its start. · *Called by:* `integrations/observer.py::_handler_class`
+- `llm_result_attributes(response: Any) -> dict[str, Any]` - The GenAI response attributes of a finished call from an `LLMResult`: model, id, stop reason, token counts; one the provider left out is None. · *Called by:* `integrations/observer.py::_handler_class`
+- `_first_generation(response: Any) -> tuple[Any, dict[str, Any]]` - The first generation's message and its generation info. · *Called by:* `integrations/observer.py::llm_result_attributes`
+- `_identifier(serialized: Mapping[str, Any] | None) -> str | None` - The last part of a serialized object's id. · *Called by:* `integrations/observer.py::llm_attributes`
+- `_handler_class() -> type` - The callback handler class, built once the first time it is needed so importing this module never imports LangChain. · *Called by:* `integrations/observer.py::FrameworkObserver.callback_handler`
+  - **class `_handler_class.NailongCallbackHandler`** *(class; bases: BaseCallbackHandler)* - A LangChain callback handler that reports to a `FrameworkObserver`.
+  - `_handler_class.NailongCallbackHandler.__init__(self, observer: FrameworkObserver) -> None` - Binds the observer.
+  - `_handler_class.NailongCallbackHandler.on_chat_model_start(self, serialized: Any, messages: Any, *, run_id: Any, parent_run_id: Any=None, tags: Any=None, metadata: Any=None, **kwargs: Any) -> None` - Records a chat model call starting.
+  - `_handler_class.NailongCallbackHandler.on_llm_start(self, serialized: Any, prompts: Any, *, run_id: Any, parent_run_id: Any=None, tags: Any=None, metadata: Any=None, **kwargs: Any) -> None` - Records a completion model call starting.
+  - `_handler_class.NailongCallbackHandler._llm_start(self, serialized: Any, inputs: Any, run_id: Any, parent_run_id: Any, metadata: Any, extra: Mapping[str, Any]) -> None` - Starts a model run with its GenAI request attributes.
+  - `_handler_class.NailongCallbackHandler.on_llm_end(self, response: Any, *, run_id: Any, **kwargs: Any) -> None` - Records a model call ending with what the provider reported.
+  - `_handler_class.NailongCallbackHandler.on_llm_error(self, error: BaseException, *, run_id: Any, **kwargs: Any) -> None` - Records a model call failing.
+  - `_handler_class.NailongCallbackHandler.on_tool_start(self, serialized: Any, input_str: str, *, run_id: Any, parent_run_id: Any=None, tags: Any=None, metadata: Any=None, inputs: Any=None, **kwargs: Any) -> None` - Records a tool call starting with the GenAI tool attributes.
+  - `_handler_class.NailongCallbackHandler.on_tool_end(self, output: Any, *, run_id: Any, **kwargs: Any) -> None` - Records a tool call ending.
+  - `_handler_class.NailongCallbackHandler.on_tool_error(self, error: BaseException, *, run_id: Any, **kwargs: Any) -> None` - Records a tool call failing.
+  - `_handler_class.NailongCallbackHandler.on_chain_start(self, serialized: Any, inputs: Any, *, run_id: Any, parent_run_id: Any=None, tags: Any=None, metadata: Any=None, **kwargs: Any) -> None` - Records a chain or graph node starting, when it is one that is recorded.
+  - `_handler_class.NailongCallbackHandler.on_chain_end(self, outputs: Any, *, run_id: Any, **kwargs: Any) -> None` - Records a chain ending.
+  - `_handler_class.NailongCallbackHandler.on_chain_error(self, error: BaseException, *, run_id: Any, **kwargs: Any) -> None` - Records a chain failing.
+- `_node(metadata: Any) -> str | None` - The LangGraph node name in a run's metadata. · *Called by:* `integrations/observer.py::_handler_class`
+- `_step(metadata: Any) -> int | None` - The LangGraph step in a run's metadata. · *Called by:* `integrations/observer.py::_handler_class`
+- `_generations(response: Any) -> Any` - The texts of a result's generations, for hashing and sizing. · *Called by:* `integrations/observer.py::_handler_class`
 
 ### `integrations/receipts.py` - receipt sinks for external operations
 

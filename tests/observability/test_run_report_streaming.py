@@ -60,7 +60,7 @@ def test_the_report_names_the_chain_head_and_lists_every_hash_only_on_request(tm
     store = TelemetryStore(tmp_path)
     events = [emit(store, status="ok" if i % 3 else "failed") for i in range(8)]
     plain = store.create_run_report("run-1")
-    assert plain["schema_version"] == "run-report-v2"
+    assert plain["schema_version"] == "run-report-v3"
     assert plain["evidence_head_hash"] == events[-1].integrity_hash
     assert "evidence_event_hashes" not in plain
     assert "evidence_event_hashes" not in json.loads(

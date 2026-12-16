@@ -96,7 +96,7 @@ def test_without_any_check_the_recorded_stop_is_named_and_what_was_skipped_is_li
     assert primary.decision.relation == "issued-the-call" and primary.decision.tool == "ghost"
     skipped = " ".join(analysis.not_examined)
     assert "No result check" in skipped and "no write history" in skipped
-    assert "reasoning is not recorded" in skipped
+    assert "does not enter the ranking" in skipped
     assert "does not prove" in analysis.primary_reason
 
 

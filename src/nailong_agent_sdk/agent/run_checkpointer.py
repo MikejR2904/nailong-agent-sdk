@@ -78,7 +78,10 @@ class RunHeadCheckpointer:
         telemetry: TelemetryStore,
         audit: AuditTranscriptStore,
         run_id: str,
+        *,
+        incremental: bool = False,
     ) -> RunHeadCheckpoint:
+        telemetry.commit_metrics(run_id)
         checkpoint = export_run_head_checkpoint(
             telemetry,
             audit,
@@ -91,6 +94,7 @@ class RunHeadCheckpointer:
             verifier=self.verifier,
             timestamper=self.timestamper,
             trusted_roots=self.trusted_roots or None,
+            incremental=incremental,
         )
         if self.tree_heads:
             publish_run_tree_heads(
@@ -135,6 +139,8 @@ class RunHeadCheckpointer:
         return cls(
             HmacSha256Signer(key, signer_id="local-anchor"),
             FileCheckpointSink(base / "anchors" / label),
+            tree_heads=True,
+            signed_tombstones=True,
         )
 
 

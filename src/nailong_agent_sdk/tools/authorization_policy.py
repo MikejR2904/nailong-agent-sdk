@@ -158,6 +158,7 @@ class CallFeatures:
     arguments: Mapping[str, Any]
     paths_known: bool = True
     role: str = ""
+    call_id: str = ""
 
     def unresolved_arguments(self) -> frozenset[str]:
         return frozenset(
@@ -196,7 +197,16 @@ class Requirement:
     bind_content: bool = False
 
 
+@dataclass(frozen=True)
+class Advice:
+    """A class an advisor says a call needs, and a short tag naming why."""
+
+    cls: DeciderClass
+    tag: str
+
+
 type Deriver = Callable[[CallFeatures], Mapping[str, str | None]]
+type Advisor = Callable[[CallFeatures], Advice | None]
 type HostCheck = Callable[[CallFeatures], bool]
 
 
@@ -209,12 +219,14 @@ class EffectivePolicy:
         *,
         derive: Deriver | None = None,
         checks: Mapping[str, HostCheck] | None = None,
+        advisor: Advisor | None = None,
     ) -> None:
         if not policies:
             raise ValueError("An effective policy needs at least one authorization policy.")
         self._policies = list(policies)
         self._derive = derive
         self._checks = dict(checks or {})
+        self._advisor = advisor
 
     @classmethod
     def of(
@@ -222,11 +234,12 @@ class EffectivePolicy:
         *policies: AuthorizationPolicy | None,
         derive: Deriver | None = None,
         checks: Mapping[str, HostCheck] | None = None,
+        advisor: Advisor | None = None,
     ) -> EffectivePolicy | None:
         """The combination of the policies given, or None when there are none."""
 
         present = [policy for policy in policies if policy is not None]
-        return cls(present, derive=derive, checks=checks) if present else None
+        return cls(present, derive=derive, checks=checks, advisor=advisor) if present else None
 
     def failed_checks(self, required: Requirement, call: CallFeatures) -> list[str]:
         """A sentence for each check the requirement names that is not registered, raises or
@@ -271,6 +284,12 @@ class EffectivePolicy:
         best = _combined(found)
         if advice is not None and advice.rank > best.cls.rank:
             return replace(best, cls=advice, advised=True)
+        if advice is None and self._advisor is not None:
+            given = self._advisor(call)
+            if given is not None and given.cls.rank > best.cls.rank:
+                return replace(
+                    best, cls=given.cls, advised=True, rule_id=f"{best.rule_id}+{given.tag}"
+                )
         return best
 
 

@@ -55,6 +55,8 @@ class ApprovalRequest(StrictModel):
     required_rule: str | None = None
     required_approvers: list[str] | None = None
     decision_signature: str | None = None
+    plan_sha256: str | None = None
+    plan_step: str | None = None
 
 
 class ApprovalEventKind(StrEnum):
@@ -89,13 +91,22 @@ class ApprovalEvent(StrictModel):
     required_class: str | None = None
     required_rule: str | None = None
     decision_signature: str | None = None
+    plan_sha256: str | None = None
+    plan_step: str | None = None
     signer_id: str | None = None
     signature: str | None = None
 
     def signed_message(self) -> bytes:
-        """The bytes a signature covers: every field but the signature, in JCS."""
+        """The bytes a signature covers: every field but the signature, in JCS.
 
-        return jcs_bytes(self.model_dump(mode="json", exclude={"signature"}))
+        The plan fields are left out when empty, so an event signed before they existed still
+        verifies.
+        """
+
+        left_out = {"signature"}
+        if self.plan_sha256 is None and self.plan_step is None:
+            left_out |= {"plan_sha256", "plan_step"}
+        return jcs_bytes(self.model_dump(mode="json", exclude=left_out))
 
 
 class ApprovalEventSink(Protocol):
@@ -125,12 +136,23 @@ class ApprovalRegistry:
         self._path = path
         self._sink = sink
         self._approver_keys = approver_keys
+        self._verified_plans: set[str] = set()
         self._lock = threading.RLock()
         self._requests: dict[str, ApprovalRequest] = {}
         self._next_id = 1
         self._fingerprint: tuple[int, int] | None = None
         self._changed = False
         self._refresh()
+
+    def trust_plan(self, plan_sha256: str) -> None:
+        """Accept grants under this plan without a signature on each request.
+
+        Only a caller that has checked the plan's own approval, signature included, may call this;
+        a request that names a plan not trusted here is checked like any other.
+        """
+
+        with self._lock:
+            self._verified_plans.add(plan_sha256)
 
     @property
     def sink(self) -> ApprovalEventSink | None:
@@ -171,6 +193,8 @@ class ApprovalRegistry:
         required_class: str | None = None,
         required_rule: str | None = None,
         required_approvers: list[str] | None = None,
+        plan_sha256: str | None = None,
+        plan_step: str | None = None,
     ) -> ApprovalRequest:
         with self._transaction():
             for existing in self._matching(run_id, node_id, capability):
@@ -181,6 +205,8 @@ class ApprovalRegistry:
                     and existing.required_class == required_class
                     and existing.required_rule == required_rule
                     and existing.required_approvers == required_approvers
+                    and existing.plan_sha256 == plan_sha256
+                    and existing.plan_step == plan_step
                 ):
                     return existing
             request = ApprovalRequest(
@@ -194,6 +220,8 @@ class ApprovalRegistry:
                 required_class=required_class,
                 required_rule=required_rule,
                 required_approvers=required_approvers,
+                plan_sha256=plan_sha256,
+                plan_step=plan_step,
             )
             self._next_id += 1
             self._requests[request.approval_id] = request
@@ -253,7 +281,8 @@ class ApprovalRegistry:
                 )
             if status is ApprovalStatus.APPROVED:
                 _require_class(request, source)
-                self._require_signature(request, source)
+                if request.plan_sha256 not in self._verified_plans:
+                    self._require_signature(request, source)
             updated = request.model_copy(
                 update={
                     "status": status,
@@ -448,6 +477,8 @@ def event_of(
         required_class=request.required_class,
         required_rule=request.required_rule,
         decision_signature=request.decision_signature,
+        plan_sha256=request.plan_sha256,
+        plan_step=request.plan_step,
     )
 
 

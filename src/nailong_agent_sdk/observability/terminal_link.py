@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from ..foundations.contracts import StrictModel
 from .audit_log import AuditLogEntry, AuditTranscriptStore
@@ -15,6 +16,9 @@ from .signers import MIN_HMAC_KEY_BYTES as MIN_HMAC_KEY_BYTES
 from .signers import CheckpointSigner as CheckpointSigner
 from .signers import HmacSha256Signer as HmacSha256Signer
 from .telemetry_store import TelemetryStore
+
+if TYPE_CHECKING:
+    from .ledger_scan import LedgerScan
 
 TERMINAL_TELEMETRY_EVENT = "agent.profile-completed"
 
@@ -41,16 +45,23 @@ class TerminalLinkVerification(StrictModel):
 
 
 def verify_terminal_link(
-    telemetry: TelemetryStore, audit: AuditTranscriptStore, run_id: str
+    telemetry: TelemetryStore,
+    audit: AuditTranscriptStore,
+    run_id: str,
+    *,
+    scan: LedgerScan | None = None,
 ) -> TerminalLinkVerification:
     events = telemetry.list_events(run_id, limit=1_000, event_types=[TERMINAL_TELEMETRY_EVENT])
     links: list[AuditLogEntry] = []
     legacy: list[AuditLogEntry] = []
-    for item in audit.iter_entries(run_id):
-        if item.event_type == TERMINAL_AUDIT_EVENT:
-            links.append(item)
-        elif item.event_type == LEGACY_TERMINAL_AUDIT_EVENT:
-            legacy.append(item)
+    if scan is not None and scan.audit.failure is None:
+        links, legacy = scan.terminal_entries, scan.legacy_terminal_entries
+    else:
+        for item in audit.iter_entries(run_id):
+            if item.event_type == TERMINAL_AUDIT_EVENT:
+                links.append(item)
+            elif item.event_type == LEGACY_TERMINAL_AUDIT_EVENT:
+                legacy.append(item)
     entries = links or legacy
     if not events or not entries:
         return TerminalLinkVerification(

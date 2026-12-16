@@ -6,8 +6,9 @@ from nailong_agent_sdk.agent.run_checkpointer import RunHeadCheckpointer
 from nailong_agent_sdk.agent.runtime import AgentRuntimeServices
 from nailong_agent_sdk.agent.task_runner import AgentTaskRunner, TaskRunOptions
 from nailong_agent_sdk.foundations.contracts import AgentRunStatus
-from nailong_agent_sdk.foundations.hashing import canonical_hash, canonical_json
+from nailong_agent_sdk.foundations.hashing import canonical_json
 from nailong_agent_sdk.foundations.identifiers import file_safe_name
+from nailong_agent_sdk.foundations.jcs import schema_hash
 from nailong_agent_sdk.observability.audit_log import AuditLogEntry
 from nailong_agent_sdk.observability.run_checkpoints import (
     CheckpointVerdict,
@@ -78,6 +79,11 @@ def test_a_task_scenario_leaves_two_complete_ledgers_and_exactly_its_artifacts(t
             "approval.decided": 1,
             "approval.used": 2,
             "run.completed": 1,
+            "metrics.committed": 1,
+            "model.turn-recorded": 3,
+            "run.heartbeat": 2,
+            "tool.call-intended": 2,
+            "tool.call-completed": 2,
         }
         assert summary.terminal_link is TerminalLinkState.LINKED
         workspace = services.run_root / "workspaces" / "scenario-1"
@@ -122,7 +128,8 @@ def test_an_orchestrated_graph_run_leaves_complete_ledgers_for_every_node(tmp_pa
             summary = ledger_summary(services.telemetry, services.audit_logs, run_id)
             assert (summary.turns_started, summary.model_turns) == (1, 1)
             assert summary.tool_requests == summary.tool_completions == summary.tool_results == 0
-            assert summary.other_events == {} and summary.terminal_link is TerminalLinkState.LINKED
+            assert summary.other_events == {"metrics.committed": 1}
+            assert summary.terminal_link is TerminalLinkState.LINKED
             report = services.checkpointer.check(
                 services.run_root, services.telemetry, services.audit_logs, run_id
             )
@@ -147,7 +154,9 @@ def reseal_telemetry_without(telemetry, run_id, event_type):
             update={"sequence": sequence, "previous_event_hash": previous, "integrity_hash": ""}
         )
         sealed = draft.model_copy(
-            update={"integrity_hash": canonical_hash(draft.model_dump(mode="json"))}
+            update={
+                "integrity_hash": schema_hash(draft.schema_version, draft.model_dump(mode="json"))
+            }
         )
         previous = sealed.integrity_hash
         connection.execute(
@@ -189,7 +198,9 @@ def reseal_audit_without(services, run_id, event_type):
             update={"sequence": sequence, "previous_hash": previous, "integrity_hash": ""}
         )
         sealed = draft.model_copy(
-            update={"integrity_hash": canonical_hash(draft.model_dump(mode="json"))}
+            update={
+                "integrity_hash": schema_hash(draft.schema_version, draft.model_dump(mode="json"))
+            }
         )
         previous = sealed.integrity_hash
         lines.append(sealed.model_dump_json())

@@ -19,7 +19,7 @@ from .attribute_defect import DefectWriter, _writer, attribute_defect, content_c
 from .attribute_failure import FailureAttribution, RootAttribution, attribute_failure
 from .attribute_lineage import ContentCheck, InputRef, OriginKind, ResultCheck, attribute_lineage
 from .attribute_result import attribute_result_defect
-from .decision_links import DecisionRef
+from .decision_links import DecisionRef, attach_reasoning
 from .decision_records import (
     VERIFICATION_EVENT,
     ApprovalRecord,
@@ -29,8 +29,10 @@ from .decision_records import (
     delegation_records,
     verification_records,
 )
+from .reasoning_trace import ReasoningLookup
 from .requirement_trace import RequirementProblemKind, RequirementReport
 from .state_repair import (
+    MAX_ALTERNATIVES_PER_PATH,
     RepairStatus,
     StateGate,
     StateRepair,
@@ -158,6 +160,7 @@ class RootCauseCandidate(StrictModel):
     authorization: AuthorizationRef | None = None
     delegation: DelegationRef | None = None
     counterfactual: RepairStatus | None = None
+    sufficient_alternatives: list[int] = Field(default_factory=list)
     repair_sets: list[list[str]] = Field(default_factory=list)
 
 
@@ -198,6 +201,7 @@ def attribute_root_cause(
     requirement_report: RequirementReport | None = None,
     orchestration_ids: Sequence[str] = (),
     state_gate: StateGate | None = None,
+    with_reasoning: bool = True,
 ) -> RootCauseAnalysis:
     if max_runs < 1:
         raise ValueError(f"max_runs must be at least 1, got {max_runs}.")
@@ -211,7 +215,7 @@ def attribute_root_cause(
             "artifact_checks and content_check search the artifact write history, which lives "
             "in a workspace: pass workspace=<the directory that holds .agent-artifacts>."
         )
-    failure = attribute_failure(run_root, run_id)
+    failure = attribute_failure(run_root, run_id, with_reasoning=with_reasoning)
     not_examined: list[str] = []
     if failure.ok and not assume_fault:
         return RootCauseAnalysis(
@@ -287,8 +291,9 @@ def attribute_root_cause(
                 _write_candidates(workspace, path, check, strategy, not_examined, repairs)
             )
     not_examined.append(
-        "Why the model chose an action is not examined: its reasoning is not recorded, and "
-        "no model was run again with a different decision."
+        "Why the model chose an action is not examined: the reasoning attached to a decision "
+        "is what the provider reported when the turn was recorded, it does not enter the ranking, "
+        "and no model was run again with a different decision."
     )
     if failure.evidence_intact is False:
         not_examined.append(
@@ -311,6 +316,11 @@ def attribute_root_cause(
             f"{earliest.writer.write_sequence if earliest.writer else '?'}), which the ranking "
             f"puts below because a {earliest.kind.value} ranks after a {primary.kind.value}."
         )
+    lookup = ReasoningLookup(run_root) if with_reasoning else None
+    ordered = [_cited(lookup, item) for item in ordered]
+    primary = _cited(lookup, primary) if primary is not None else None
+    co_origins = [_cited(lookup, item) for item in co_origins]
+    earliest = _cited(lookup, earliest) if earliest is not None else None
     listed = ordered[:MAX_CANDIDATES]
     return RootCauseAnalysis(
         run_id=run_id,
@@ -327,6 +337,16 @@ def attribute_root_cause(
         candidates_omitted=len(ordered) - len(listed),
         not_examined=not_examined,
         summary=_summary(run_id, failure.verdict, primary, reason, len(ordered)),
+    )
+
+
+def _cited(lookup: ReasoningLookup | None, item: RootCauseCandidate) -> RootCauseCandidate:
+    if lookup is None or item.decision is None or item.run_id is None:
+        return item
+    if item.decision.reasoning is not None:
+        return item
+    return item.model_copy(
+        update={"decision": attach_reasoning(lookup, item.run_id, item.decision, [item.subject])}
     )
 
 
@@ -531,12 +551,13 @@ def _write_candidates(
     if found.born_defective:
         evidence.append("the first version was already defective")
     if found.last_clean is not None:
-        repairs.append(
+        repairs.extend(
             StateRepair(
                 path=path,
-                replaced_sequence=found.introduced_by.sequence,
+                replaced_sequence=writer.sequence,
                 with_sequence=found.last_clean.sequence,
             )
+            for writer in [found.introduced_by, *found.later_writers][:MAX_ALTERNATIVES_PER_PATH]
         )
     return [
         _candidate(
@@ -971,17 +992,24 @@ def _with_counterfactuals(
     if report is None:
         return candidates
     alone = {
-        outcome.repairs[0].path: outcome.status
+        (outcome.repairs[0].path, outcome.repairs[0].replaced_sequence): outcome.status
         for outcome in report.outcomes
         if len(outcome.repairs) == 1
     }
     sets = [[item.path for item in family] for family in report.minimal_sufficient]
     tagged: list[RootCauseCandidate] = []
     for item in candidates:
-        if item.kind is CauseKind.DEFECTIVE_WRITE and item.subject in alone:
+        own = (item.subject, item.writer.sequence) if item.writer is not None else None
+        if item.kind is CauseKind.DEFECTIVE_WRITE and own in alone:
+            instead = sorted(
+                sequence
+                for (path, sequence), status in alone.items()
+                if path == item.subject and sequence != own[1] and status is RepairStatus.SUFFICIENT
+            )
             item = item.model_copy(
                 update={
-                    "counterfactual": alone[item.subject],
+                    "counterfactual": alone[own],
+                    "sufficient_alternatives": instead,
                     "repair_sets": [family for family in sets if item.subject in family],
                 }
             )

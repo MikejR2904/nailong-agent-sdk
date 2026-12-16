@@ -6,8 +6,9 @@ import pytest
 from nailong_agent_sdk.developer_tools.cli import main
 from nailong_agent_sdk.foundations.contracts import AgentRunStatus
 from nailong_agent_sdk.foundations.errors import AgentSdkError
-from nailong_agent_sdk.foundations.hashing import canonical_hash, canonical_json
+from nailong_agent_sdk.foundations.hashing import canonical_json
 from nailong_agent_sdk.foundations.identifiers import file_safe_name
+from nailong_agent_sdk.foundations.jcs import schema_hash
 from nailong_agent_sdk.observability.audit_log import AuditLogEntry, AuditTranscriptStore
 from nailong_agent_sdk.observability.run_checkpoints import (
     CHECKPOINT_SCHEMA,
@@ -92,7 +93,9 @@ def rewrite_audit(audit, run_root, sequence, change):
             update={"payload": payload, "previous_hash": previous, "integrity_hash": ""}
         )
         sealed = draft.model_copy(
-            update={"integrity_hash": canonical_hash(draft.model_dump(mode="json"))}
+            update={
+                "integrity_hash": schema_hash(draft.schema_version, draft.model_dump(mode="json"))
+            }
         )
         previous = sealed.integrity_hash
         sealed_lines.append(sealed.model_dump_json())
@@ -114,7 +117,9 @@ def rewrite_telemetry(telemetry, sequence, change, run_id=RUN_ID):
             update={"payload": payload, "previous_event_hash": previous, "integrity_hash": ""}
         )
         sealed = draft.model_copy(
-            update={"integrity_hash": canonical_hash(draft.model_dump(mode="json"))}
+            update={
+                "integrity_hash": schema_hash(draft.schema_version, draft.model_dump(mode="json"))
+            }
         )
         previous = sealed.integrity_hash
         connection.execute(
