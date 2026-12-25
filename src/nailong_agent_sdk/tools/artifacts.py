@@ -11,6 +11,7 @@ import re
 import sys
 import threading
 import uuid
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -34,6 +35,7 @@ _OCCURRENCE_ID = re.compile(r"occ-[0-9a-f]{32}")
 _TAIL_CHUNK_BYTES = 4_096
 _INDEX_MARKER = ".indexed"
 _WRITE_LOG = "writes.jsonl"
+WRITTEN_STORES: ContextVar[dict[Path, Path] | None] = ContextVar("written_stores", default=None)
 _WRITE_LOCK = ".write.lock"
 MAX_LISTED_PATHS = 200
 DELETED_KIND = "deleted"
@@ -431,6 +433,9 @@ class ArtifactStore:
                 write_sequence,
                 integrity_hash,
             )
+        written = WRITTEN_STORES.get()
+        if written is not None:
+            written[self._manifest_root.parent] = self._root
         return record
 
     def _tail_state(self) -> tuple[int, str | None]:

@@ -18,6 +18,7 @@ import asyncio
 import json
 import re
 import time
+import uuid
 import zlib
 from collections.abc import Callable, Sequence
 from functools import lru_cache
@@ -27,7 +28,7 @@ from typing import Any, Literal, cast
 from pydantic import Field, TypeAdapter
 from pydantic_core import to_jsonable_python
 
-from ..foundations.atomic_io import replace_atomic, unique_temporary_path
+from ..foundations.atomic_io import exclusive_file_lock, replace_atomic, unique_temporary_path
 from ..foundations.contracts import AgentTurn, StrictModel
 from ..foundations.errors import TransientProviderError
 from ..foundations.hashing import canonical_hash, canonical_json
@@ -60,6 +61,8 @@ CHUNKED_KEYS = ("observations", "episodes", "compacted_episodes", "semantic_summ
 BLOB_MIN_CHARS = 200
 COMPRESS_MIN_BYTES = 1024
 MAX_STORED_BODY_BYTES = 64 * 2**20
+PIN_DIRECTORY = ".pins"
+STORE_LOCK = ".lock"
 COMPRESSED_SUFFIX = ".json.z"
 _SHA256 = r"^[0-9a-f]{64}$"
 _TURN = TypeAdapter(AgentTurn)
@@ -262,14 +265,27 @@ class ModelTurnStore:
     def __init__(self, root: Path, *, read_only: bool = False) -> None:
         self._directory = root / MODEL_TURN_DIRECTORY
         self._read_only = read_only
+        self._pin_file = self._directory / PIN_DIRECTORY / f"{uuid.uuid4().hex}.pins"
 
     def put(self, body: Any, *, compress: bool = False) -> str:
         if self._read_only:
             raise PermissionError("This model-turn store was opened read-only.")
+        with self._locked():
+            return self._put(body, compress)
+
+    def _locked(self) -> Any:
+        self._directory.mkdir(parents=True, exist_ok=True)
+        return exclusive_file_lock(
+            self._directory / STORE_LOCK, timeout_code="MODEL_TURN_STORE_LOCK_TIMEOUT"
+        )
+
+    def _put(self, body: Any, compress: bool) -> str:
         digest = canonical_hash(body)
+        self._pin_file.parent.mkdir(exist_ok=True)
+        with self._pin_file.open("a", encoding="ascii") as stream:
+            stream.write(f"{digest}\n")
         if self.has(digest):
             return digest
-        self._directory.mkdir(parents=True, exist_ok=True)
         data = canonical_json(body).encode("utf-8")
         if compress and len(data) >= COMPRESS_MIN_BYTES:
             packed = zlib.compress(data, 6)
@@ -333,6 +349,36 @@ class ModelTurnStore:
                 path.unlink()
         return freed
 
+    def release_pins(self) -> None:
+        if not self._pin_file.is_file():
+            return
+        with self._locked():
+            self._pin_file.unlink(missing_ok=True)
+
+    def sweep(
+        self,
+        candidates: set[str],
+        referenced: Callable[[], set[str]],
+        stale_after_seconds: float,
+    ) -> tuple[int, int]:
+        with self._locked():
+            keep = referenced() | self._pinned(stale_after_seconds)
+            removed = freed = 0
+            for digest in candidates - keep:
+                size = self.remove(digest)
+                removed += bool(size)
+                freed += size
+            return removed, freed
+
+    def _pinned(self, stale_after_seconds: float) -> set[str]:
+        found: set[str] = set()
+        for path in (self._directory / PIN_DIRECTORY).glob("*.pins"):
+            if time.time() - path.stat().st_mtime > stale_after_seconds:
+                path.unlink(missing_ok=True)
+                continue
+            found.update(path.read_text(encoding="ascii").split())
+        return found
+
     def _write(self, path: Path, data: bytes) -> None:
         temporary = unique_temporary_path(path)
         temporary.write_bytes(data)
@@ -346,19 +392,25 @@ class ModelTurnStore:
         the turn before it is stored once. The manifest names the parts.
         """
 
+        if self._read_only:
+            raise PermissionError("This model-turn store was opened read-only.")
+        with self._locked():
+            return self._put_parts(body)
+
+    def _put_parts(self, body: dict[str, Any]) -> tuple[str, str]:
         manifest: dict[str, Any] = {}
         chunks: dict[str, Any] = {}
         for key, value in body.items():
             if key in CHUNKED_KEYS and isinstance(value, list):
-                chunks[key] = [self.put(item) for item in value]
+                chunks[key] = [self._put(item, False) for item in value]
                 manifest[key] = None
             elif len(canonical_json(value)) >= BLOB_MIN_CHARS:
-                chunks[key] = self.put(value)
+                chunks[key] = self._put(value, False)
                 manifest[key] = None
             else:
                 manifest[key] = value
         manifest[CHUNK_KEY] = chunks
-        return canonical_hash(body), self.put(manifest)
+        return canonical_hash(body), self._put(manifest, False)
 
     def get_request(self, manifest_sha256: str) -> dict[str, Any]:
         manifest = self.get(manifest_sha256)

@@ -39,6 +39,7 @@ from .retention_anchor import (
     read_anchor,
     write_anchor,
 )
+from .retention_bodies import note_run_bodies, sweep_pruned_bodies
 
 RETENTION_DIRECTORY = ".agent-retention"
 TOMBSTONE_FILE = "tombstones.jsonl"
@@ -102,6 +103,8 @@ class RetentionReport(StrictModel):
     problems: list[RetentionProblem] = Field(default_factory=list)
     recovered_runs: list[str] = Field(default_factory=list)
     bytes: int = Field(default=0, ge=0)
+    model_bodies_removed: int = Field(default=0, ge=0)
+    model_body_bytes_removed: int = Field(default=0, ge=0)
     anchor: RetentionAnchorStatus | None = None
 
     @property
@@ -452,6 +455,14 @@ class RunRetention:
                 runs.append(self._prune_one(item, policy, log))
             except AgentSdkError as error:
                 problems.append(RetentionProblem(run_id=item.run_id, reason=str(error)))
+        bodies = body_bytes = 0
+        if log is not None:
+            try:
+                bodies, body_bytes = sweep_pruned_bodies(
+                    self._run_root, self._telemetry, policy.older_than_seconds
+                )
+            except (AgentSdkError, OSError, ValueError) as error:
+                problems.append(RetentionProblem(run_id="(model-turn bodies)", reason=str(error)))
         return RetentionReport(
             dry_run=log is None,
             policy=policy,
@@ -462,6 +473,8 @@ class RunRetention:
             problems=problems,
             recovered_runs=recovered,
             bytes=sum(run.bytes for run in runs),
+            model_bodies_removed=bodies,
+            model_body_bytes_removed=body_bytes,
         )
 
     def _interrupted(self, run_id: str, log: _TombstoneAppender) -> bool:
@@ -550,6 +563,8 @@ class RunRetention:
             self._journal.prune_run(run_id)
             step = "removing its audit transcript"
             self._audit_logs.prune_run(run_id)
+            step = "noting its model-turn bodies"
+            note_run_bodies(self._run_root, self._telemetry, run_id)
             step = "removing its telemetry"
             self._telemetry.prune_run(run_id, expected_last_sequence=item.last_sequence)
             step = "releasing its write fence"

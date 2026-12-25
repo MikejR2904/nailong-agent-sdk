@@ -33,14 +33,16 @@ from ...observability.run_checkpoints import (
     trusted_prefix_checkpoint,
 )
 from ...observability.telemetry_store import TelemetryStore
-from ...observability.transparency import verify_run_tree_heads
+from ...observability.transparency import STORES, verify_run_tree_heads
 from ...tools.artifact_anchor import (
     ArtifactAnchorVerdict,
     artifact_anchor_name,
     verify_artifact_anchor,
 )
+from ...tools.artifact_locations import STORES_DECLARED_EVENT, ArtifactStoreLocation
 from ...tools.artifacts import ArtifactStore
 from ..retention import pruned_heads_lookup, tombstoned_handles
+from .assurance import Assurance
 from .build import Components
 from .settings import EvidenceSettings
 
@@ -62,6 +64,7 @@ class EvidenceFinding(StrictModel):
 class EvidenceReport(StrictModel):
     run_id: str
     findings: list[EvidenceFinding]
+    assurance: Assurance | None = None
 
     @property
     def ok(self) -> bool:
@@ -172,6 +175,18 @@ def check_host_signed(context: EvidenceContext) -> list[EvidenceFinding]:
             detail=f"{report.terminal_link.state.value}: {report.terminal_link.detail}",
         ),
     ]
+    if checked.verdict is CheckpointVerdict.PRUNED:
+        findings.extend(
+            EvidenceFinding(
+                check=f"tree-heads:{store}",
+                ok=True,
+                detail="the run was pruned by retention under an accepted tombstone, so no "
+                f"{store} ledger remains to compare with its tree heads",
+                standing="not-applicable",
+            )
+            for store in STORES
+        )
+        return findings
     results = verify_run_tree_heads(
         context.telemetry,
         context.audit,
@@ -381,38 +396,46 @@ def check_artifacts(context: EvidenceContext) -> list[EvidenceFinding]:
     sink, verifier = context.components.sink, context.verifier
     name = artifact_anchor_name(context.run_id)
     anchored = _anchors_exist(sink, name)
-    if not (workspace / ".agent-artifacts").is_dir():
-        if anchored:
-            return [
-                EvidenceFinding(
-                    check="artifact-history",
-                    ok=False,
-                    detail=f'Anchors of "{name}" exist but the run has no artifact store at '
-                    f'"{workspace}": the store was removed or moved.',
-                )
-            ]
+    stores, problems = _declared_stores(context)
+    if (workspace / ".agent-artifacts").is_dir():
+        stores.setdefault(workspace.resolve(), ArtifactStore(workspace, read_only=True))
+    elif anchored:
+        problems.append(
+            f'Anchors of "{name}" exist but the run has no artifact store at "{workspace}": the '
+            "store was removed or moved."
+        )
+    if not stores and not problems:
+        undeclared = (context.run_root / ".agent-artifacts").is_dir()
         return [
             EvidenceFinding(
                 check="artifact-history",
                 ok=True,
-                detail="the run wrote no artifact store, so there is nothing to check",
-                standing="not-applicable",
+                detail="a store exists at the run root but this run declared no write to it, so "
+                "none of it is checked as this run's"
+                if undeclared
+                else "the run wrote no artifact store, so there is nothing to check",
+                standing="unsupported" if undeclared else "not-applicable",
             )
         ]
-    store = ArtifactStore(workspace, read_only=True)
-    history = store.verify_history()
+    for directory, store in stores.items():
+        history = store.verify_history()
+        if not history.ok:
+            problems.append(f'the write log of the store at "{directory}": {history.reason}')
     findings = [
         EvidenceFinding(
             check="artifact-history",
-            ok=history.ok,
-            detail="intact" if history.ok else str(history.reason),
+            ok=not problems,
+            detail="; ".join(problems[:3]) if problems else "intact",
         )
     ]
-    findings.append(_deliverables_finding(store))
-    if sink is None or verifier is None:
+    if not stores:
         return findings
-    result = verify_artifact_anchor(store, sink, name, verifier)
-    writes = bool(store.paths())
+    findings.append(_deliverables_finding(list(stores.values())))
+    anchor_store = stores.get(workspace.resolve())
+    if sink is None or verifier is None or anchor_store is None:
+        return findings
+    result = verify_artifact_anchor(anchor_store, sink, name, verifier)
+    writes = bool(anchor_store.paths())
     unanchored_ok = result.verdict is ArtifactAnchorVerdict.NO_ANCHOR and not writes
     findings.append(
         EvidenceFinding(
@@ -424,8 +447,37 @@ def check_artifacts(context: EvidenceContext) -> list[EvidenceFinding]:
     return findings
 
 
-def _deliverables_finding(store: ArtifactStore) -> EvidenceFinding:
-    tracked = store.paths(limit=sys.maxsize)
+def _declared_stores(context: EvidenceContext) -> tuple[dict[Path, ArtifactStore], list[str]]:
+    stores: dict[Path, ArtifactStore] = {}
+    problems: list[str] = []
+    for event in context.telemetry.iter_events(context.run_id, event_types={STORES_DECLARED_EVENT}):
+        for item in event.payload.get("stores", []):
+            try:
+                location = ArtifactStoreLocation.model_validate(item)
+            except ValueError as error:
+                problems.append(
+                    f"event {event.sequence}: a declared store cannot be read ({error})"
+                )
+                continue
+            directory = (context.run_root / location.store).resolve()
+            if not (directory / ".agent-artifacts").is_dir():
+                problems.append(
+                    f'the store at "{location.store}" was declared by the run and is gone'
+                )
+                continue
+            store = ArtifactStore(directory, read_only=True, files_root=Path(location.files_root))
+            hashes = store.log_hashes()
+            if len(hashes) < location.writes or hashes[location.writes - 1] != location.head:
+                problems.append(
+                    f'the log of the store at "{location.store}" no longer holds the '
+                    f"{location.writes} write(s) declared when the run ended"
+                )
+            stores[directory] = store
+    return stores, problems
+
+
+def _deliverables_finding(stores: list[ArtifactStore]) -> EvidenceFinding:
+    tracked = sum(len(store.paths(limit=sys.maxsize)) for store in stores)
     if not tracked:
         return EvidenceFinding(
             check="deliverables",
@@ -433,20 +485,19 @@ def _deliverables_finding(store: ArtifactStore) -> EvidenceFinding:
             detail="the run recorded no written file, so there is nothing to compare",
             standing="not-applicable",
         )
-    differences = store.verify_on_disk()
+    differences = [item for store in stores for item in store.verify_on_disk()]
     if not differences:
         return EvidenceFinding(
             check="deliverables",
             ok=True,
-            detail=f"{len(tracked)} file(s) on disk match the last write recorded for each",
+            detail=f"{tracked} file(s) on disk match the last write recorded for each",
         )
     shown = "; ".join(item.detail for item in differences[:3])
     more = f" (and {len(differences) - 3} more)" if len(differences) > 3 else ""
     return EvidenceFinding(
         check="deliverables",
         ok=False,
-        detail=f"{len(differences)} of {len(tracked)} file(s) differ from the record: "
-        f"{shown}{more}",
+        detail=f"{len(differences)} of {tracked} file(s) differ from the record: {shown}{more}",
     )
 
 

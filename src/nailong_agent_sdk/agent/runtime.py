@@ -49,10 +49,14 @@ from .run_checkpointer import (
     _LocalAnchor,
     resolve_checkpointer,
 )
+from .run_recording import RunRecording
 from .verification import VerificationGateRegistry
 
 _logger = get_logger("runtime")
 MAX_RECORDED_CHECKPOINT_ERROR_CHARS = 500
+
+
+DEFAULT_RECORDING = RunRecording()
 
 
 @dataclass(frozen=True)
@@ -240,6 +244,7 @@ class AgentRuntimeServices:
         price_table: PriceTable | None = None,
         inbox: MessageInbox | None = None,
         pause: PauseGate | None = None,
+        recording: RunRecording | None = DEFAULT_RECORDING,
     ) -> BaseAgent:
         """Construct a BaseAgent with durable local audit and evidence stores.
 
@@ -251,6 +256,8 @@ class AgentRuntimeServices:
         return BaseAgent(
             definition,
             model,
+            recording=recording,
+            recording_root=self.run_root,
             tool_executor=tool_executor,
             tool_authorizer=tool_authorizer,
             require_tool_authorization=require_tool_authorization,

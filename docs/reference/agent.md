@@ -409,6 +409,7 @@
 - `_receipt_finding(context: EvidenceContext) -> EvidenceFinding` - Compares the time each record claims with the time the recorder's clock received it: too far in the future, later than `max_receipt_delay_seconds`, or receipt times that run backwards each fail it.
 - `check_metrics(context: EvidenceContext) -> list[EvidenceFinding]` - Finding `metrics`: the verdict on the run's metric chain; unchained, uncommitted, cut or rewritten metrics fail it. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
 - `check_artifacts(context: EvidenceContext) -> list[EvidenceFinding]` - Findings `artifact-history`, `deliverables` and `artifact-anchor`: the write log's own chain, whether each file on disk is what the log's last write for it left, and, with a trusted verifier, the signed anchors against the log; anchors with no store, or a store with writes and no anchor, fail. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
+- `_declared_stores(context: EvidenceContext) -> tuple[dict[Path, ArtifactStore], list[str]]` - The stores the run's `artifacts.stores-declared` events name, with a problem for each that is gone or whose log no longer holds the declared writes. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
 - `_deliverables_finding(store: ArtifactStore) -> EvidenceFinding` - The `deliverables` finding: not applicable when the run recorded no written file, otherwise a failure naming up to three paths whose file on disk is missing, changed, unreadable or present after a recorded deletion. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
 - `_anchors_exist(sink: Any, name: str) -> bool` - Whether the sink holds an anchor for the name. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
 - `check_journal(context: EvidenceContext) -> list[EvidenceFinding]` - Finding `tool-result-journal`: each tool result's content hash committed in the audit ledger against the journal file; a missing file passes only under a tombstone that recorded the same hash, and results from before hashes were committed are counted, not failed. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
@@ -464,6 +465,27 @@
   - `EvidenceProfile.verify(self, services: AgentRuntimeServices, run_id: str) -> EvidenceReport` - `verify_stores` over a runtime's stores.
   - `EvidenceProfile.verify_stores(self, run_root, telemetry, audit, run_id) -> EvidenceReport` - Runs every check in `CHECKS` and collects the findings.
 ---
+
+### `agent/evidence_profile/assurance.py` - say where a verified run's checkpoints are kept and what that cannot catch
+
+*Role in the workflow:* turns the sink, signer and time source a check used into a level (`local` or `witnessed`) and a list of changes that would still pass, so a verdict is never read as stronger than its evidence.
+
+*Contents:*
+
+- **class `Assurance`** *(bases: StrictModel)* - The level, the time source, where the checkpoints are kept, what signs them and `cannot_catch`. · *Instantiated by:* `agent/evidence_profile/assurance.py::assurance_of`
+  - `Assurance.describe(self) -> str` - One line naming the level, the store, the signing and the time source.
+- `assurance_of(sink: CheckpointSink | None, signer: CheckpointSigner | None, *, recorder_readable: bool = False, timestamped: bool = False) -> Assurance` - `witnessed` when the sink is not a file sink or a recorder can be read back, otherwise `local`; a shared-secret signer adds the re-signing limit and no trusted timestamp adds backdating. · *Called by:* `agent/evidence_profile/local.py::local_assurance`, `agent/evidence_profile/profile.py::EvidenceProfile.verify_stores`
+
+### `agent/evidence_profile/local.py` - check a run against its own local checkpoints
+
+*Role in the workflow:* runs the profile's checks using the checkpointer the run's services already have, so a run made without an evidence profile can still be verified; the CLI's `/verify` uses it.
+
+*Contents:*
+
+- **class `_LocalContext`** *(frozen dataclass; bases: EvidenceContext)* - A check context whose verifier is the local checkpointer's key. · *Instantiated by:* `agent/evidence_profile/local.py::verify_local_run`
+  - `_LocalContext.verifier(self) -> CheckpointSigner | None` *(property)* - The local verifier.
+- `local_assurance(services: AgentRuntimeServices) -> Assurance | None` - What the services' own checkpointer amounts to, or `None` when the run root takes no checkpoints. · *Called by:* `agent/evidence_profile/local.py::verify_local_run`
+- `verify_local_run(services: AgentRuntimeServices, run_id: str) -> EvidenceReport` - Runs every check for one run. Refuses a run root with no checkpointer (`LOCAL_ANCHOR_MISSING`) and a run id with no record and no checkpoint (`RUN_NOT_FOUND`), so an unknown run cannot pass.
 
 ### `agent/evidence_profile/triage.py` - group evidence findings into incidents, give each pass its standing and order what to act on
 
@@ -646,6 +668,12 @@
   - `ModelTurnStore.put(self, body: Any) -> str` - Stores a body atomically and returns its digest; an existing body is left alone and a read-only store raises.
   - `ModelTurnStore.get(self, digest: str) -> Any` - Reads a body and refuses it when it no longer hashes to its name or is absent. A deflated body is inflated at most `MAX_STORED_BODY_BYTES` long, so a damaged file cannot expand without limit before its digest is checked.
   - `ModelTurnStore._inflate(self, digest: str) -> bytes` - Reads a deflated body up to `MAX_STORED_BODY_BYTES`; a body that would expand past it is refused with a `ValueError` naming the digest and the limit, and a stream that ends early raises `zlib.error`. · *Called by:* `agent/model_recording.py::ModelTurnStore.get`
+  - `ModelTurnStore._locked(self) -> Any` - The store's file lock, held while a body and its pin are written and while retention removes bodies.
+  - `ModelTurnStore._put(self, body: Any, compress: bool) -> str` - Pins the body's digest and writes it if absent; the caller holds the lock.
+  - `ModelTurnStore._put_parts(self, body: dict[str, Any]) -> tuple[str, str]` - The work of `put_request` under one hold of the lock.
+  - `ModelTurnStore.release_pins(self) -> None` - Drops this writer's pins once the ledger names what it stored.
+  - `ModelTurnStore.sweep(self, candidates: set[str], referenced: Callable[[], set[str]], stale_after_seconds: float) -> tuple[int, int]` - Removes the candidate bodies that no kept run references and no live writer has pinned; returns how many and their bytes.
+  - `ModelTurnStore._pinned(self, stale_after_seconds: float) -> set[str]` - The digests pinned by writers; a pin file older than the limit is a crashed writer's and is removed.
   - `ModelTurnStore.has(self, digest: str) -> bool` - Whether a body is stored.
   - `ModelTurnStore.size(self, digest: str) -> int` - The bytes a stored body takes.
   - `ModelTurnStore.put_request(self, body: dict[str, Any]) -> tuple[str, str]` - Stores a request in parts and returns the digest of the whole and the digest of the manifest that names the parts.
@@ -1199,6 +1227,18 @@
 
 ---
 
+### `agent/retention_bodies.py` - remove the stored model-turn bodies of pruned runs
+
+*Role in the workflow:* retention notes a run's bodies before removing its ledger and sweeps them at the end of the pass, keeping every body another run references or a writer has pinned.
+
+*Contents:*
+
+- `note_run_bodies(run_root: Path, telemetry: TelemetryStore, run_id: str) -> None` - Writes the digests a run's turns and failed calls name to the pending-removal folder, so a pass that stops is finished by the next. · *Called by:* `agent/retention.py::RunRetention._prune_one`
+- `sweep_pruned_bodies(run_root: Path, telemetry: TelemetryStore, older_than_seconds: float) -> tuple[int, int]` - Removes the pending bodies nothing else uses; removes nothing when a kept run's request manifest cannot be read. · *Called by:* `agent/retention.py::RunRetention._pass`
+  - `sweep_pruned_bodies.referenced() -> set[str]` - The digests every remaining run names, read under the store lock.
+- `_payloads(telemetry: TelemetryStore, run_id: str) -> list[dict[str, Any]]` - The payloads of a run's recorded turns and failed calls.
+- `_named_by(store: ModelTurnStore, payload: dict[str, Any]) -> tuple[Iterable[str], str | None]` - The bodies one payload names, and the manifest that could not be read, if any.
+
 ### `agent/retention_inventory.py` - read-only inventory of every persistent resource class under a run root
 
 *980 lines · depends on: `agent/retention.py`, `foundations/contracts.py`, `foundations/hashing.py`, `foundations/identifiers.py`, `memory/context_projection.py`, `observability/audit_log.py`, `observability/telemetry_store.py` · used by: `developer_tools/cli.py`, `mcp/telemetry_tools.py` · re-exported at the package root: 4 name(s)*
@@ -1289,6 +1329,20 @@
 - `resolve_checkpointer(value: RunHeadCheckpointer | None | _LocalAnchor, run_root: Path) -> RunHeadCheckpointer | None` - Passes a checkpointer or `None` through and turns `LOCAL_ANCHOR` into `RunHeadCheckpointer.local(run_root)`. If the anchor home cannot be used it logs the run root, the exception type and message and the variable to set, and returns `None`: the run is then tamper-evident only. · *Called by:* `agent/runtime.py::AgentRuntimeServices.open`, `mcp/server.py::create_mcp_server`
 
 ---
+
+### `agent/run_recording.py` - what an agent run records, wherever the agent was built
+
+*Role in the workflow:* `BaseAgent` starts an `ActiveRecording` for each run when it was built with a `RunRecording`. `AgentRuntimeServices.create_agent` passes one by default, so the task runner, the starter `Agent`, the graph executor and the LangGraph node all record model turns, failed calls, write-ahead intents, heartbeats and the artifact stores the run wrote.
+
+*Contents:*
+
+- **class `RunRecording`** *(frozen dataclass)* - Which records a run keeps: model turns, reasoning, write-ahead intents, the heartbeat interval, the declaration of artifact stores, and the stability and redaction rules for stored bodies. All are on by default; pass `recording=None` to `create_agent` to keep none.
+- **class `ActiveRecording`** *(class)* - The recording of one run. · *Instantiated by:* `agent/base_agent/agent.py::BaseAgent._run`
+  - `ActiveRecording.__init__(self, settings: RunRecording, run_root: Path, telemetry: TelemetryStore, context: TelemetryContext, task_id: str) -> None` - Holds the run's settings, run root, ledger and telemetry context.
+  - `ActiveRecording.wrap(self, model: AgentModel, executor: ToolExecutor | None) -> tuple[AgentModel, ToolExecutor | None]` - Returns the executor wrapped to write intents and the model wrapped to record turns and failures, as the settings ask.
+  - `ActiveRecording.start(self) -> None` - Starts collecting the stores written and the heartbeat.
+  - `ActiveRecording.stop(self) -> None` - Ends the heartbeat with its final beat and records one `artifacts.stores-declared` event when the run wrote any store.
+  - `ActiveRecording._emit(self, event_type: str, status: str, payload: dict[str, Any]) -> None` - Writes a ledger event as the `run-recorder` actor.
 
 ### `agent/runtime.py` - composition root for the durable stores around an agent
 

@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **279 files, 970 classes and 3,713 functions** (methods and nested closures included).
+covers **284 files, 975 classes and 3,739 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -615,8 +615,10 @@ the run options. Everything else is a parameter too:
 | [`agent/elastic_context.py`](agent.md#agentelastic_contextpy---bounded-task-text-for-exploration-and-continuation-nodes) | 105 | bounded task text for exploration and continuation nodes |
 | [`agent/evidence_profile/__init__.py`](agent.md#agentevidence_profile__init__py---package-entry-for-the-evidence-profile-re-exports-its-public-names) | 33 | package entry for the evidence profile: re-exports its public names |
 | [`agent/evidence_profile/build.py`](agent.md#agentevidence_profilebuildpy---turning-settings-into-keys-sink-clients-authority-and-roots) | 237 | turning settings into keys, sink, clients, authority and roots |
+| [`agent/evidence_profile/assurance.py`](agent.md#agentevidence_profileassurancepy---say-where-a-verified-runs-checkpoints-are-kept-and-what-that-cannot-catch) | 75 | say where a verified run's checkpoints are kept and what that cannot catch |
 | [`agent/evidence_profile/checks.py`](agent.md#agentevidence_profilecheckspy---the-checks-run-on-a-run-one-function-each) | 568 | the checks run on a run, one function each |
 | [`agent/evidence_profile/checks_continuity.py`](agent.md#agentevidence_profilechecks_continuitypy---evidence-checks-for-write-ahead-calls-heartbeats-sandbox-profiles-retention-minimums-and-witness-cosignatures) | 255 | evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures |
+| [`agent/evidence_profile/local.py`](agent.md#agentevidence_profilelocalpy---check-a-run-against-its-own-local-checkpoints) | 75 | check a run against its own local checkpoints |
 | [`agent/evidence_profile/profile.py`](agent.md#agentevidence_profileprofilepy---the-evidence-profile-checkpointer-recorder-mirror-and-verification) | 98 | the evidence profile: checkpointer, recorder mirror and verification |
 | [`agent/evidence_profile/triage.py`](agent.md#agentevidence_profiletriagepy---group-evidence-findings-into-incidents-give-each-pass-its-standing-and-order-what-to-act-on) | 341 | group evidence findings into incidents, give each pass its standing and order what to act on |
 | [`agent/evidence_profile/settings.py`](agent.md#agentevidence_profilesettingspy---what-an-evidence-profile-is-told) | 70 | what an evidence profile is told |
@@ -636,10 +638,12 @@ the run options. Everything else is a parameter too:
 | [`agent/periodic_checkpoints.py`](agent.md#agentperiodic_checkpointspy---signed-checkpoints-and-artifact-anchors-taken-while-a-run-is-going) | 102 | signed checkpoints and artifact anchors taken while a run is going |
 | [`agent/provider_context.py`](agent.md#agentprovider_contextpy---the-provider-neutral-request-context-every-model-adapter-builds-its-messages-from) | 151 | the provider-neutral request context every model adapter builds its messages from |
 | [`agent/references.py`](agent.md#agentreferencespy---reference-identity-and-an-approved-inputs-gate) | 205 | reference identity and an approved-inputs gate |
+| [`agent/retention_bodies.py`](agent.md#agentretention_bodiespy---remove-the-stored-model-turn-bodies-of-pruned-runs) | 101 | remove the stored model-turn bodies of pruned runs |
 | [`agent/retention.py`](agent.md#agentretentionpy---opt-in-pruning-of-finished-runs-with-a-hash-chained-tombstone-for-each) | 748 | opt-in pruning of finished runs with a hash-chained tombstone for each |
 | [`agent/retention_anchor.py`](agent.md#agentretention_anchorpy---anchors-of-the-tombstone-chains-head-kept-outside-the-run-root) | 179 | anchors of the tombstone chain's head, kept outside the run root |
 | [`agent/retention_inventory.py`](agent.md#agentretention_inventorypy---read-only-inventory-of-every-persistent-resource-class-under-a-run-root) | 980 | read-only inventory of every persistent resource class under a run root |
 | [`agent/run_checkpointer.py`](agent.md#agentrun_checkpointerpy---opt-in-signed-checkpoints-of-a-runs-chain-heads-taken-when-a-run-ends) | 176 | opt-in signed checkpoints of a run's chain heads, taken when a run ends |
+| [`agent/run_recording.py`](agent.md#agentrun_recordingpy---what-an-agent-run-records-wherever-the-agent-was-built) | 101 | what an agent run records, wherever the agent was built |
 | [`agent/runtime.py`](agent.md#agentruntimepy---composition-root-for-the-durable-stores-around-an-agent) | 269 | composition root for the durable stores around an agent |
 | [`agent/task_files.py`](agent.md#agenttask_filespy---bounded-paged-listing-and-reading-of-the-files-an-agent-task-left-in-its-workspace) | 213 | bounded, paged listing and reading of the files an agent task left in its workspace |
 | [`agent/task_runner.py`](agent.md#agenttask_runnerpy---caller-driven-task-runner-model-tools-permissions-and-limits-all-come-from-the-caller) | 1055 | caller-driven task runner: model, tools, permissions and limits all come from the caller |
@@ -850,6 +854,7 @@ the run options. Everything else is a parameter too:
 | [`tools/approval_audit.py`](tools.md#toolsapproval_auditpy---approval-lifecycle-events-written-to-the-hash-chained-telemetry-ledger) | 55 | approval lifecycle events written to the hash-chained telemetry ledger |
 | [`tools/authorization.py`](tools.md#toolsauthorizationpy---the-capability-path-and-approval-check-every-governed-tool-call-passes) | 459 | the capability, path and approval check every governed tool call passes |
 | [`tools/artifact_anchor.py`](tools.md#toolsartifact_anchorpy---signed-anchors-of-the-artifact-write-log-kept-outside-the-workspace) | 202 | signed anchors of the artifact write log, kept outside the workspace |
+| [`tools/artifact_locations.py`](tools.md#toolsartifact_locationspy---which-artifact-stores-a-run-wrote-to-and-which-folder-each-tracks) | 48 | which artifact stores a run wrote to and which folder each tracks |
 | [`tools/artifacts.py`](tools.md#toolsartifactspy---content-addressed-artifact-store-with-immutable-write-attribution-and-a-per-path-write-history) | 632 | content-addressed artifact store with immutable write attribution and a per-path write history |
 | [`tools/core/__init__.py`](tools.md#toolscore__init__py---public-surface-of-the-portable-core-tools) | 25 | public surface of the portable core tools |
 | [`tools/core/definitions.py`](tools.md#toolscoredefinitionspy---typed-declarations-of-the-governed-core-tool-set) | 454 | typed declarations of the governed core tool set |
@@ -880,7 +885,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 279 files, 970 classes and 3713 functions (including methods and nested closures), each with a written description.*
+*Coverage: 284 files, 975 classes and 3739 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

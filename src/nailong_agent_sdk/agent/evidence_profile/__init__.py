@@ -10,10 +10,13 @@
 
 from __future__ import annotations
 
+from .assurance import Assurance as Assurance
 from .checks import CHECKS as CHECKS
 from .checks import EvidenceContext as EvidenceContext
 from .checks import EvidenceFinding as EvidenceFinding
 from .checks import EvidenceReport as EvidenceReport
+from .local import local_assurance as local_assurance
+from .local import verify_local_run as verify_local_run
 from .profile import EvidenceProfile as EvidenceProfile
 from .settings import PROFILE_SCHEMA as PROFILE_SCHEMA
 from .settings import EvidenceSettings as EvidenceSettings
@@ -30,6 +33,7 @@ from .triage import triage as triage
 __all__ = [
     "CHECKS",
     "PROFILE_SCHEMA",
+    "Assurance",
     "Concern",
     "EvidenceContext",
     "EvidenceFinding",
@@ -43,5 +47,7 @@ __all__ = [
     "TriagedFinding",
     "WitnessSettings",
     "render_triage",
+    "local_assurance",
     "triage",
+    "verify_local_run",
 ]

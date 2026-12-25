@@ -40,6 +40,30 @@ under "Unreleased" until the first tag.
   hooks; `--input-format stream-json`; the init event lists the tools.
 
 ### SDK
+- Every run path now keeps the same records. `AgentRuntimeServices.create_agent` records model
+  turns, failed calls, write-ahead intents and heartbeats by default, so the starter `Agent` (and
+  with it the CLI), the graph executor and the LangGraph node record what the task runner did;
+  before this, the earlier "on by default" held only for `AgentTaskRunner`. Pass `recording=None`,
+  or a `RunRecording`, to change it. Retention removes a pruned run's stored request and reply bodies.
+- The artifact checks follow the stores a run wrote. Each run declares them, with the folder each
+  tracks and the head of its write log (`artifacts.stores-declared`); a declared store that is gone
+  or whose log was cut back fails, and a store at the run root that no write was declared for reads
+  as unsupported. Before this, a CLI run's edited file passed as "no artifact store".
+- Retention removes the model-turn bodies of the runs it prunes, keeping any body another run
+  references or a run in progress has stored; the report counts them (`model_bodies_removed`).
+  Bodies left by runs pruned before this change are not collected.
+- A checkpoint sink on a directory can list the runs it holds checkpoints for
+  (`FileCheckpointSink.run_ids`, `anchored_run_ids`). The CLI's `/verify` uses it to name a run
+  whose record was erased while its checkpoints remain, and counts the runs retention removed.
+  A run deleted together with its anchor folder is still not listed anywhere.
+- A verification report carries an `assurance` (`local` or `witnessed`, where the checkpoints are
+  kept, what signs them, and the changes that would still pass), and `/verify` prints it.
+- The tree-head check no longer reports a run that retention removed under an accepted
+  tombstone as truncated; it is reported as not applicable.
+- `verify_local_run` checks a run against its own local checkpoints, with no evidence profile,
+  and refuses a run id that has no record. The CLI's `/verify` now runs it on the latest run, a
+  named run or recent runs.
+- A task run twice under one id no longer reads as a broken model record or heartbeat.
 - The evidence profile checks the delivered files. `deliverables` compares each file the run
   wrote with the last write the artifact log recorded for it and fails, naming the path and
   both digests, for a file that was edited, removed, unreadable or present after a recorded

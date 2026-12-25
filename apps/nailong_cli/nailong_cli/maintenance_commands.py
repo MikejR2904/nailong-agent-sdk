@@ -324,6 +324,11 @@ def _cleanup(state: ReplState, arguments: list[str]) -> bool:
         console.error(f"Cleanup failed: {error}")
         return True
     console.line(f"  Removed {len(done.runs)} run(s), {done.bytes / MEGABYTE:.1f} MB.")
+    if done.model_bodies_removed:
+        console.line(
+            f"  Removed {done.model_bodies_removed} stored model request and reply bodies, "
+            f"{done.model_body_bytes_removed / MEGABYTE:.1f} MB."
+        )
     for problem in done.problems:
         console.line(f"  could not remove {problem.run_id}: {problem.reason}")
     return True

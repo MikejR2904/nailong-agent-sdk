@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from fractions import Fraction
+from pathlib import Path
 from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
@@ -108,6 +109,7 @@ from ..model import (
     RequestDiagnosticsSource,
     StreamingAgentModel,
 )
+from ..run_recording import ActiveRecording, RunRecording
 from ..verification import VerificationDecision, VerificationGateRegistry, VerificationStatus
 from .types import (
     AgentWatchdogPolicy,
@@ -173,7 +175,11 @@ class BaseAgent:
         recover_from_unknown_tools: bool = False,
         inbox: MessageInbox | None = None,
         pause: PauseGate | None = None,
+        recording: RunRecording | None = None,
+        recording_root: Path | None = None,
     ) -> None:
+        if recording is not None and recording_root is None:
+            raise ValueError("recording needs recording_root, the run root the bodies go under.")
         if episode_history_limit is not None and episode_history_limit < 1:
             raise ValueError(
                 f"episode_history_limit must be at least 1 when set, got {episode_history_limit}."
@@ -186,6 +192,9 @@ class BaseAgent:
                 "store, so injecting an episode_store_factory does not lift this restriction; "
                 "declare the definition's memory_scope as task-scoped.",
             )
+        self.recording = recording
+        self.recording_root = recording_root
+        self._active_recording: ActiveRecording | None = None
         self.definition = definition
         self.model = model
         self.tool_executor = tool_executor
@@ -238,11 +247,17 @@ class BaseAgent:
 
         if self._active_project_id is not None:
             raise RuntimeError("A BaseAgent instance may execute only one task at a time.")
+        model, tool_executor = self.model, self.tool_executor
         try:
             return await self._run(task, cancellation)
         except BaseException:
             self._clear_active_run()
             raise
+        finally:
+            self.model, self.tool_executor = model, tool_executor
+            recording, self._active_recording = self._active_recording, None
+            if recording is not None:
+                recording.stop()
 
     def _clear_active_run(self) -> None:
         memory, self._active_memory = self._active_memory, None
@@ -308,6 +323,18 @@ class BaseAgent:
             }
         )
         self._active_telemetry_context = telemetry_context
+        if (
+            self.recording is not None
+            and self.recording_root is not None
+            and self.telemetry is not None
+        ):
+            self._active_recording = ActiveRecording(
+                self.recording, self.recording_root, self.telemetry, telemetry_context, task.id
+            )
+            self.model, self.tool_executor = self._active_recording.wrap(
+                self.model, self.tool_executor
+            )
+            self._active_recording.start()
         project_id = self._project_id_for(task)
         project_state = self.project_state_store.ensure(project_id, self._stage_schema_for(task))
         self._active_project_id = project_id

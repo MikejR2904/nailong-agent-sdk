@@ -112,22 +112,30 @@ def check_heartbeat(context: EvidenceContext) -> list[EvidenceFinding]:
     interval = max(float(item.payload.get("interval_seconds") or 0) for item in beats)
     bound = context.settings.heartbeat_max_gap_seconds or (2 * interval + skew)
     problems: list[str] = []
-    numbers = [item.payload.get("beat") for item in beats]
-    if numbers != list(range(1, len(beats) + 1)):
-        problems.append(f"beats are numbered {numbers[:6]}, not 1 to {len(beats)}")
-    times = [_moment(item.occurred_at_utc) for item in beats]
-    for before, after, first, second in zip(times, times[1:], beats, beats[1:], strict=False):
-        if before and after and (after - before).total_seconds() > bound:
-            problems.append(
-                f"no beat for {(after - before).total_seconds():.1f}s between sequences "
-                f"{first.sequence} and {second.sequence} (more than {bound:g}s)"
-            )
+    segments: list[list[Any]] = [[]]
+    for item in beats:
+        segments[-1].append(item)
+        if item.payload.get("final"):
+            segments.append([])
+    for segment in filter(None, segments):
+        numbers = [item.payload.get("beat") for item in segment]
+        if numbers != list(range(1, len(segment) + 1)):
+            problems.append(f"beats are numbered {numbers[:6]}, not 1 to {len(segment)}")
+        times = [_moment(item.occurred_at_utc) for item in segment]
+        for before, after, first, second in zip(
+            times, times[1:], segment, segment[1:], strict=False
+        ):
+            if before and after and (after - before).total_seconds() > bound:
+                problems.append(
+                    f"no beat for {(after - before).total_seconds():.1f}s between sequences "
+                    f"{first.sequence} and {second.sequence} (more than {bound:g}s)"
+                )
     others = [
         item
         for item in context.telemetry.iter_events(context.run_id)
         if item.event_type != HEARTBEAT_EVENT
     ]
-    last_beat = times[-1]
+    last_beat = _moment(beats[-1].occurred_at_utc)
     last_other = _moment(others[-1].occurred_at_utc) if others else None
     finished = any(item.event_type in _TERMINAL for item in others)
     final = bool(beats[-1].payload.get("final"))

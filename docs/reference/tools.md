@@ -279,6 +279,15 @@ Everything between a model's tool request and the real world. `tools.py` defines
 
 ---
 
+### `tools/artifact_locations.py` - which artifact stores a run wrote to and which folder each tracks
+
+*Role in the workflow:* at the end of a run the recording declares the stores written during it in the ledger, so the evidence check verifies the stores actually used instead of guessing a folder.
+
+*Contents:*
+
+- **class `ArtifactStoreLocation`** *(pydantic model; bases: StrictModel)* - One store: its path under the run root (absolute when outside it), the folder whose files it tracks, and the number and head of the writes in its log when the run ended.
+- `written_store_locations(run_root: Path, written: Mapping[Path, Path]) -> list[ArtifactStoreLocation]` - Describes each written store with at least one write. · *Called by:* `agent/run_recording.py::ActiveRecording.stop`
+
 ### `tools/artifacts.py` - content-addressed artifact store with immutable write attribution and a per-path write history
 
 *632 lines · depends on: `foundations/atomic_io.py`, `foundations/contracts.py`, `foundations/hashing.py`, `foundations/paths.py`, `foundations/text.py` · used by: `agent/task_runner.py`, `developer_tools/attribute_defect.py`, `developer_tools/attribute_lineage.py`, `tools/artifact_anchor.py`, `tools/core/services.py`, `tools/registry.py` · re-exported at the package root: 3 name(s)*

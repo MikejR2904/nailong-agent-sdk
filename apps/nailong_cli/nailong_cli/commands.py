@@ -14,6 +14,7 @@ from .compaction import compact_session
 from .cost import BudgetReached
 from .custom_tools import create_tool_file, reload_custom_tools
 from .modes import MODE_HELP, parse_rule
+from .run_verification import verify_runs
 from .session_hygiene import discard_if_unused, turn_count
 from .shell import run_shell
 from .skills import find_skill, invocation_prompt
@@ -237,6 +238,7 @@ def _verify(state: ReplState, arguments: list[str]) -> bool:
     )
     if state.parts.forge is not None:
         state.console.line(f"  forge: {state.parts.forge.verify()}")
+    verify_runs(state.console, state.agent.services, arguments)
     return True
 
 
@@ -343,7 +345,7 @@ HELP = {
     "new": "start an empty session (also /clear)",
     "cost": "cost of the last turn",
     "sandbox": "where commands run and what they can reach",
-    "verify": "check the session and forge hash chains",
+    "verify": "check the session, forged tools and run records: /verify [RUN|runs]",
     **WORKFLOW_HELP,
     "exit": "leave",
 }

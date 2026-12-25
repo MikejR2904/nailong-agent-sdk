@@ -73,17 +73,13 @@ from ..tools.tools import (
     ToolInvocationContext,
 )
 from .base_agent import AgentWatchdogPolicy, CancellationToken, PostToolHook, PreToolHook
-from .continuity import DEFAULT_HEARTBEAT_SECONDS, Heartbeat, WriteAheadExecutor
+from .continuity import DEFAULT_HEARTBEAT_SECONDS
 from .definition_digest import definition_digests
 from .model import AgentModel, FailoverAgentModel, ScriptedModel
 from .model_recording import (
     DEFAULT_STABILITY,
-    MODEL_CALL_FAILED_EVENT,
-    MODEL_TURN_EVENT,
-    ModelTurnStore,
     RedactionRules,
     StabilityRules,
-    record_model_turns,
 )
 from .openai_compatible import (
     AsyncJsonHttpTransport,
@@ -95,6 +91,7 @@ from .openai_compatible import (
 )
 from .periodic_checkpoints import PeriodicCheckpoints
 from .references import ApprovedInputs, ApprovedInputsGate
+from .run_recording import RunRecording
 from .runtime import AgentRuntimeServices
 from .verification import VerificationContext, VerificationGateRegistry, VerificationStatus
 
@@ -438,28 +435,10 @@ class AgentTaskRunner:
             )
             if tool_executor_wrapper is not None:
                 executor = tool_executor_wrapper(executor)
-            if options.write_ahead_calls:
-                executor = WriteAheadExecutor(
-                    executor,
-                    lambda kind, status, payload: self._emit(kind, context, status, payload),
-                )
             run_definition, verification_gates = self._with_approved_inputs(
                 run_definition, task, options, verification_gates, context
             )
             agent_model = model or self._model_for(run_definition, options)
-            if options.record_model_turns:
-                agent_model = record_model_turns(
-                    agent_model,
-                    ModelTurnStore(self._services.run_root),
-                    task.id,
-                    lambda envelope: self._emit(MODEL_TURN_EVENT, context, "recorded", envelope),
-                    stability=options.stability_rules,
-                    redaction=options.redaction,
-                    record_reasoning=options.record_reasoning,
-                    emit_failure=lambda failure: self._emit(
-                        MODEL_CALL_FAILED_EVENT, context, "failed", failure
-                    ),
-                )
             permissions = options.permissions
             self._emit(
                 "run.created",
@@ -520,6 +499,14 @@ class AgentTaskRunner:
                     )
                 ),
                 telemetry_context=context,
+                recording=RunRecording(
+                    record_model_turns=options.record_model_turns,
+                    record_reasoning=options.record_reasoning,
+                    write_ahead_calls=options.write_ahead_calls,
+                    heartbeat_seconds=options.heartbeat_seconds,
+                    stability_rules=options.stability_rules,
+                    redaction=options.redaction,
+                ),
             )
             periodic = (
                 PeriodicCheckpoints(
@@ -532,19 +519,9 @@ class AgentTaskRunner:
                 if options.checkpoint_interval_seconds is not None
                 else None
             )
-            beats = (
-                Heartbeat(
-                    lambda kind, status, payload: self._emit(kind, context, status, payload),
-                    options.heartbeat_seconds,
-                ).start()
-                if options.heartbeat_seconds is not None
-                else None
-            )
             try:
                 result = await agent.run(task, token)
             finally:
-                if beats is not None:
-                    beats.stop()
                 if periodic is not None:
                     periodic.stop()
             self._emit(

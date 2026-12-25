@@ -390,7 +390,13 @@ reasoning, and the files on disk are whatever they are now; `/rewind` is how you
 
 Inside: `/sessions` lists them, `/resume` shows a picker, `/fork [turn]` branches here, `/new`
 (or `/clear`) starts an empty one, `/verify` checks the hash chains of the session and of forged
-tools, `/search TEXT` finds text across sessions, `/export [file]` writes the session as markdown
+tools, then the records of the latest run (`/verify RUN` for one run, `/verify runs` for recent
+ones): both ledgers against the checkpoints kept in your account, tool results, stored model
+turns, and the files the run wrote, which also reports files you edited since. It also names any run whose record is gone but whose
+checkpoint remains, and ends with an `assurance:` line: the checkpoints are kept in your own
+account, so a process running as you can delete a run together with its checkpoints and nothing
+then lists it. A run that retention removed (it leaves a tombstone) is counted, not flagged.
+`/search TEXT` finds text across sessions, `/export [file]` writes the session as markdown
 (default `.nailong/exports/ID.md`).
 
 **Long sessions.** The model is sent a bounded digest of earlier turns, not the transcript.
@@ -495,7 +501,7 @@ steps). The refusal is also printed.
 | `/agents` | subagents (files and settings) and the ones running in the background |
 | `/mcp` | MCP servers and their tools; `/mcp add NAME COMMAND...`, `/mcp add NAME URL`, `/mcp preset browser`, `/mcp remove NAME` |
 | `/schedule` | prompts that run on a timetable: `list`, `add WHEN -- PROMPT`, `remove ID`, `install` |
-| `/sandbox` `/verify` `/forge` | sandbox details; integrity check; forged tools |
+| `/sandbox` `/verify` `/forge` | sandbox details; integrity check of the session, forged tools and the latest run (`/verify RUN` or `/verify runs`); forged tools |
 | `/add-dir PATH [name]` | give the agent another directory |
 | `/jobs` `/kill ID` | background commands and persistent shells (`/kill shell:name`) |
 | `/notes [title]` | the task notes the agent keeps |

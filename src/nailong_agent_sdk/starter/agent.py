@@ -25,7 +25,8 @@ from ..agent.base_agent.types import (
 from ..agent.cost_model import PriceTable
 from ..agent.evidence_profile import EvidenceProfile
 from ..agent.model import AgentModel, FailoverAgentModel, ModelStreamEvent, ModelStreamListener
-from ..agent.runtime import AgentRuntimeServices
+from ..agent.run_recording import RunRecording
+from ..agent.runtime import DEFAULT_RECORDING, AgentRuntimeServices
 from ..agent.verification import VerificationGateRegistry
 from ..foundations.contracts import (
     AgentDefinition,
@@ -133,6 +134,7 @@ class Agent:
         authorization_policy: AuthorizationPolicy | None = None,
         effects: EffectRecorder | None = None,
         approver_keys: ApproverKeys | None = None,
+        recording: RunRecording | None = DEFAULT_RECORDING,
     ) -> None:
         if services is not None and evidence is not None:
             raise ValueError(
@@ -141,6 +143,7 @@ class Agent:
             )
         self._name = name
         self._recoverable = recoverable_refusals
+        self._recording = recording
         self._model_class = output if isinstance(output, type) else None
         self.services = services or AgentRuntimeServices.open(workspace, evidence=evidence)
         self._toolbox = Toolbox(
@@ -447,6 +450,7 @@ class Agent:
             price_table=self._prices,
             inbox=self.inbox,
             pause=self.pause,
+            recording=self._recording,
         )
         result = await agent.run(task, cancellation)
         await self.services.checkpoint_after_run(task_id)

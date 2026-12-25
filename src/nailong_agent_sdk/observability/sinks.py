@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Protocol
@@ -81,6 +82,48 @@ class FileCheckpointSink:
     def is_inside(self, root: Path) -> bool:
         resolved = root.resolve()
         return self._directory == resolved or resolved in self._directory.parents
+
+    def run_ids(self) -> list[str]:
+        if not self._directory.is_dir():
+            return []
+        found = []
+        for path in sorted(self._directory.glob("*.checkpoints.jsonl")):
+            run_id = _run_named_by(path)
+            if run_id is not None and checkpoint_path(self._directory, run_id) == path:
+                found.append(run_id)
+        return found
+
+
+def anchored_run_ids(sink: CheckpointSink) -> list[str] | None:
+    """The runs a sink holds run-head checkpoints for, or None if the sink cannot list them."""
+
+    return sink.run_ids() if isinstance(sink, FileCheckpointSink) else None
+
+
+def _run_named_by(path: Path) -> str | None:
+    with path.open("r", encoding="utf-8") as stream:
+        first = stream.readline().strip()
+    if not first:
+        return None
+    try:
+        record = json.loads(first)
+    except ValueError as error:
+        raise AgentSdkError(
+            "RUN_CHECKPOINT_UNREADABLE",
+            f'The checkpoint file "{path}" does not begin with a record: '
+            f"{type(error).__name__}: {error}",
+            {"path": str(path)},
+        ) from error
+    if isinstance(record, dict) and isinstance(record.get("run_id"), str):
+        return record["run_id"]
+    if isinstance(record, dict) and "name" in record:
+        return None
+    raise AgentSdkError(
+        "RUN_CHECKPOINT_UNREADABLE",
+        f'The checkpoint file "{path}" begins with a record that names neither a run_id nor a '
+        "tree-head name, so it cannot be tied to a run.",
+        {"path": str(path)},
+    )
 
 
 def read_lines(path: Path) -> list[str]:

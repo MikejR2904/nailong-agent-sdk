@@ -84,6 +84,7 @@ def test_a_task_scenario_leaves_two_complete_ledgers_and_exactly_its_artifacts(t
             "run.heartbeat": 2,
             "tool.call-intended": 2,
             "tool.call-completed": 2,
+            "artifacts.stores-declared": 1,
         }
         assert summary.terminal_link is TerminalLinkState.LINKED
         workspace = services.run_root / "workspaces" / "scenario-1"
@@ -128,7 +129,11 @@ def test_an_orchestrated_graph_run_leaves_complete_ledgers_for_every_node(tmp_pa
             summary = ledger_summary(services.telemetry, services.audit_logs, run_id)
             assert (summary.turns_started, summary.model_turns) == (1, 1)
             assert summary.tool_requests == summary.tool_completions == summary.tool_results == 0
-            assert summary.other_events == {"metrics.committed": 1}
+            assert summary.other_events == {
+                "metrics.committed": 1,
+                "model.turn-recorded": 1,
+                "run.heartbeat": 2,
+            }
             assert summary.terminal_link is TerminalLinkState.LINKED
             report = services.checkpointer.check(
                 services.run_root, services.telemetry, services.audit_logs, run_id

@@ -960,7 +960,10 @@ Three independent records of a run, all written outside the model's context: the
   - `FileCheckpointSink.read_all(run_id: str) -> list[str]` - The lines of the run's file, none when it does not exist (blank lines are skipped when they are parsed); an `OSError` raises `RUN_CHECKPOINT_UNREADABLE` naming the path.
   - `FileCheckpointSink.append(run_id: str, record: str) -> None` - Appends one line under the file's lock (`RUN_CHECKPOINT_LOCK_TIMEOUT` when it cannot be taken) and fsyncs the file and its directory; an `OSError` becomes `RUN_CHECKPOINT_WRITE_FAILED` naming the path.
   - `FileCheckpointSink.is_inside(root: Path) -> bool` - True when the directory is the run root or below it.
+  - `FileCheckpointSink.run_ids(self) -> list[str]` - The runs that have a run-head checkpoint file here, read from each file's first record; a tree-head file is skipped and an empty file is ignored.
+- `anchored_run_ids(sink: CheckpointSink) -> list[str] | None` - The sink's run ids, or `None` when it is not a file sink and cannot list them.
 - `read_lines(path: Path) -> list[str]` - The lines of a checkpoint file; an `OSError` raises `RUN_CHECKPOINT_UNREADABLE` naming the path. · *Called within this file by:* `observability/sinks.py::FileCheckpointSink.read_all`, `observability/run_checkpoints.py::read_checkpoints`
+- `_run_named_by(path: Path) -> str | None` - The run a checkpoint file belongs to; `None` for a tree-head file, `RUN_CHECKPOINT_UNREADABLE` naming the path when the first record is not JSON or names neither a run nor a tree head.
 - `_discard_unterminated_tail(path: Path) -> None` - Truncates a checkpoint file that ends in an unterminated record (a crash between the bytes of one append), syncs it and logs the number of bytes and their SHA-256. `FileCheckpointSink.read_all` already reads the file as ending before such a fragment; `append` discards it before writing the next record.
 ---
 

@@ -112,6 +112,8 @@ def verify_model_record(run_root: Path, run_id: str) -> ModelRecordReport:
     logical = ledger = 0
     for position, envelope in enumerate(envelopes, start=1):
         ledger += len(canonical_json(envelope.model_dump(mode="json")))
+        if envelope.previous_sha256 is None and envelope.turn == 1:
+            previous, last_turn = None, 0
         problems.extend(_envelope_problems(envelope, position, previous, last_turn))
         previous, last_turn = envelope.envelope_sha256, max(last_turn, envelope.turn)
         request = _request(store, envelope, position, problems, stored)

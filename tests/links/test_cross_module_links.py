@@ -142,9 +142,14 @@ def test_governed_run_end_to_end_with_durable_services(tmp_path):
         requested = [e for e in events if e.event_type == "agent.tool-requested"]
         completed = [e for e in events if e.event_type == "agent.tool-completed"]
         assert len(requested) == len(completed) == 8
-        assert events[-2].event_type == "agent.profile-completed"
-        assert events[-1].event_type == "metrics.committed"
-        assert events[0].event_type == "agent.run-started"
+        beats = [e for e in events if e.event_type == "run.heartbeat"]
+        recorder = {"run.heartbeat", "artifacts.stores-declared"}
+        lifecycle = [e for e in events if e.event_type not in recorder]
+        assert events[-1].event_type == "artifacts.stores-declared"
+        assert beats and beats[-1].payload["final"] is True
+        assert lifecycle[-2].event_type == "agent.profile-completed"
+        assert lifecycle[-1].event_type == "metrics.committed"
+        assert lifecycle[0].event_type == "agent.run-started"
 
         audit_entries = services.audit_logs.list_entries("T1", limit=1000)
         rendered = json.dumps([entry.model_dump(mode="json") for entry in audit_entries])
