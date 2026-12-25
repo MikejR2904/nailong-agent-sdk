@@ -14,20 +14,27 @@ Three independent records of a run, all written outside the model's context: the
 | [`observability/ledger_state.py`](#observabilityledger_statepy---what-a-runs-two-ledgers-hold-now) | 68 | what a run's two ledgers hold now |
 | [`observability/metric_definitions.py`](#observabilitymetric_definitionspy---the-sdks-standard-metric-catalogue) | 450 | the SDK's standard metric catalogue |
 | [`observability/metrics.py`](#observabilitymetricspy---record-metric-values-against-the-standard-catalogue) | 131 | record metric values against the standard catalogue |
+| [`observability/model_gateway/__init__.py`](#observabilitymodel_gateway__init__py---package-entry-for-the-model-gateway-re-exports-its-public-names) | 19 | package entry for the model gateway: re-exports its public names |
+| [`observability/model_gateway/__main__.py`](#observabilitymodel_gateway__main__py---entry-point-for-python--m-nailong_agent_sdkobservabilitymodel_gateway) | 10 | entry point for `python -m nailong_agent_sdk.observability.model_gateway` |
+| [`observability/model_gateway/cli.py`](#observabilitymodel_gatewayclipy---the-gateways-command-line) | 110 | the gateway's command line |
+| [`observability/model_gateway/client.py`](#observabilitymodel_gatewayclientpy---the-verifiers-read-only-handle-on-a-gateway) | 108 | the verifier's read-only handle on a gateway |
+| [`observability/model_gateway/ledger.py`](#observabilitymodel_gatewayledgerpy---the-gateways-signed-chained-record-of-model-calls) | 252 | the gateway's signed, chained record of model calls |
+| [`observability/model_gateway/protocol.py`](#observabilitymodel_gatewayprotocolpy---labels-paths-limits-and-errors-the-gateway-and-its-clients-share) | 52 | labels, paths, limits and errors the gateway and its clients share |
+| [`observability/model_gateway/server.py`](#observabilitymodel_gatewayserverpy---the-gateways-network-face) | 337 | the gateway's network face |
 | [`observability/otlp.py`](#observabilityotlppy---otlphttp-json-export-of-recorded-runs-spans-log-records-and-metric-points) | 1000 | OTLP/HTTP JSON export of recorded runs: spans, log records and metric points |
 | [`observability/payload_bounds.py`](#observabilitypayload_boundspy---size-bounds-on-one-ledger-record-that-keep-the-fields-saying-who-and-what) | 45 | size bounds on one ledger record that keep the fields saying who and what |
 | [`observability/profiler.py`](#observabilityprofilerpy---privacy-conscious-timing-profile-for-one-agent-run) | 330 | privacy-conscious timing profile for one agent run |
-| [`observability/recorder/__init__.py`](#observabilityrecorder__init__py---package-entry-for-the-recorder-re-exports-its-public-names) | 136 | package entry for the recorder: re-exports its public names |
+| [`observability/recorder/__init__.py`](#observabilityrecorder__init__py---package-entry-for-the-recorder-re-exports-its-public-names) | 139 | package entry for the recorder: re-exports its public names |
 | [`observability/recorder/__main__.py`](#observabilityrecorder__main__py---entry-point-for-python--m-nailong_agent_sdkobservabilityrecorder) | 10 | entry point for `python -m nailong_agent_sdk.observability.recorder` |
 | [`observability/recorder/cli.py`](#observabilityrecorderclipy---the-recorders-command-line) | 109 | the recorder's command line |
-| [`observability/recorder/client.py`](#observabilityrecorderclientpy---the-agent-side-handle-on-a-recorder-connection-pool-and-calls) | 284 | the agent-side handle on a recorder: connection pool and calls |
+| [`observability/recorder/client.py`](#observabilityrecorderclientpy---the-agent-side-handle-on-a-recorder-connection-pool-and-calls) | 301 | the agent-side handle on a recorder: connection pool and calls |
 | [`observability/recorder/compare.py`](#observabilityrecordercomparepy---comparing-a-runs-local-ledgers-with-the-recorders-copy) | 105 | comparing a run's local ledgers with the recorder's copy |
-| [`observability/recorder/core.py`](#observabilityrecordercorepy---the-recorders-storage-rules-sequencing-chain-record-checks-attestation) | 499 | the recorder's storage rules: sequencing, chain, record checks, attestation |
-| [`observability/recorder/mirror.py`](#observabilityrecordermirrorpy---feeding-each-persisted-record-to-a-recorder-and-what-happens-when-it-cannot) | 200 | feeding each persisted record to a recorder, and what happens when it cannot |
-| [`observability/recorder/models.py`](#observabilityrecordermodelspy---what-the-recorder-holds-and-what-a-comparison-with-it-concludes) | 54 | what the recorder holds and what a comparison with it concludes |
+| [`observability/recorder/core.py`](#observabilityrecordercorepy---the-recorders-storage-rules-sequencing-chain-record-checks-attestation) | 541 | the recorder's storage rules: sequencing, chain, record checks, attestation |
+| [`observability/recorder/mirror.py`](#observabilityrecordermirrorpy---feeding-each-persisted-record-to-a-recorder-and-what-happens-when-it-cannot) | 342 | feeding each persisted record to a recorder, and what happens when it cannot |
+| [`observability/recorder/models.py`](#observabilityrecordermodelspy---what-the-recorder-holds-and-what-a-comparison-with-it-concludes) | 65 | what the recorder holds and what a comparison with it concludes |
 | [`observability/recorder/process.py`](#observabilityrecorderprocesspy---starting-a-recorder-as-a-separate-process) | 116 | starting a recorder as a separate process |
 | [`observability/recorder/protocol.py`](#observabilityrecorderprotocolpy---the-recorders-wire-protocol-version-limits-and-shared-names) | 43 | the recorder's wire protocol: version, limits and shared names |
-| [`observability/recorder/server.py`](#observabilityrecorderserverpy---the-recorders-network-face-connections-tokens-operations) | 174 | the recorder's network face: connections, tokens, operations |
+| [`observability/recorder/server.py`](#observabilityrecorderserverpy---the-recorders-network-face-connections-tokens-operations) | 190 | the recorder's network face: connections, tokens, operations |
 | [`observability/recorder/tls.py`](#observabilityrecordertlspy---tls-contexts-for-the-recorders-server-and-its-clients) | 36 | TLS contexts for the recorder's server and its clients |
 | [`observability/run_checkpoints.py`](#observabilityrun_checkpointspy---signed-checkpoints-of-a-runs-chain-heads-kept-outside-the-run-root) | 697 | signed checkpoints of a run's chain heads, kept outside the run root |
 | [`observability/signed_records.py`](#observabilitysigned_recordspy---the-one-check-every-signed-record-goes-through) | 106 | the one check every signed record goes through |
@@ -426,6 +433,148 @@ Three independent records of a run, all written outside the model's context: the
 
 ---
 
+### `observability/model_gateway/__init__.py` - package entry for the model gateway: re-exports its public names
+
+*19 lines · depends on: `observability/model_gateway/client.py`, `observability/model_gateway/ledger.py`, `observability/model_gateway/protocol.py`, `observability/model_gateway/server.py` · used by: `agent/evidence_profile/build.py`, `agent/evidence_profile/checks_outside.py`, `agent/evidence_profile/profile.py`, `agent/model_call_comparison.py` · not re-exported at the package root*
+
+**Role in the workflow.** A second writer for model calls. It holds the provider key and keeps its own signed ledger, so a run's record can be compared with it.
+
+**Contents**
+
+
+---
+
+### `observability/model_gateway/__main__.py` - entry point for `python -m nailong_agent_sdk.observability.model_gateway`
+
+*10 lines · depends on: `observability/model_gateway/cli.py` · used by: no other module (entry point) · not re-exported at the package root*
+
+**Role in the workflow.** Runs `cli.main`.
+
+**Contents**
+
+
+---
+
+### `observability/model_gateway/cli.py` - the gateway's command line
+
+*110 lines · depends on: `observability/ed25519.py`, `observability/model_gateway/ledger.py`, `observability/model_gateway/protocol.py`, `observability/model_gateway/server.py`, `observability/recorder/tls.py` · used by: `observability/model_gateway/__main__.py` · not re-exported at the package root*
+
+**Role in the workflow.** Reads the tokens and the provider key from files or variables, starts the server and prints one JSON line with the port and the public key.
+
+**Contents**
+
+- `_load_signer(directory: Path) -> Ed25519Signer` - The gateway's Ed25519 key, made on the first start.
+- `_secret(path: Path | None, variable: str) -> str` - A secret from its file, or from the variable when no file is named.
+- `_parser() -> argparse.ArgumentParser` - The command-line options.
+- `main(argv: Sequence[str] | None=None) -> int` - Starts the gateway; missing tokens or half a TLS pair exit with 2.
+
+---
+
+### `observability/model_gateway/client.py` - the verifier's read-only handle on a gateway
+
+*108 lines · depends on: `foundations/hashing.py`, `observability/model_gateway/ledger.py`, `observability/model_gateway/protocol.py` · used by: `observability/model_gateway/__init__.py` · not re-exported at the package root*
+
+**Role in the workflow.** Lists runs and reads entries and bodies with the read token. It checks that a body hashes to its name.
+
+**Contents**
+
+- **class `ModelGatewayReader`** *(class)* - Reads one gateway's ledger over HTTP.
+  - `ModelGatewayReader.__init__(self, url: str, *, read_token: str, tls: ssl.SSLContext | None=None, timeout_seconds: float=10.0) -> None` - Checks the URL and the token; certificates are verified for https.
+  - `ModelGatewayReader.runs(self, origin: str | None=None) -> list[GatewayRun]` - The runs with their call counts, of one origin or of all.
+  - `ModelGatewayReader.entries(self, origin: str | None, run_id: str | None) -> list[GatewayEntry]` - All entries of one run, page by page.
+  - `ModelGatewayReader.body(self, digest: str) -> Any | None` - A kept body, or None; a body that does not hash to its name is `MODEL_GATEWAY_BODY_ALTERED`.
+  - `ModelGatewayReader._json(self, what: str, **query: str | None) -> dict[str, Any]` - One JSON answer.
+  - `ModelGatewayReader._get(self, what: str, **query: str | None) -> httpx.Response` - One request; a failure is `MODEL_GATEWAY_UNREACHABLE` with the cause.
+  - `ModelGatewayReader._require_ok(self, answer: httpx.Response) -> None` - Raises `MODEL_GATEWAY_READ_REFUSED` with the status for anything but 200.
+
+---
+
+### `observability/model_gateway/ledger.py` - the gateway's signed, chained record of model calls
+
+*252 lines · depends on: `foundations/atomic_io.py`, `foundations/contracts.py`, `foundations/errors.py`, `foundations/hashing.py`, `observability/ed25519.py`, `observability/model_gateway/protocol.py`, `observability/signers.py` · used by: `observability/model_gateway/__init__.py`, `observability/model_gateway/cli.py`, `observability/model_gateway/client.py`, `observability/model_gateway/server.py` · not re-exported at the package root*
+
+**Role in the workflow.** One JSON-lines file per run. A request entry is flushed to disk before the request is sent on; each entry names the hash of the one before and is signed. Bodies are kept once, by digest.
+
+**Contents**
+
+- **class `GatewayEntry`** *(pydantic model; bases: StrictModel)* - A request received, or how it ended (answered, refused, unreachable, timed out, cut off, client left).
+  - `GatewayEntry.recomputed_hash(self) -> str` - The hash of the entry without its hash and signature.
+- **class `GatewayRun`** *(pydantic model; bases: StrictModel)* - A run and its number of calls.
+- **class `_Chain`** *(class)* - The entries of one run and their file.
+  - `_Chain.__init__(self, path: Path) -> None` - An empty chain for a file.
+- `entries_problem(entries: Sequence[GatewayEntry], verifier: CheckpointSigner, origin: str | None, run_id: str | None) -> str | None` - The first broken label, sequence, link, hash or signature, or None.
+- **class `GatewayLedger`** *(class)* - The store; one lock orders the writes.
+  - `GatewayLedger.__init__(self, directory: Path, signer: Ed25519Signer, *, keep_bodies: bool=True, now: Callable[[], datetime]=lambda: datetime.now(UTC)) -> None` - Loads and verifies every file; one that does not verify stops the start.
+  - `GatewayLedger.received(self, origin: str | None, run_id: str | None, path: str, body: Any) -> int` - Writes a request entry and returns its call number.
+  - `GatewayLedger.ended(self, origin: str | None, run_id: str | None, call: int, path: str, outcome: Outcome, *, status: int | None=None, body: Any=None) -> None` - Writes how a call ended.
+  - `GatewayLedger.runs(self, origin: str | None=None) -> list[GatewayRun]` - The runs held.
+  - `GatewayLedger.entries(self, origin: str | None, run_id: str | None, after: int=0, limit: int=MAX_PAGE_ENTRIES) -> list[GatewayEntry]` - One page of a run's entries.
+  - `GatewayLedger.body(self, digest: str) -> str | None` - A kept body's text, or None.
+  - `GatewayLedger._store(self, body: Any) -> str` - Keeps a body under its digest, unless bodies are off.
+  - `GatewayLedger._chain(self, origin: str | None, run_id: str | None) -> _Chain` - The chain of one run, made on first use.
+  - `GatewayLedger._append(self, chain: _Chain, origin: str | None, run_id: str | None, kind: Literal['request', 'reply'], call: int, path: str, digest: str | None, status: int | None=None, outcome: Outcome | None=None) -> None` - Signs an entry and flushes it to disk.
+  - `GatewayLedger._load(self, path: Path) -> None` - Reads one file, drops a half-written last line and verifies the rest.
+- `_storage_error(path: Path, error: OSError) -> AgentSdkError` - `MODEL_GATEWAY_STORAGE_FAILED` with the path and cause.
+
+---
+
+### `observability/model_gateway/protocol.py` - labels, paths, limits and errors the gateway and its clients share
+
+*52 lines · depends on: `foundations/errors.py` · used by: `agent/wire_log.py`, `observability/model_gateway/__init__.py`, `observability/model_gateway/cli.py`, `observability/model_gateway/client.py`, `observability/model_gateway/ledger.py`, `observability/model_gateway/server.py` · not re-exported at the package root*
+
+**Role in the workflow.** Header names, token variables and the paths that are not generation calls.
+
+**Contents**
+
+- `gateway_error(code: str, message: str, **details: Any) -> AgentSdkError` - An `AgentSdkError` with a gateway code.
+- `is_generation(path: str) -> bool` - Whether a path asks for a model turn; an unknown path counts as one.
+- `stream_events(text: str) -> list[dict[str, Any]]` - The JSON objects of an event stream, read as the SDK's transport reads them.
+
+---
+
+### `observability/model_gateway/server.py` - the gateway's network face
+
+*327 lines · depends on: `foundations/errors.py`, `foundations/logging.py`, `observability/model_gateway/ledger.py`, `observability/model_gateway/protocol.py` · used by: `observability/model_gateway/__init__.py`, `observability/model_gateway/cli.py` · not re-exported at the package root*
+
+**Role in the workflow.** Checks the client token, records the request, sends it on with the real provider key and records the end. A call that cannot be recorded is not sent; a reply that cannot be recorded is withheld, or its stream left unfinished.
+
+**Contents**
+
+- **class `Upstream`** *(dataclass)* - The provider's URL and key; the key is left out of `repr`.
+  - `Upstream.__post_init__(self) -> None` - Refuses a base URL that is not http(s).
+  - `Upstream.headers(self, given: Mapping[str, str]) -> dict[str, str]` - The client's headers without credentials, cookies and labels, plus the real key.
+- **class `ModelGateway`** *(class; bases: ThreadingHTTPServer)* - The threaded HTTP server.
+  - `ModelGateway.__init__(self, ledger: GatewayLedger, upstream: Upstream, *, client_token: str, read_token: str, host: str='127.0.0.1', port: int=0, tls: ssl.SSLContext | None=None) -> None` - Needs two different tokens.
+  - `ModelGateway.port(self) -> int` *(property)* - The port in use.
+  - `ModelGateway.server_close(self) -> None` - Closes the server and its provider connections.
+- **class `_Handler`** *(class; bases: BaseHTTPRequestHandler)* - One client connection.
+  - `_Handler.setup(self) -> None` - Does the TLS handshake in the connection's own thread.
+  - `_Handler.log_message(self, format: str, *args: Any) -> None` - Keeps request lines off standard error.
+  - `_Handler.do_GET(self) -> None` - Serves the ledger to the read token and passes the model list on; anything else is 405.
+  - `_Handler.do_POST(self) -> None` - Records a request and relays it.
+  - `_Handler._allowed(self, token: str) -> bool` - Compares the token in constant time.
+  - `_Handler._discard_body(self) -> None` - Reads and drops a refused request's body, so the client gets the 401 and not a reset connection.
+  - `_Handler._body(self) -> bytes | None` - The request body, refused without a length or above 64 MiB.
+  - `_Handler._label(self, name: str) -> str | None` - A run or origin label, cut to 200 characters.
+  - `_Handler._target(self) -> str` - The provider URL for this path.
+  - `_Handler._upstream_headers(self) -> dict[str, str]` - The headers to send on.
+  - `_Handler._read_ledger(self, what: str) -> None` - Answers `runs`, `entries` and `body`.
+  - `_Handler._refuse(self, status: int, message: str) -> None` - An error body in the providers' shape.
+  - `_Handler._reply(self, status: int, payload: dict[str, Any]) -> None` - A JSON answer.
+  - `_Handler._answer(self, status: int, data: bytes, headers: Mapping[str, str]) -> None` - A complete answer with its length.
+  - `_Handler.pass_back(self, headers: Mapping[str, str]) -> None` - Copies the content type, retry and request-id headers.
+- **class `_Relay`** *(class)* - One recorded call on its way to the provider and back.
+  - `_Relay.__init__(self, handler: _Handler, origin: str | None, run_id: str | None, call: int) -> None` - Keeps the labels and the call number.
+  - `_Relay.run(self, raw: bytes) -> None` - Sends the request and records how it ended.
+  - `_Relay._relay_stream(self, answer: httpx.Response, read: bytearray) -> None` - Passes a stream on as it arrives and records it before the closing chunk.
+  - `_Relay._ended(self, outcome: Outcome, status: int | None, body: Any) -> bool` - Writes the end; False when that failed.
+  - `_Relay._fail(self, outcome: Outcome, status: int, message: str, seen: int | None, read: bytearray) -> None` - Records a provider failure and answers 502 or 504 when nothing was sent yet.
+- `_decoded(raw: bytes) -> Any` - A body as JSON, or its text.
+- `_events(read: bytearray) -> list[dict[str, Any]]` - The events read so far.
+- `_is_digest(value: str) -> bool` - Whether a value is a SHA-256 hex digest.
+
+---
+
 ### `observability/otlp.py` - OTLP/HTTP JSON export of recorded runs: spans, log records and metric points
 
 *1012 lines · depends on: `foundations/contracts.py`, `foundations/errors.py`, `foundations/text.py`, `foundations/version.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `observability/trace_context.py` · used by: `developer_tools/cli.py` · not re-exported at the package root*
@@ -587,7 +736,7 @@ Three independent records of a run, all written outside the model's context: the
 
 ### `observability/recorder/__init__.py` - package entry for the recorder: re-exports its public names
 
-*136 lines · depends on: `observability/recorder/cli.py`, `observability/recorder/client.py`, `observability/recorder/compare.py`, `observability/recorder/core.py`, `observability/recorder/mirror.py`, `observability/recorder/models.py`, `observability/recorder/process.py`, `observability/recorder/protocol.py`, `observability/recorder/server.py`, `observability/recorder/tls.py` · used by: `agent/evidence_profile/build.py`, `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py`, `agent/runtime.py`, tests · not re-exported at the package root*
+*139 lines · depends on: `observability/recorder/cli.py`, `observability/recorder/client.py`, `observability/recorder/compare.py`, `observability/recorder/core.py`, `observability/recorder/mirror.py`, `observability/recorder/models.py`, `observability/recorder/process.py`, `observability/recorder/protocol.py`, `observability/recorder/server.py`, `observability/recorder/tls.py` · used by: `agent/evidence_profile/build.py`, `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py`, `agent/runtime.py`, tests · not re-exported at the package root*
 
 *Imports from `observability.recorder` keep working; each name lives in the module that owns it.*
 
@@ -626,7 +775,7 @@ Three independent records of a run, all written outside the model's context: the
 
 ### `observability/recorder/client.py` - the agent-side handle on a recorder: connection pool and calls
 
-*284 lines · depends on: `foundations/errors.py`, `observability/attestation.py`, `observability/recorder/models.py`, `observability/recorder/protocol.py`, `observability/run_checkpoints.py`, `observability/transparency.py` · used by: `observability/recorder/__init__.py`, `observability/recorder/mirror.py`, `observability/recorder/process.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
+*301 lines · depends on: `foundations/errors.py`, `observability/attestation.py`, `observability/recorder/models.py`, `observability/recorder/protocol.py`, `observability/run_checkpoints.py`, `observability/transparency.py` · used by: `observability/recorder/__init__.py`, `observability/recorder/mirror.py`, `observability/recorder/process.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
 
 **Role in the workflow.** `RecorderClient` turns method calls into request lines over a small pool of connections, pages reads, and turns refusals and broken replies into named errors.
 
@@ -649,6 +798,8 @@ Three independent records of a run, all written outside the model's context: the
   - `RecorderClient.close(self) -> None` - Closes the connection. Closes the idle connections.
   - `RecorderClient._need_read(self) -> str` - The read token, or `RECORDER_READ_TOKEN_MISSING`.
   - `RecorderClient._call(self, request: dict[str, Any]) -> dict[str, Any]` - One request and reply on a persistent connection, reconnecting once; a failure raises `RECORDER_UNREACHABLE` with the address, and an `ok: false` reply raises its code and detail. At most `connections` (default 4) requests are in flight; each takes its own socket, so runs do not queue behind one another. A broken connection is closed and the request retried once on a new one before `RECORDER_UNREACHABLE`.
+  - `RecorderClient.ping(self) -> None` - Asks the recorder for a sign of life; raises when it cannot be reached.
+  - `RecorderClient.runs(self, origin: str | None=None) -> list[RecordedRun]` - Every run the recorder holds, of one origin or of all, page by page; needs the read token.
 - `parse_reply(line: bytes, address: tuple[str, int]) -> dict[str, Any]` - A reply line as a dict; text that is not JSON is `RECORDER_REPLY_INVALID` naming the address. · *Called by:* `observability/recorder/client.py::RecorderClient._call`, `observability/recorder/client.py::_Connection._open`
 - **class `_Connection`** *(class)* - One socket to the recorder, opened on first use. The first thing it does on a new socket is a tokenless `ping`, and a different protocol version closes it and raises `RECORDER_PROTOCOL_MISMATCH`. · *Instantiated by:* `observability/recorder/client.py::RecorderClient._take`
   - `_Connection.__init__(self, address: tuple[str, int], timeout: float, tls: ssl.SSLContext | None, server_hostname: str) -> None` - Stores where and how to connect; nothing is opened yet.
@@ -680,7 +831,7 @@ Three independent records of a run, all written outside the model's context: the
 
 ### `observability/recorder/core.py` - the recorder's storage rules: sequencing, chain, record checks, attestation
 
-*499 lines · depends on: `foundations/errors.py`, `foundations/hashing.py`, `foundations/logging.py`, `observability/attestation.py`, `observability/audit_log.py`, `observability/merkle.py`, `observability/recorder/models.py`, `observability/recorder/protocol.py`, `observability/run_checkpoints.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `observability/transparency.py` · used by: `observability/recorder/__init__.py`, `observability/recorder/cli.py`, `observability/recorder/server.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
+*541 lines · depends on: `foundations/errors.py`, `foundations/hashing.py`, `foundations/logging.py`, `observability/attestation.py`, `observability/audit_log.py`, `observability/merkle.py`, `observability/recorder/models.py`, `observability/recorder/protocol.py`, `observability/run_checkpoints.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `observability/transparency.py` · used by: `observability/recorder/__init__.py`, `observability/recorder/cli.py`, `observability/recorder/server.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
 
 **Role in the workflow.** `RecorderCore` decides what the recorder accepts and keeps: records must arrive in sequence and chain to the one before, may be checked against their text, are stamped with the recorder's clock, and are persisted before they are acknowledged. It also publishes signed tree heads and attestations. It knows nothing about sockets.
 
@@ -713,13 +864,16 @@ Three independent records of a run, all written outside the model's context: the
   - `RecorderCore._note_conflict(self, run_id: str, store: str, sequence: int, held: str, offered: str) -> None` - Writes what was held and what was offered to `conflicts.jsonl` with an fsync.
   - `RecorderCore._publish(self, run_id: str, store: str, stream: _Stream) -> MerkleTreeHead` - Signs the accumulator's size and root with the recorder's key, appends the head to the heads sink and to any extra sink (a failure of an extra sink is logged).
   - `RecorderCore._load(self) -> None` - Rebuilds every stream from its JSONL file with `_read_records`.
+  - `RecorderCore.runs(self, *, origin: str | None=None, after: str='', limit: int=MAX_PAGE_ENTRIES) -> tuple[list[RecordedRun], str | None]` - One page of the runs held, by id, and the id to go on after.
+  - `RecorderCore._summary(self, run_id: str) -> RecordedRun` - What is held of one run and the origin its first record named.
 - `_read_records(path: Path) -> list[RecordedEntry]` - Reads one stream file. An unterminated last line that is not a valid record is the half of a write a crash cut off: it is logged with its length and hash and discarded. A valid record without its newline is kept and the newline restored. A damaged line elsewhere, or a sequence that is not the previous one plus one, raises `RECORDER_RECORDS_CORRUPT` naming the file and line, so the recorder never starts on records it cannot vouch for. · *Called by:* `observability/recorder/core.py::RecorderCore._load`
 - `_claimed_time(record: str | None) -> str | None` - The `occurred_at_utc` of a record's JSON, or None. · *Called by:* `observability/recorder/core.py::RecorderCore._check_record`
+- `_line(entry: RecordedEntry) -> bytes` - An entry as its stored line; an entry without an origin is written as it was before origins existed.
 ---
 
 ### `observability/recorder/mirror.py` - feeding each persisted record to a recorder, and what happens when it cannot
 
-*200 lines · depends on: `foundations/errors.py`, `foundations/logging.py`, `observability/audit_log.py`, `observability/recorder/client.py`, `observability/recorder/protocol.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `observability/transparency.py` · used by: `observability/recorder/__init__.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
+*342 lines · depends on: `foundations/errors.py`, `foundations/logging.py`, `observability/audit_log.py`, `observability/recorder/client.py`, `observability/recorder/protocol.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `observability/transparency.py` · used by: `observability/recorder/__init__.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
 
 **Role in the workflow.** `RecorderMirror` is the listener attached to the audit and telemetry stores. It sends each record as it is persisted, and decides what a failure means: a required mirror raises and keeps refusing until `backfill`, an optional one logs and marks the ledger degraded.
 
@@ -751,11 +905,12 @@ Three independent records of a run, all written outside the model's context: the
   - `RecorderMirror._outbox_write(self, data: dict) -> None` - Appends one line to the outbox and syncs it to disk.
   - `RecorderMirror._acknowledge(self, ident: int | None) -> None` - Records that the recorder accepted an outbox record.
   - `RecorderMirror._compact_outbox(self) -> None` - Empties the outbox once nothing is waiting.
+  - `RecorderMirror.is_degraded(self, run_id: str) -> bool` - Whether a run's records stopped being mirrored after a failure.
 ---
 
 ### `observability/recorder/models.py` - what the recorder holds and what a comparison with it concludes
 
-*54 lines · depends on: `foundations/contracts.py`, `observability/run_checkpoints.py` · used by: `observability/recorder/__init__.py`, `observability/recorder/client.py`, `observability/recorder/compare.py`, `observability/recorder/core.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
+*65 lines · depends on: `foundations/contracts.py`, `observability/run_checkpoints.py` · used by: `observability/recorder/__init__.py`, `observability/recorder/client.py`, `observability/recorder/compare.py`, `observability/recorder/core.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
 
 **Role in the workflow.** `RecordedEntry` is one record as the recorder keeps it (hash, predecessor, optional text, and the two times). `RecorderComparison` is the verdict of comparing a local ledger with that copy.
 
@@ -772,6 +927,7 @@ Three independent records of a run, all written outside the model's context: the
 - **class `RecorderSource`** *(Protocol)* - What `compare_with_recorder` needs of a recorder: its records for a run and ledger and a sink to read its signed heads from. Both `RecorderCore` and `RecorderClient` provide them.
   - `RecorderSource.entries(self, run_id: str, store: str) -> list[RecordedEntry]` - The recorder's records for one run and ledger, in sequence order.
   - `RecorderSource.head_sink(self) -> CheckpointSink` - A sink that reads the recorder's signed tree heads.
+- **class `RecordedRun`** *(pydantic model; bases: StrictModel)* - One run a recorder holds: its origin, the count of each ledger's records and whether it was sealed as final.
 ---
 
 ### `observability/recorder/process.py` - starting a recorder as a separate process
@@ -809,7 +965,7 @@ Three independent records of a run, all written outside the model's context: the
 
 ### `observability/recorder/server.py` - the recorder's network face: connections, tokens, operations
 
-*174 lines · depends on: `foundations/errors.py`, `foundations/logging.py`, `observability/recorder/core.py`, `observability/recorder/protocol.py` · used by: `observability/recorder/__init__.py`, `observability/recorder/cli.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
+*190 lines · depends on: `foundations/errors.py`, `foundations/logging.py`, `observability/recorder/core.py`, `observability/recorder/protocol.py` · used by: `observability/recorder/__init__.py`, `observability/recorder/cli.py` · Part of the `observability/recorder/` package; the names here are re-exported by it.*
 
 **Role in the workflow.** `RecorderServer` accepts connections (one thread each), completes the TLS handshake on that thread, reads one JSON line per request, checks the token that applies to the operation and the run, and calls `RecorderCore`.
 
@@ -826,6 +982,7 @@ Three independent records of a run, all written outside the model's context: the
   - `RecorderServer.port(self) -> int` - The port it is listening on.
   - `RecorderServer.dispatch(self, line: bytes) -> dict[str, Any]` - Checks the request and the token with a constant-time comparison and runs the operation; every failure is an `ok: false` reply with a code (`RECORDER_REQUEST_INVALID`, `RECORDER_OPERATION_UNKNOWN`, `RECORDER_TOKEN_REFUSED`, or the core's own). The operations are append, seal (with `final`), read, heads, ping, status and attestations; an append or seal in scoped mode needs the token for the run it names.
   - `RecorderServer._run(self, operation: str, request: dict[str, Any]) -> dict[str, Any]` - The operations: `ping`, `append`, `seal`, `read` (records) and `heads` (the signed head lines of a name).
+- `_text_or_none(value: Any) -> str | None` - A request field as text, or None when it was not given.
 ---
 
 ### `observability/recorder/tls.py` - TLS contexts for the recorder's server and its clients

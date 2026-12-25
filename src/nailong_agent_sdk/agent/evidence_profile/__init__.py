@@ -20,6 +20,7 @@ from .local import verify_local_run as verify_local_run
 from .profile import EvidenceProfile as EvidenceProfile
 from .settings import PROFILE_SCHEMA as PROFILE_SCHEMA
 from .settings import EvidenceSettings as EvidenceSettings
+from .settings import ModelGatewaySettings as ModelGatewaySettings
 from .settings import RecorderSettings as RecorderSettings
 from .settings import WitnessSettings as WitnessSettings
 from .triage import Concern as Concern
@@ -41,6 +42,7 @@ __all__ = [
     "EvidenceReport",
     "EvidenceSettings",
     "Incident",
+    "ModelGatewaySettings",
     "RecorderSettings",
     "Standing",
     "Triage",

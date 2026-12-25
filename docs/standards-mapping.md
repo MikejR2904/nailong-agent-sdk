@@ -29,6 +29,7 @@ else is optional evidence kept where the agent cannot rewrite it. Each piece ans
 | Signed run-head checkpoint (HMAC or Ed25519) | Truncation and rewrite after the checkpoint | Anything between checkpoints; a thief of the signing key |
 | Signed Merkle tree heads, inclusion and extension proofs | A log that changed history between two heads | A writer who shows two verifiers different heads (no gossip or cosigning) |
 | Out-of-process recorder (own key, own copy) | A host process that edits or deletes its own ledger after sending | An attacker with the recorder's account or disk; anything sent before the recorder was attached |
+| Model gateway (holds the provider key, own signed ledger) | A host that leaves a model call out of its record, invents one or alters a reply | A host that still has the provider key and calls around the gateway; an attacker with the gateway's account |
 | Remote append-only witness | Rewriting checkpoints kept beside the run | A witness operator who colludes |
 | RFC 3161 timestamp on a checkpoint or head | Backdating past the authority's attestation; a revoked key's late signatures | Records between checkpoints; an authority whose certificate was revoked (not checked) |
 | Key ring with windows and revocation | Use of a retired or revoked key, once the time is trusted | Backdating without a trusted timestamp |

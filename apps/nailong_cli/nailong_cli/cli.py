@@ -54,6 +54,7 @@ from .custom_tools import load_custom_tools
 from .debug import DebugLog
 from .discoveries import DiscoveryStore
 from .events import EventLog, Span, ToolTracer, mark_alive, mark_done, recover_dead
+from .evidence import load_evidence
 from .factory import AgentBuilder, Parts, authorization_policy
 from .forge_review import review_proposal
 from .history import enable_history
@@ -702,6 +703,7 @@ def _context(
     parts = Parts(
         config=config,
         policy=authorization_policy(config),
+        evidence=load_evidence(config, environ),
         console=console,
         mode=mode,
         approver=approver,

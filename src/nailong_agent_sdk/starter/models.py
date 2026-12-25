@@ -66,6 +66,7 @@ def openai_chat(
     parameters: dict[str, Any] | None = None,
     text_answer: Callable[[str], dict[str, Any]] | None = default_text_answer,
     tool_mode: str = "auto",
+    gateway_origin: str | None = None,
 ) -> ModelSetup:
     endpoint = OpenAICompatibleEndpoint(
         base_url=base_url,
@@ -73,6 +74,7 @@ def openai_chat(
         timeout_seconds=timeout_seconds,
         allow_insecure_http=allow_insecure_http,
         require_api_key=api_key is not None,
+        gateway_origin=gateway_origin,
     )
     adapter = OpenAICompatibleAgentModel(
         endpoint,
@@ -97,6 +99,7 @@ def anthropic_messages(
     cache_stable_prefix: bool = True,
     extra_headers: dict[str, str] | None = None,
     parameters: dict[str, Any] | None = None,
+    gateway_origin: str | None = None,
 ) -> ModelSetup:
     endpoint = AnthropicEndpoint(
         api_key=api_key,
@@ -104,6 +107,7 @@ def anthropic_messages(
         timeout_seconds=timeout_seconds,
         allow_insecure_http=allow_insecure_http,
         extra_headers=dict(extra_headers or {}),
+        gateway_origin=gateway_origin,
     )
     adapter = AnthropicMessagesAgentModel(
         endpoint,

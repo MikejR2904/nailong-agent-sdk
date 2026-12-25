@@ -46,10 +46,12 @@ class RecorderMirror:
         asynchronous: bool = False,
         queue_size: int = 10_000,
         outbox: Path | None = None,
+        origin: str | None = None,
     ) -> None:
         self._client = client
         self._required = required
         self._include = include_records
+        self._origin = {} if origin is None else {"origin": origin}
         self._asynchronous = asynchronous
         self.stats = MirrorStats()
         self._lock = threading.Lock()
@@ -107,7 +109,9 @@ class RecorderMirror:
         for ident, item in self._unacknowledged():
             run_id, store, sequence, record_hash, previous, record = item
             try:
-                self._client.append(run_id, store, sequence, record_hash, previous, record)
+                self._client.append(
+                    run_id, store, sequence, record_hash, previous, record, **self._origin
+                )
             except AgentSdkError as error:
                 failed += 1
                 with self._lock:
@@ -194,6 +198,7 @@ class RecorderMirror:
                 event.integrity_hash,
                 event.previous_event_hash,
                 event.model_dump_json() if self._include else None,
+                **self._origin,
             )
             sent["telemetry"] += 1
         for entry in audit.iter_entries(run_id):
@@ -204,6 +209,7 @@ class RecorderMirror:
                 entry.integrity_hash,
                 entry.previous_hash,
                 entry.model_dump_json() if self._include else None,
+                **self._origin,
             )
             sent["audit"] += 1
         for ident in outstanding:
@@ -211,6 +217,10 @@ class RecorderMirror:
         with self._lock:
             self.stats.degraded -= {(run_id, "telemetry"), (run_id, "audit")}
         return sent
+
+    def is_degraded(self, run_id: str) -> bool:
+        with self._lock:
+            return any(name == run_id for name, _store in self.stats.degraded)
 
     def finish(
         self, run_id: str, timeout_seconds: float = 10.0, final: bool = False
@@ -296,7 +306,9 @@ class RecorderMirror:
                 )
             return
         try:
-            self._client.append(run_id, store, sequence, record_hash, previous, record)
+            self._client.append(
+                run_id, store, sequence, record_hash, previous, record, **self._origin
+            )
         except AgentSdkError as error:
             self._note_failure(store, run_id, error)
             if self._required and not self._asynchronous:

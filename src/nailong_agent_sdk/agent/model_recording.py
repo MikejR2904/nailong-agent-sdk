@@ -48,6 +48,7 @@ from .model import (
     StreamingAgentModel,
     WireRequestSource,
 )
+from .wire_log import WireExchange, wire_log
 
 MODEL_TURN_EVENT = "model.turn-recorded"
 MODEL_CALL_FAILED_EVENT = "model.call-failed"
@@ -193,6 +194,7 @@ class ModelTurnEnvelope(StrictModel):
     reasoning_kind: Literal["reported", "opaque"] | None = None
     reasoning_chars: int | None = Field(default=None, ge=0)
     wire_sha256: str | None = Field(default=None, pattern=_SHA256)
+    wire_exchanges: list[WireExchange] | None = None
     provider: str | None = None
     model: str | None = None
     binding_sha256: str | None = Field(default=None, pattern=_SHA256)
@@ -209,6 +211,8 @@ class ModelTurnEnvelope(StrictModel):
         left_out = {"envelope_sha256"}
         if self.reasoning_sha256 is None:
             left_out |= {"reasoning_sha256", "reasoning_kind", "reasoning_chars"}
+        if self.wire_exchanges is None:
+            left_out.add("wire_exchanges")
         return canonical_hash(self.model_dump(mode="json", exclude=left_out))
 
 
@@ -225,6 +229,7 @@ class ModelCallFailure(StrictModel):
     model: str | None = None
     binding_sha256: str | None = Field(default=None, pattern=_SHA256)
     wire_sha256: str | None = Field(default=None, pattern=_SHA256)
+    wire_exchanges: list[WireExchange] | None = None
     error_type: str = Field(min_length=1)
     error_code: str | None = None
     message: str
@@ -548,12 +553,14 @@ class RecordingModel:
         call: Any,
     ) -> AgentTurn | ModelTurnResponse:
         started = time.perf_counter()
-        try:
-            response = cast(AgentTurn | ModelTurnResponse, await call)
-        except (Exception, asyncio.CancelledError) as error:
-            self._failed(context, pending, error, time.perf_counter() - started)
-            raise
-        self._finish(context, pending, response)
+        with wire_log(self._run_id) as sent:
+            try:
+                response = cast(AgentTurn | ModelTurnResponse, await call)
+            except (Exception, asyncio.CancelledError) as error:
+                elapsed = time.perf_counter() - started
+                self._failed(context, pending, error, elapsed, sent.exchanges)
+                raise
+        self._finish(context, pending, response, sent.exchanges)
         return response
 
     def _failed(
@@ -562,6 +569,7 @@ class RecordingModel:
         pending: tuple[dict[str, Any], str, str, float],
         error: BaseException,
         elapsed: float,
+        exchanges: list[WireExchange],
     ) -> None:
         if self._emit_failure is None:
             return
@@ -596,6 +604,7 @@ class RecordingModel:
                 model=binding.model if binding else None,
                 binding_sha256=canonical_hash(to_jsonable_python(binding)) if binding else None,
                 wire_sha256=wire,
+                wire_exchanges=exchanges or None,
                 error_type=type(error).__name__,
                 error_code=code if isinstance(code, str) else None,
                 message=redacted["message"],
@@ -622,6 +631,7 @@ class RecordingModel:
         context: ModelContext,
         pending: tuple[dict[str, Any], str, str, float],
         response: AgentTurn | ModelTurnResponse,
+        exchanges: list[WireExchange],
     ) -> None:
         started = time.perf_counter()
         body, logical, manifest, spent = pending
@@ -654,6 +664,7 @@ class RecordingModel:
             reasoning_kind=None if reasoning is None else reasoning["kind"],
             reasoning_chars=None if reasoning is None else len(reasoning["text"]),
             wire_sha256=wire,
+            wire_exchanges=exchanges or None,
             provider=binding.provider if binding else None,
             model=binding.model if binding else None,
             binding_sha256=canonical_hash(to_jsonable_python(binding)) if binding else None,

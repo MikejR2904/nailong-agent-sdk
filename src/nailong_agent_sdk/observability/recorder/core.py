@@ -29,7 +29,7 @@ from ..transparency import (
     sign_tree_head,
     tree_head_name,
 )
-from .models import RecordedEntry
+from .models import RecordedEntry, RecordedRun
 from .protocol import MAX_PAGE_ENTRIES, recorder_error
 
 _logger = get_logger("recorder")
@@ -163,6 +163,41 @@ class RecorderCore:
         with self._registry:
             return sorted({run for run, _ in self._streams})
 
+    def runs(
+        self, *, origin: str | None = None, after: str = "", limit: int = MAX_PAGE_ENTRIES
+    ) -> tuple[list[RecordedRun], str | None]:
+        """The runs held, by id, of one origin or of all; a second value says where to go on."""
+
+        found: list[RecordedRun] = []
+        for run_id in self.run_ids():
+            if run_id <= after:
+                continue
+            run = self._summary(run_id)
+            if origin is not None and run.origin != origin:
+                continue
+            if len(found) == limit:
+                return found, found[-1].run_id
+            found.append(run)
+        return found, None
+
+    def _summary(self, run_id: str) -> RecordedRun:
+        with self._gate(run_id):
+            held = {}
+            first: list[RecordedEntry] = []
+            for store in STORES:
+                stream = self._streams.get((run_id, store))
+                entries = stream.entries if stream is not None else []
+                held[store] = len(entries)
+                first.extend(entries[:1])
+        origins = [item.origin for item in first if item.origin is not None]
+        return RecordedRun(
+            run_id=run_id,
+            origin=origins[0] if origins else None,
+            telemetry=held["telemetry"],
+            audit=held["audit"],
+            final=self.is_final(run_id),
+        )
+
     def append(
         self,
         run_id: str,
@@ -171,6 +206,7 @@ class RecorderCore:
         record_hash: str,
         previous_hash: str | None,
         record: str | None,
+        origin: str | None = None,
     ) -> dict[str, Any]:
         self._require_store(store)
         if sequence < 1:
@@ -233,6 +269,7 @@ class RecorderCore:
                 record=record,
                 received_at_utc=datetime.now(UTC).isoformat(),
                 claimed_at_utc=claimed,
+                origin=origin,
             )
             offset = self._persist(stream, entry)
             stream.entries.append(entry.model_copy(update={"record": None}))
@@ -381,7 +418,7 @@ class RecorderCore:
         try:
             with stream.path.open("ab") as handle:
                 offset = handle.tell()
-                handle.write(entry.model_dump_json().encode("utf-8") + b"\n")
+                handle.write(_line(entry))
                 handle.flush()
                 if self._durable:
                     os.fsync(handle.fileno())
@@ -487,6 +524,11 @@ def _read_records(path: Path) -> list[tuple[RecordedEntry, int]]:
             )
         entries.append((entry, start))
     return entries
+
+
+def _line(entry: RecordedEntry) -> bytes:
+    left_out = {"origin"} if entry.origin is None else None
+    return entry.model_dump_json(exclude=left_out).encode("utf-8") + b"\n"
 
 
 def _claimed_time(record: str | None) -> str | None:

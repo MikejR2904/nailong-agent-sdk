@@ -18,7 +18,7 @@ from ..run_checkpoints import CheckpointSink
 from ..transparency import (
     MerkleTreeHead,
 )
-from .models import RecordedEntry
+from .models import RecordedEntry, RecordedRun
 from .protocol import MAX_LINE_BYTES, MAX_PAGE_ENTRIES, RECORDER_SCHEMA, recorder_error
 
 DEFAULT_CONNECTIONS = 4
@@ -62,9 +62,12 @@ class RecorderClient:
         record_hash: str,
         previous_hash: str | None,
         record: str | None = None,
+        origin: str | None = None,
     ) -> dict[str, Any]:
+        named = {} if origin is None else {"origin": origin}
         return self._call(
             {
+                **named,
                 "op": "append",
                 "token": self._append_token_for(run_id),
                 "run_id": run_id,
@@ -107,6 +110,20 @@ class RecorderClient:
                 }
             )
             found.extend(RecordedEntry.model_validate(item) for item in reply["entries"])
+            after = reply.get("next_after")
+        return found
+
+    def ping(self) -> None:
+        self._call({"op": "ping"})
+
+    def runs(self, origin: str | None = None) -> list[RecordedRun]:
+        found: list[RecordedRun] = []
+        after: str | None = ""
+        while after is not None:
+            reply = self._call(
+                {"op": "runs", "token": self._need_read(), "origin": origin, "after": after}
+            )
+            found.extend(RecordedRun.model_validate(item) for item in reply["runs"])
             after = reply.get("next_after")
         return found
 

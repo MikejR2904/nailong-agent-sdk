@@ -20,6 +20,17 @@ class RecordedEntry(StrictModel):
     record: str | None = None
     received_at_utc: str | None = None
     claimed_at_utc: str | None = None
+    origin: str | None = None
+
+
+class RecordedRun(StrictModel):
+    """One run a recorder holds, with the origin its first record named and how much it holds."""
+
+    run_id: str
+    origin: str | None = None
+    telemetry: int = Field(ge=0)
+    audit: int = Field(ge=0)
+    final: bool = False
 
 
 class RecorderVerdict(StrEnum):

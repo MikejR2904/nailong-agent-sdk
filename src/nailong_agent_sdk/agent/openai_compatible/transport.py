@@ -28,6 +28,7 @@ import httpx
 
 from ...foundations.errors import AgentSdkError, TransientProviderError, redact_secrets
 from ...observability.trace_context import TRACEPARENT_HEADER
+from ..wire_log import gateway_labels
 
 # 429 (rate limited) and 5xx (server-side) are conventionally safe to retry;
 # other 4xx codes reflect a request the server has already rejected on its
@@ -502,6 +503,7 @@ class OpenAICompatibleEndpoint:
     allow_insecure_http: bool = False
     propagate_trace_context: bool = False
     require_api_key: bool = True
+    gateway_origin: str | None = None
 
     def __post_init__(self) -> None:
         if not self.base_url.startswith(("http://", "https://")):
@@ -536,4 +538,4 @@ class OpenAICompatibleEndpoint:
         headers = self.headers
         if self.propagate_trace_context and trace_parent:
             headers[TRACEPARENT_HEADER] = trace_parent
-        return headers
+        return {**headers, **gateway_labels(self.gateway_origin)}

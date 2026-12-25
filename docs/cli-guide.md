@@ -397,7 +397,9 @@ recorded end (it crashed, was cut off or is still running) is checked and labell
 not checked are counted. It also names any run whose record is gone but whose checkpoint or audit
 transcript remains, and ends with an `assurance:` line: the checkpoints are kept in your own
 account, so a process running as you can delete a run together with its checkpoints and nothing
-then lists it. A run that retention removed (it leaves a tombstone) is counted, not flagged.
+then lists it. The `evidence_profile` setting closes that gap with a recorder and a model gateway
+under another account or on another machine; [evidence-outside.md](evidence-outside.md) has the
+steps. A run that retention removed (it leaves a tombstone) is counted, not flagged.
 `/search TEXT` finds text across sessions, `/export [file]` writes the session as markdown
 (default `.nailong/exports/ID.md`).
 
@@ -604,6 +606,7 @@ model_timeout_seconds = 300    # one model call; 0 = no limit
 tool_timeout_seconds = 600     # one tool call; 0 = no limit
 run_deadline_seconds = 0       # a whole turn; 0 = no limit (the default)
 checkpoint_interval_seconds = 60  # sign a checkpoint when a turn starts and this often; 0 = only at its end (user file only)
+evidence_profile = ""          # settings file of an outside recorder or model gateway; see evidence-outside.md (user file only)
 ssh_hosts = []                 # hosts the agent may open remote shells on (user file only)
 hook_env = []                  # extra environment variables passed to hook commands (user file only)
 require_sandbox = false        # refuse every command while none is sandboxed, in every mode (user file only)

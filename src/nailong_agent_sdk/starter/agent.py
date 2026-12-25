@@ -406,6 +406,8 @@ class Agent:
     def close(self) -> None:
         self.services.audit_logs.close()
         self.services.telemetry.close()
+        if self.services.recorder_mirror is not None:
+            self.services.recorder_mirror.close()
 
     def __enter__(self) -> Agent:
         return self

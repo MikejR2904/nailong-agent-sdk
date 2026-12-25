@@ -28,6 +28,7 @@ from ..continuity import (
 )
 from ..run_recording import RECORDING_FAILED_EVENT
 from .checks import Check, EvidenceContext, EvidenceFinding
+from .checks_outside import check_model_calls
 
 _TERMINAL = frozenset({"agent.terminated", "run.completed", "run.terminated"})
 
@@ -282,4 +283,5 @@ CONTINUITY_CHECKS: tuple[Check, ...] = (
     check_sandbox_profile,
     check_retention_minimum,
     check_cosignatures,
+    check_model_calls,
 )

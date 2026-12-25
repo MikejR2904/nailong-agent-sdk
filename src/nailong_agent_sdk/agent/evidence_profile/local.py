@@ -17,6 +17,7 @@ from .settings import EvidenceSettings
 
 if TYPE_CHECKING:
     from ..runtime import AgentRuntimeServices
+    from .profile import EvidenceProfile
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,12 @@ def local_assurance(services: AgentRuntimeServices) -> Assurance | None:
     return assurance_of(checkpointer.sink, checkpointer.signer)
 
 
-def verify_local_run(services: AgentRuntimeServices, run_id: str) -> EvidenceReport:
+def verify_local_run(
+    services: AgentRuntimeServices, run_id: str, evidence: EvidenceProfile | None = None
+) -> EvidenceReport:
+    """Check a run against its services' checkpoints and, with ``evidence``, against the recorder
+    and the model gateway that profile names."""
+
     checkpointer = services.checkpointer
     if checkpointer is None:
         raise AgentSdkError(
@@ -48,24 +54,28 @@ def verify_local_run(services: AgentRuntimeServices, run_id: str) -> EvidenceRep
         services.telemetry.run_snapshot_sequence(run_id) > 0
         or services.audit_logs.snapshot_sequence(run_id) > 0
     )
-    if not recorded and not checkpointer.sink.read_all(run_id):
+    outside = evidence.runs_held_outside(services.run_root) if evidence and not recorded else {}
+    if not recorded and run_id not in outside and not checkpointer.sink.read_all(run_id):
         raise AgentSdkError(
             "RUN_NOT_FOUND",
             f'No run "{run_id}" has a record or a checkpoint under "{services.run_root}".',
             {"run_id": run_id},
         )
+    parts = evidence.parts if evidence is not None else None
     components = Components(
         None,
         None,
         checkpointer.sink,
         None,
-        None,
-        None,
+        parts.reader if parts else None,
+        parts.recorder_verifier if parts else None,
         None,
         list(checkpointer.trusted_roots),
+        parts.gateway if parts else None,
+        parts.gateway_verifier if parts else None,
     )
     context = _LocalContext(
-        EvidenceSettings(require_recorder=False),
+        evidence.settings if evidence is not None else EvidenceSettings(require_recorder=False),
         components,
         services.run_root,
         services.telemetry,

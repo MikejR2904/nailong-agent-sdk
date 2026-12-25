@@ -25,6 +25,9 @@ _logger = get_logger("recorder")
 
 
 IDLE_TIMEOUT_SECONDS = 300.0
+OPERATIONS = frozenset(
+    {"append", "seal", "read", "heads", "ping", "status", "attestations", "runs"}
+)
 
 
 class _Handler(socketserver.StreamRequestHandler):
@@ -96,7 +99,7 @@ class RecorderServer(socketserver.ThreadingTCPServer):
         except (ValueError, KeyError, TypeError):
             return {"ok": False, "code": "RECORDER_REQUEST_INVALID", "detail": "not a request"}
         writes = operation in {"append", "seal"}
-        if operation not in {"append", "seal", "read", "heads", "ping", "status", "attestations"}:
+        if operation not in OPERATIONS:
             return {"ok": False, "code": "RECORDER_OPERATION_UNKNOWN", "detail": str(operation)}
         if operation == "ping":
             return {"ok": True, "schema": RECORDER_SCHEMA}
@@ -145,6 +148,7 @@ class RecorderServer(socketserver.ThreadingTCPServer):
                 str(request["hash"]),
                 request.get("previous"),
                 request.get("record"),
+                _text_or_none(request.get("origin")),
             )
         if operation == "seal":
             heads, attestation = core.attest(
@@ -156,6 +160,14 @@ class RecorderServer(socketserver.ThreadingTCPServer):
             }
         if operation == "status":
             return core.status(str(request["run_id"]))
+        if operation == "runs":
+            runs, next_run = core.runs(
+                origin=_text_or_none(request.get("origin")), after=str(request.get("after") or "")
+            )
+            return {
+                "runs": [item.model_dump(mode="json") for item in runs],
+                "next_after": next_run,
+            }
         if operation == "attestations":
             return {"lines": core.attestation_lines(str(request["run_id"]))}
         if operation == "read":
@@ -168,7 +180,11 @@ class RecorderServer(socketserver.ThreadingTCPServer):
                 include_records=bool(request.get("include_records", True)),
             )
             return {
-                "entries": [item.model_dump(mode="json") for item in found],
+                "entries": [item.model_dump(mode="json", exclude={"origin"}) for item in found],
                 "next_after": next_after,
             }
         return {"lines": core.sink.read_all(str(request["name"]))}
+
+
+def _text_or_none(value: Any) -> str | None:
+    return None if value is None else str(value)

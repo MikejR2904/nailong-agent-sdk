@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **284 files, 977 classes and 3,750 functions** (methods and nested closures included).
+covers **294 files, 993 classes and 3,844 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -603,8 +603,8 @@ the run options. Everything else is a parameter too:
 | [`__init__.py`](root.md#__init__py---the-public-api-surface-lazy-re-exports) | 931 | the public API surface (lazy re-exports) |
 | [`agent/__init__.py`](agent.md#agent__init__py---package-marker-for-agent-execution) | 3 | package marker for agent execution |
 | [`agent/anthropic_messages/__init__.py`](agent.md#agentanthropic_messages__init__py---public-surface-of-the-anthropic-messages-adapter) | 21 | public surface of the Anthropic Messages adapter |
-| [`agent/anthropic_messages/endpoint.py`](agent.md#agentanthropic_messagesendpointpy---host-owned-connection-data-for-the-anthropic-messages-api) | 66 | host-owned connection data for the Anthropic Messages API |
-| [`agent/anthropic_messages/messages.py`](agent.md#agentanthropic_messagesmessagespy---messages-api-adapter-for-the-agent-model-contract) | 431 | Messages API adapter for the agent model contract |
+| [`agent/anthropic_messages/endpoint.py`](agent.md#agentanthropic_messagesendpointpy---host-owned-connection-data-for-the-anthropic-messages-api) | 68 | host-owned connection data for the Anthropic Messages API |
+| [`agent/anthropic_messages/messages.py`](agent.md#agentanthropic_messagesmessagespy---messages-api-adapter-for-the-agent-model-contract) | 515 | Messages API adapter for the agent model contract |
 | [`agent/anthropic_messages/stream.py`](agent.md#agentanthropic_messagesstreampy---fold-messages-api-server-sent-events-into-one-response) | 154 | fold Messages API server-sent events into one response |
 | [`agent/base_agent/__init__.py`](agent.md#agentbase_agent__init__py---public-surface-of-the-baseagent-runtime-package) | 30 | public surface of the BaseAgent runtime package |
 | [`agent/base_agent/agent.py`](agent.md#agentbase_agentagentpy---the-single-task-agent-loop) | 2835 | the single-task agent loop |
@@ -613,23 +613,25 @@ the run options. Everything else is a parameter too:
 | [`agent/cost_model.py`](agent.md#agentcost_modelpy---token-prices-per-call-and-per-run-cost-and-prefix-cache-forecasting) | 261 | token prices, per-call and per-run cost, and prefix-cache forecasting |
 | [`agent/definition_digest.py`](agent.md#agentdefinition_digestpy---digests-of-an-agents-configured-identity-recorded-with-each-run) | 27 | digests of an agent's configured identity, recorded with each run |
 | [`agent/elastic_context.py`](agent.md#agentelastic_contextpy---bounded-task-text-for-exploration-and-continuation-nodes) | 105 | bounded task text for exploration and continuation nodes |
-| [`agent/evidence_profile/__init__.py`](agent.md#agentevidence_profile__init__py---package-entry-for-the-evidence-profile-re-exports-its-public-names) | 33 | package entry for the evidence profile: re-exports its public names |
-| [`agent/evidence_profile/build.py`](agent.md#agentevidence_profilebuildpy---turning-settings-into-keys-sink-clients-authority-and-roots) | 237 | turning settings into keys, sink, clients, authority and roots |
-| [`agent/evidence_profile/assurance.py`](agent.md#agentevidence_profileassurancepy---say-where-a-verified-runs-checkpoints-are-kept-and-what-that-cannot-catch) | 75 | say where a verified run's checkpoints are kept and what that cannot catch |
-| [`agent/evidence_profile/checks.py`](agent.md#agentevidence_profilecheckspy---the-checks-run-on-a-run-one-function-each) | 568 | the checks run on a run, one function each |
-| [`agent/evidence_profile/checks_continuity.py`](agent.md#agentevidence_profilechecks_continuitypy---evidence-checks-for-write-ahead-calls-heartbeats-sandbox-profiles-retention-minimums-and-witness-cosignatures) | 255 | evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures |
-| [`agent/evidence_profile/local.py`](agent.md#agentevidence_profilelocalpy---check-a-run-against-its-own-local-checkpoints) | 75 | check a run against its own local checkpoints |
-| [`agent/evidence_profile/profile.py`](agent.md#agentevidence_profileprofilepy---the-evidence-profile-checkpointer-recorder-mirror-and-verification) | 98 | the evidence profile: checkpointer, recorder mirror and verification |
-| [`agent/evidence_profile/triage.py`](agent.md#agentevidence_profiletriagepy---group-evidence-findings-into-incidents-give-each-pass-its-standing-and-order-what-to-act-on) | 341 | group evidence findings into incidents, give each pass its standing and order what to act on |
-| [`agent/evidence_profile/settings.py`](agent.md#agentevidence_profilesettingspy---what-an-evidence-profile-is-told) | 70 | what an evidence profile is told |
+| [`agent/evidence_profile/__init__.py`](agent.md#agentevidence_profile__init__py---package-entry-for-the-evidence-profile-re-exports-its-public-names) | 55 | package entry for the evidence profile: re-exports its public names |
+| [`agent/evidence_profile/build.py`](agent.md#agentevidence_profilebuildpy---turning-settings-into-keys-sink-clients-authority-and-roots) | 282 | turning settings into keys, sink, clients, authority and roots |
+| [`agent/evidence_profile/assurance.py`](agent.md#agentevidence_profileassurancepy---say-where-a-verified-runs-checkpoints-are-kept-and-what-that-cannot-catch) | 110 | say where a verified run's checkpoints are kept and what that cannot catch |
+| [`agent/evidence_profile/checks.py`](agent.md#agentevidence_profilecheckspy---the-checks-run-on-a-run-one-function-each) | 1076 | the checks run on a run, one function each |
+| [`agent/evidence_profile/checks_continuity.py`](agent.md#agentevidence_profilechecks_continuitypy---evidence-checks-for-write-ahead-calls-heartbeats-sandbox-profiles-retention-minimums-and-witness-cosignatures) | 287 | evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures |
+| [`agent/evidence_profile/checks_outside.py`](agent.md#agentevidence_profilechecks_outsidepy---what-a-second-writer-changes-runs-this-machine-lost-and-model-calls-a-gateway-saw) | 142 | what a second writer changes: runs this machine lost and model calls a gateway saw |
+| [`agent/evidence_profile/local.py`](agent.md#agentevidence_profilelocalpy---check-a-run-against-its-own-local-checkpoints) | 88 | check a run against its own local checkpoints |
+| [`agent/evidence_profile/profile.py`](agent.md#agentevidence_profileprofilepy---the-evidence-profile-checkpointer-recorder-mirror-and-verification) | 150 | the evidence profile: checkpointer, recorder mirror and verification |
+| [`agent/evidence_profile/triage.py`](agent.md#agentevidence_profiletriagepy---group-evidence-findings-into-incidents-give-each-pass-its-standing-and-order-what-to-act-on) | 357 | group evidence findings into incidents, give each pass its standing and order what to act on |
+| [`agent/evidence_profile/settings.py`](agent.md#agentevidence_profilesettingspy---what-an-evidence-profile-is-told) | 103 | what an evidence profile is told |
 | [`agent/graph_agent_executor.py`](agent.md#agentgraph_agent_executorpy---runs-registered-baseagent-bindings-as-graph-nodes) | 338 | runs registered BaseAgent bindings as graph nodes |
 | [`agent/model.py`](agent.md#agentmodelpy---provider-neutral-model-contract-streaming-events-and-failover) | 456 | provider-neutral model contract, streaming events and failover |
-| [`agent/model_recording.py`](agent.md#agentmodel_recordingpy---record-each-model-turn-so-a-run-can-be-served-back-from-its-record) | 464 | record each model turn so a run can be served back from its record |
+| [`agent/model_call_comparison.py`](agent.md#agentmodel_call_comparisonpy---compare-a-runs-recorded-model-calls-with-a-gateways-own-ledger) | 244 | compare a run's recorded model calls with a gateway's own ledger |
+| [`agent/model_recording.py`](agent.md#agentmodel_recordingpy---record-each-model-turn-so-a-run-can-be-served-back-from-its-record) | 752 | record each model turn so a run can be served back from its record |
 | [`agent/model_replay.py`](agent.md#agentmodel_replaypy---serve-recorded-model-turns-back-and-measure-how-well-a-model-reproduces-them) | 472 | serve recorded model turns and tool results back and measure how well a model reproduces them |
 | [`agent/openai_compatible/__init__.py`](agent.md#agentopenai_compatible__init__py---public-surface-of-the-openai-compatible-adapters) | 42 | public surface of the OpenAI-compatible adapters |
-| [`agent/openai_compatible/chat.py`](agent.md#agentopenai_compatiblechatpy---chat-completions-adapter-for-the-agent-model-contract) | 1012 | Chat Completions adapter for the agent model contract |
+| [`agent/openai_compatible/chat.py`](agent.md#agentopenai_compatiblechatpy---chat-completions-adapter-for-the-agent-model-contract) | 1124 | Chat Completions adapter for the agent model contract |
 | [`agent/openai_compatible/embeddings.py`](agent.md#agentopenai_compatibleembeddingspy---synchronous-embedding-provider-for-retrieval-indexes) | 68 | synchronous embedding provider for retrieval indexes |
-| [`agent/openai_compatible/transport.py`](agent.md#agentopenai_compatibletransportpy---json-http-transports-and-endpoint-configuration) | 538 | JSON HTTP transports and endpoint configuration |
+| [`agent/openai_compatible/transport.py`](agent.md#agentopenai_compatibletransportpy---json-http-transports-and-endpoint-configuration) | 541 | JSON HTTP transports and endpoint configuration |
 | [`agent/openai_compatible/vision.py`](agent.md#agentopenai_compatiblevisionpy---image-proposals-through-a-verified-byte-loader) | 163 | image proposals through a verified byte loader |
 | [`agent/orchestrator/__init__.py`](agent.md#agentorchestrator__init__py---public-surface-of-the-orchestrator-package) | 31 | public surface of the orchestrator package |
 | [`agent/orchestrator/models.py`](agent.md#agentorchestratormodelspy---user-owned-orchestration-policy-request-and-record-contracts) | 319 | user-owned orchestration policy, request and record contracts |
@@ -642,13 +644,14 @@ the run options. Everything else is a parameter too:
 | [`agent/retention.py`](agent.md#agentretentionpy---opt-in-pruning-of-finished-runs-with-a-hash-chained-tombstone-for-each) | 748 | opt-in pruning of finished runs with a hash-chained tombstone for each |
 | [`agent/retention_anchor.py`](agent.md#agentretention_anchorpy---anchors-of-the-tombstone-chains-head-kept-outside-the-run-root) | 179 | anchors of the tombstone chain's head, kept outside the run root |
 | [`agent/retention_inventory.py`](agent.md#agentretention_inventorypy---read-only-inventory-of-every-persistent-resource-class-under-a-run-root) | 980 | read-only inventory of every persistent resource class under a run root |
-| [`agent/run_checkpointer.py`](agent.md#agentrun_checkpointerpy---opt-in-signed-checkpoints-of-a-runs-chain-heads-taken-when-a-run-ends) | 176 | opt-in signed checkpoints of a run's chain heads, taken when a run ends |
+| [`agent/run_checkpointer.py`](agent.md#agentrun_checkpointerpy---opt-in-signed-checkpoints-of-a-runs-chain-heads-taken-when-a-run-ends) | 183 | opt-in signed checkpoints of a run's chain heads, taken when a run ends |
 | [`agent/run_recording.py`](agent.md#agentrun_recordingpy---what-an-agent-run-records-wherever-the-agent-was-built) | 101 | what an agent run records, wherever the agent was built |
-| [`agent/runtime.py`](agent.md#agentruntimepy---composition-root-for-the-durable-stores-around-an-agent) | 269 | composition root for the durable stores around an agent |
+| [`agent/runtime.py`](agent.md#agentruntimepy---composition-root-for-the-durable-stores-around-an-agent) | 288 | composition root for the durable stores around an agent |
 | [`agent/task_files.py`](agent.md#agenttask_filespy---bounded-paged-listing-and-reading-of-the-files-an-agent-task-left-in-its-workspace) | 213 | bounded, paged listing and reading of the files an agent task left in its workspace |
 | [`agent/task_runner.py`](agent.md#agenttask_runnerpy---caller-driven-task-runner-model-tools-permissions-and-limits-all-come-from-the-caller) | 1055 | caller-driven task runner: model, tools, permissions and limits all come from the caller |
 | [`agent/verification.py`](agent.md#agentverificationpy---host-registered-bounded-output-acceptance-gates) | 529 | host-registered, bounded output-acceptance gates |
 | [`agent/verifier_calibration.py`](agent.md#agentverifier_calibrationpy---a-signed-record-of-how-far-a-verifier-can-be-trusted-and-a-gate-that-refuses-one-without-it) | 596 | a signed record of how far a verifier can be trusted, and a gate that refuses one without it |
+| [`agent/wire_log.py`](agent.md#agentwire_logpy---what-an-adapter-really-sent-and-received-during-one-model-turn) | 77 | what an adapter really sent and received during one model turn |
 | [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 196 | public surface of the developer utilities |
 | [`developer_tools/assumption_audit.py`](developer_tools.md#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](developer_tools.md#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -771,22 +774,29 @@ the run options. Everything else is a parameter too:
 | [`observability/merkle.py`](observability.md#observabilitymerklepy---merkle-tree-hashing-with-inclusion-and-consistency-proofs) | 225 | Merkle tree hashing with inclusion and consistency proofs |
 | [`observability/metric_definitions.py`](observability.md#observabilitymetric_definitionspy---the-sdks-standard-metric-catalogue) | 450 | the SDK's standard metric catalogue |
 | [`observability/metrics.py`](observability.md#observabilitymetricspy---record-metric-values-against-the-standard-catalogue) | 131 | record metric values against the standard catalogue |
+| [`observability/model_gateway/__init__.py`](observability.md#observabilitymodel_gateway__init__py---package-entry-for-the-model-gateway-re-exports-its-public-names) | 19 | package entry for the model gateway: re-exports its public names |
+| [`observability/model_gateway/__main__.py`](observability.md#observabilitymodel_gateway__main__py---entry-point-for-python--m-nailong_agent_sdkobservabilitymodel_gateway) | 10 | entry point for `python -m nailong_agent_sdk.observability.model_gateway` |
+| [`observability/model_gateway/cli.py`](observability.md#observabilitymodel_gatewayclipy---the-gateways-command-line) | 110 | the gateway's command line |
+| [`observability/model_gateway/client.py`](observability.md#observabilitymodel_gatewayclientpy---the-verifiers-read-only-handle-on-a-gateway) | 108 | the verifier's read-only handle on a gateway |
+| [`observability/model_gateway/ledger.py`](observability.md#observabilitymodel_gatewayledgerpy---the-gateways-signed-chained-record-of-model-calls) | 252 | the gateway's signed, chained record of model calls |
+| [`observability/model_gateway/protocol.py`](observability.md#observabilitymodel_gatewayprotocolpy---labels-paths-limits-and-errors-the-gateway-and-its-clients-share) | 52 | labels, paths, limits and errors the gateway and its clients share |
+| [`observability/model_gateway/server.py`](observability.md#observabilitymodel_gatewayserverpy---the-gateways-network-face) | 337 | the gateway's network face |
 | [`observability/otlp.py`](observability.md#observabilityotlppy---otlphttp-json-export-of-recorded-runs-spans-log-records-and-metric-points) | 1012 | OTLP/HTTP JSON export of recorded runs: spans, log records and metric points |
 | [`observability/otlp_evidence.py`](observability.md#observabilityotlp_evidencepy---otlphttp-json-export-of-a-runs-audit-entries-and-integrity-records) | 322 | OTLP/HTTP JSON export of a run's audit entries and integrity records |
 | [`observability/metric_chain.py`](observability.md#observabilitymetric_chainpy---make-a-runs-metric-observations-tamper-evident) | 222 | make a run's metric observations tamper-evident |
 | [`observability/payload_bounds.py`](observability.md#observabilitypayload_boundspy---size-bounds-on-one-ledger-record-that-keep-the-fields-saying-who-and-what) | 45 | size bounds on one ledger record that keep the fields saying who and what |
 | [`observability/profiler.py`](observability.md#observabilityprofilerpy---privacy-conscious-timing-profile-for-one-agent-run) | 330 | privacy-conscious timing profile for one agent run |
-| [`observability/recorder/__init__.py`](observability.md#observabilityrecorder__init__py---package-entry-for-the-recorder-re-exports-its-public-names) | 136 | package entry for the recorder: re-exports its public names |
+| [`observability/recorder/__init__.py`](observability.md#observabilityrecorder__init__py---package-entry-for-the-recorder-re-exports-its-public-names) | 139 | package entry for the recorder: re-exports its public names |
 | [`observability/recorder/__main__.py`](observability.md#observabilityrecorder__main__py---entry-point-for-python--m-nailong_agent_sdkobservabilityrecorder) | 10 | entry point for `python -m nailong_agent_sdk.observability.recorder` |
 | [`observability/recorder/cli.py`](observability.md#observabilityrecorderclipy---the-recorders-command-line) | 109 | the recorder's command line |
-| [`observability/recorder/client.py`](observability.md#observabilityrecorderclientpy---the-agent-side-handle-on-a-recorder-connection-pool-and-calls) | 284 | the agent-side handle on a recorder: connection pool and calls |
+| [`observability/recorder/client.py`](observability.md#observabilityrecorderclientpy---the-agent-side-handle-on-a-recorder-connection-pool-and-calls) | 301 | the agent-side handle on a recorder: connection pool and calls |
 | [`observability/recorder/compare.py`](observability.md#observabilityrecordercomparepy---comparing-a-runs-local-ledgers-with-the-recorders-copy) | 105 | comparing a run's local ledgers with the recorder's copy |
-| [`observability/recorder/core.py`](observability.md#observabilityrecordercorepy---the-recorders-storage-rules-sequencing-chain-record-checks-attestation) | 499 | the recorder's storage rules: sequencing, chain, record checks, attestation |
-| [`observability/recorder/mirror.py`](observability.md#observabilityrecordermirrorpy---feeding-each-persisted-record-to-a-recorder-and-what-happens-when-it-cannot) | 200 | feeding each persisted record to a recorder, and what happens when it cannot |
-| [`observability/recorder/models.py`](observability.md#observabilityrecordermodelspy---what-the-recorder-holds-and-what-a-comparison-with-it-concludes) | 54 | what the recorder holds and what a comparison with it concludes |
+| [`observability/recorder/core.py`](observability.md#observabilityrecordercorepy---the-recorders-storage-rules-sequencing-chain-record-checks-attestation) | 541 | the recorder's storage rules: sequencing, chain, record checks, attestation |
+| [`observability/recorder/mirror.py`](observability.md#observabilityrecordermirrorpy---feeding-each-persisted-record-to-a-recorder-and-what-happens-when-it-cannot) | 342 | feeding each persisted record to a recorder, and what happens when it cannot |
+| [`observability/recorder/models.py`](observability.md#observabilityrecordermodelspy---what-the-recorder-holds-and-what-a-comparison-with-it-concludes) | 65 | what the recorder holds and what a comparison with it concludes |
 | [`observability/recorder/process.py`](observability.md#observabilityrecorderprocesspy---starting-a-recorder-as-a-separate-process) | 116 | starting a recorder as a separate process |
 | [`observability/recorder/protocol.py`](observability.md#observabilityrecorderprotocolpy---the-recorders-wire-protocol-version-limits-and-shared-names) | 43 | the recorder's wire protocol: version, limits and shared names |
-| [`observability/recorder/server.py`](observability.md#observabilityrecorderserverpy---the-recorders-network-face-connections-tokens-operations) | 174 | the recorder's network face: connections, tokens, operations |
+| [`observability/recorder/server.py`](observability.md#observabilityrecorderserverpy---the-recorders-network-face-connections-tokens-operations) | 190 | the recorder's network face: connections, tokens, operations |
 | [`observability/recorder/tls.py`](observability.md#observabilityrecordertlspy---tls-contexts-for-the-recorders-server-and-its-clients) | 36 | TLS contexts for the recorder's server and its clients |
 | [`observability/run_checkpoints.py`](observability.md#observabilityrun_checkpointspy---signed-checkpoints-of-a-runs-chain-heads-kept-outside-the-run-root) | 706 | signed checkpoints of a run's chain heads, kept outside the run root |
 | [`observability/signed_records.py`](observability.md#observabilitysigned_recordspy---the-one-check-every-signed-record-goes-through) | 106 | the one check every signed record goes through |
@@ -808,9 +818,9 @@ the run options. Everything else is a parameter too:
 | [`specifications/retrieval_models.py`](specifications.md#specificationsretrieval_modelspy---retrieval-document-query-candidate-and-result-contracts) | 121 | retrieval document, query, candidate and result contracts |
 | [`specifications/vision.py`](specifications.md#specificationsvisionpy---vision-extraction-adapter-protocol-and-trivial-adapters) | 43 | vision-extraction adapter protocol and trivial adapters |
 | [`starter/__init__.py`](starter.md#starter__init__py---the-short-path-public-names-of-the-starter-layer) | 53 | the short path: public names of the starter layer |
-| [`starter/agent.py`](starter.md#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 397 | one object that builds the definition, runtime and task, runs them and reports plainly |
+| [`starter/agent.py`](starter.md#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 537 | one object that builds the definition, runtime and task, runs them and reports plainly |
 | [`starter/core_tools.py`](starter.md#startercore_toolspy---the-sdks-governed-file-tools-offered-to-an-agent-with-one-call) | 51 | the SDK's governed file tools, offered to an agent with one call |
-| [`starter/models.py`](starter.md#startermodelspy---name-a-model-once-the-adapter-and-the-binding-the-agent-definition-needs) | 92 | name a model once: the adapter and the binding the agent definition needs |
+| [`starter/models.py`](starter.md#startermodelspy---name-a-model-once-the-adapter-and-the-binding-the-agent-definition-needs) | 119 | name a model once: the adapter and the binding the agent definition needs |
 | [`starter/toolbox.py`](starter.md#startertoolboxpy---everything-an-agent-may-call-behind-one-executor-that-runs-only-what-was-handed-to-it) | 129 | everything an agent may call, behind one executor that runs only what was handed to it |
 | [`starter/tools.py`](starter.md#startertoolspy---turn-a-plain-python-function-into-a-tool-the-sdk-can-declare-validate-and-run) | 110 | turn a plain Python function into a tool the SDK can declare, validate and run |
 | [`starter/cancel.py`](starter.md#startercancelpy---a-flag-a-caller-sets-to-stop-a-run-between-steps) | 16 | a flag a caller sets to stop a run between steps |
@@ -885,7 +895,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 284 files, 977 classes and 3750 functions (including methods and nested closures), each with a written description.*
+*Coverage: 294 files, 993 classes and 3844 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

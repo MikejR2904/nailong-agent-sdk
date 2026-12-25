@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import inspect
 import json
 import re
@@ -19,7 +20,7 @@ from pydantic import TypeAdapter, ValidationError
 from ...foundations.contracts import AgentTurn, ModelBinding
 from ...foundations.detached import run_detached
 from ...foundations.errors import AgentSdkError, InvalidModelOutputError
-from ...foundations.hashing import canonical_hash, estimate_tokens
+from ...foundations.hashing import estimate_tokens
 from ..cost_model import shared_prefix_tokens
 from ..model import (
     AgentModel,
@@ -49,6 +50,7 @@ from ..provider_context import (
     stable_context,
     volatile_context,
 )
+from ..wire_log import WireExchange, wire_answered, wire_sent
 from .transport import (
     AsyncJsonHttpTransport,
     HttpxStreamingJsonTransport,
@@ -123,11 +125,13 @@ class OpenAICompatibleAgentModel(AgentModel):
     def wire_request_sha256(self, task_id: str) -> str | None:
         return self._wire.get(task_id)
 
-    def _remember_wire(self, task_id: str, payload: Mapping[str, Any]) -> None:
-        self._wire[task_id] = canonical_hash(payload)
+    def _remember_wire(self, task_id: str, payload: Mapping[str, Any]) -> WireExchange:
+        exchange = wire_sent(payload)
+        self._wire[task_id] = exchange.request_sha256
         self._wire.move_to_end(task_id)
         while len(self._wire) > _DIAGNOSTIC_TASK_LIMIT:
             self._wire.popitem(last=False)
+        return exchange
 
     @property
     def tool_mode(self) -> str:
@@ -173,7 +177,7 @@ class OpenAICompatibleAgentModel(AgentModel):
     async def _next_turn_once(self, context: ModelContext) -> ModelTurnResponse:
         binding = self._require_binding(context)
         payload = self._chat_payload(context, binding)
-        self._remember_wire(context.task.id, payload)
+        exchange = self._remember_wire(context.task.id, payload)
         request = {
             "headers": self._endpoint.request_headers(context.trace_parent),
             "payload": payload,
@@ -191,6 +195,7 @@ class OpenAICompatibleAgentModel(AgentModel):
                 context.task.id, binding, aborts_on_cancel, request_id=None, streamed=False
             )
             raise
+        wire_answered(exchange, response)
         return self._turn_response_from(response)
 
     def cancellation_outcome(self, task_id: str) -> ModelCancellationOutcome | None:
@@ -280,8 +285,9 @@ class OpenAICompatibleAgentModel(AgentModel):
         binding = self._require_binding(context)
         payload = {**self._chat_payload(context, binding), "stream": True}
         payload["stream_options"] = {"include_usage": True}
-        self._remember_wire(context.task.id, payload)
+        exchange = self._remember_wire(context.task.id, payload)
         accumulator = _ChatStreamAccumulator()
+        chunks: list[dict[str, Any]] = []
         try:
             async for chunk in self._streaming_transport.stream_json(
                 self._endpoint.url_for("/chat/completions"),
@@ -289,6 +295,7 @@ class OpenAICompatibleAgentModel(AgentModel):
                 payload=payload,
                 timeout_seconds=self._endpoint.timeout_seconds,
             ):
+                chunks.append(chunk)
                 for event in accumulator.consume(chunk):
                     await _emit(on_delta, event)
             for event in accumulator.flush():
@@ -302,6 +309,7 @@ class OpenAICompatibleAgentModel(AgentModel):
                 streamed=True,
             )
             raise
+        wire_answered(exchange, chunks)
         response = accumulator.finalize()
         result = self._turn_response_from(response)
         await _emit(on_delta, ModelStreamCompleted(usage=result.usage))
@@ -1092,3 +1100,25 @@ async def _emit(on_delta: ModelStreamListener, event: Any) -> None:
     result = on_delta(event)
     if inspect.isawaitable(result):
         await result
+
+
+def turns_from_reply(reply: Any) -> list[AgentTurn]:
+    """The turns a kept reply can give, one for each way an adapter may read it: native or
+    prompted tool calls, with or without a plain-text answer accepted."""
+
+    if isinstance(reply, list):
+        accumulator = _ChatStreamAccumulator()
+        for chunk in reply:
+            accumulator.consume(chunk)
+        accumulator.flush()
+        reply = accumulator.finalize()
+    found: list[AgentTurn] = []
+    for prompted in (False, True):
+        for text_answer in (None, _plain_answer):
+            with contextlib.suppress(AgentSdkError):
+                found.append(_agent_turn_from_chat_response(reply, text_answer, prompted))
+    return found
+
+
+def _plain_answer(text: str) -> dict[str, Any]:
+    return {"status": "complete", "answer": text}

@@ -51,6 +51,10 @@ def assurance_of(
     if witnessed:
         level, store = "witnessed", "are also held by a separate witness or recorder that agreed"
         cannot_catch.append("a witness or recorder operator who colludes with the writer")
+        cannot_catch.append(
+            "a witness or recorder that runs in the writer's own account: only you can tell that "
+            "it does not"
+        )
         cannot_catch.append("records that were never sent to it")
     elif custody == "local":
         level, store = "local", "are kept on this machine"

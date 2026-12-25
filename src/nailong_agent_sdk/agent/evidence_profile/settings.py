@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from ...foundations.contracts import StrictModel
 from ...foundations.errors import AgentSdkError
@@ -40,6 +40,20 @@ class RecorderSettings(StrictModel):
     allow_remote_plaintext: bool = False
 
 
+class ModelGatewaySettings(StrictModel):
+    """Where a model gateway's own ledger is read. Set ``check_answers`` to false when the model
+    adapter turns plain text into an answer in its own way, which a verifier cannot repeat."""
+
+    url: str = Field(min_length=1)
+    read_token_variable: str | None = None
+    read_token_file: Path | None = None
+    public_key_file: Path
+    signer_id: str = "model-gateway"
+    tls_ca_file: Path | None = None
+    allow_remote_plaintext: bool = False
+    check_answers: bool = True
+
+
 class EvidenceSettings(StrictModel):
     schema_version: str = PROFILE_SCHEMA
     signing_key_file: Path | None = None
@@ -48,6 +62,9 @@ class EvidenceSettings(StrictModel):
     checkpoint_directory: Path | None = None
     witness: WitnessSettings | None = None
     recorder: RecorderSettings | None = None
+    model_gateway: ModelGatewaySettings | None = None
+    since_utc: AwareDatetime | None = None
+    keep_local_checkpoints: bool = False
     timestamp_authority_url: str | None = None
     trusted_roots: list[Path] = Field(default_factory=list)
     require_recorder: bool = True

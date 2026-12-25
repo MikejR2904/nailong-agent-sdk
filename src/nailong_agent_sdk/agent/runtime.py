@@ -97,7 +97,9 @@ class AgentRuntimeServices:
                     "Pass either checkpointer or evidence, not both: an evidence profile builds "
                     "its own checkpointer."
                 )
-            checkpointer = evidence.checkpointer()
+            own = evidence.checkpointer()
+            if own is not None or not evidence.settings.keep_local_checkpoints:
+                checkpointer = own  # type: ignore[assignment]
         checkpointer = resolve_checkpointer(checkpointer, resolved)
         if checkpointer is not None:
             checkpointer.require_outside(resolved)
@@ -111,7 +113,7 @@ class AgentRuntimeServices:
         audit_logs = AuditTranscriptStore(
             resolved, max_open_handles=audit_max_open_handles, **payload_limit
         )
-        mirror = evidence.apply(telemetry, audit_logs) if evidence is not None else None
+        mirror = evidence.apply(telemetry, audit_logs, resolved) if evidence is not None else None
         return cls(
             run_root=resolved,
             result_journal=FileToolResultJournal(resolved),
@@ -134,6 +136,8 @@ class AgentRuntimeServices:
                 self.run_root, self.telemetry, self.audit_logs, run_id, incremental=not final
             )
         if self.recorder_mirror is not None:
+            if self.recorder_mirror.is_degraded(run_id):
+                self.recorder_mirror.backfill(self.telemetry, self.audit_logs, run_id)
             self.recorder_mirror.finish(run_id, final=final)
         return checkpoint
 

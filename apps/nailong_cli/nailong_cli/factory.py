@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from nailong_agent_sdk import ContextProjectionPolicy
+from nailong_agent_sdk.agent.evidence_profile import EvidenceProfile
 from nailong_agent_sdk.starter import (
     Agent,
     EffectRecorder,
@@ -131,6 +132,7 @@ class Parts:
     debug: DebugLog | None = None
     extra_dirs: dict[str, Path] = field(default_factory=dict)
     policy: AuthorizationPolicy | None = None
+    evidence: EvidenceProfile | None = None
     json_schema: dict[str, Any] | None = None
     system_append: str | None = None
     repeat_guard: RepeatGuard = field(default_factory=RepeatGuard)
@@ -216,6 +218,7 @@ class AgentBuilder:
             tool_timeout_seconds=parts.config.tool_timeout_seconds or None,
             deadline_seconds=parts.config.run_deadline_seconds or None,
             workspace=parts.config.workspace,
+            evidence=parts.evidence,
             checkpoint_interval_seconds=parts.config.checkpoint_interval_seconds or None,
             name="nailong",
             authorization_policy=parts.policy,
@@ -446,6 +449,7 @@ class AgentBuilder:
             before_tool=[rules_hook(denied, parts.approver)] if denied.rules else [],
             max_steps=spec.get("steps") or parts.config.max_steps,
             workspace=parts.config.workspace,
+            evidence=parts.evidence,
             checkpoint_interval_seconds=parts.config.checkpoint_interval_seconds or None,
             name=f"sub-{name}",
             authorization_policy=parts.policy,
@@ -484,6 +488,7 @@ class AgentBuilder:
                 instructions=VISION_INSTRUCTIONS,
                 max_steps=3,
                 workspace=parts.config.workspace,
+                evidence=parts.evidence,
                 checkpoint_interval_seconds=parts.config.checkpoint_interval_seconds or None,
                 name="vision",
             )

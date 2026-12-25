@@ -11,13 +11,14 @@ from typing import TYPE_CHECKING
 
 from ...foundations.errors import AgentSdkError
 from ...observability.audit_log import AuditTranscriptStore
+from ...observability.model_gateway import is_generation
 from ...observability.recorder import RecorderMirror
 from ...observability.run_checkpoints import CheckpointSigner
 from ...observability.telemetry_store import TelemetryStore
 from ...observability.timestamp import TimestampAuthority
-from ..run_checkpointer import RunHeadCheckpointer
+from ..run_checkpointer import RunHeadCheckpointer, run_origin
 from .assurance import assurance_from
-from .build import build_components
+from .build import Components, build_components
 from .checks import CHECKS, EvidenceContext, EvidenceReport
 from .checks_continuity import CONTINUITY_CHECKS
 from .settings import EvidenceSettings
@@ -52,7 +53,7 @@ class EvidenceProfile:
     def checkpointer(self) -> RunHeadCheckpointer | None:
         signer = self._parts.signer
         if signer is None:
-            if self._parts.writer is None:
+            if self._parts.writer is None and self._parts.gateway is None:
                 raise AgentSdkError(
                     "EVIDENCE_PROFILE_CANNOT_SIGN",
                     "This evidence profile has neither a signing_key_file nor a recorder, so it "
@@ -70,15 +71,60 @@ class EvidenceProfile:
             trusted_roots=tuple(self.roots),
         )
 
-    def mirror(self) -> RecorderMirror | None:
+    @property
+    def parts(self) -> Components:
+        return self._parts
+
+    def require_reachable(self) -> None:
+        """Fail now, naming what is down, rather than at the first record of the first run."""
+
+        if self._parts.writer is not None and self.settings.require_recorder:
+            self._parts.writer.ping()
+        if self._parts.gateway is not None:
+            self._parts.gateway.runs(origin="-")
+
+    def runs_held_outside(self, run_root: Path) -> dict[str, list[str]]:
+        """Every run of this run root a recorder or a model gateway knows, and which of them."""
+
+        origin = run_origin(run_root)
+        found: dict[str, list[str]] = {}
+        if self._parts.reader is not None:
+            for run in self._parts.reader.runs(origin):
+                found.setdefault(run.run_id, []).append("recorder")
+        if self._parts.gateway is not None:
+            for seen in self._parts.gateway.runs(origin):
+                if seen.run_id is not None and seen.calls:
+                    found.setdefault(seen.run_id, []).append("model gateway")
+        return found
+
+    def unlabelled_model_calls(self, run_root: Path) -> int:
+        """Model calls the gateway passed on that name no run, so no run answers for them."""
+
+        gateway = self._parts.gateway
+        if gateway is None:
+            return 0
+        return sum(
+            entry.kind == "request" and is_generation(entry.path)
+            for origin in (None, run_origin(run_root))
+            for entry in gateway.entries(origin, None)
+        )
+
+    def mirror(self, run_root: Path | None = None) -> RecorderMirror | None:
         if self._parts.writer is None:
             return None
-        return RecorderMirror(self._parts.writer, required=self.settings.require_recorder)
+        return RecorderMirror(
+            self._parts.writer,
+            required=self.settings.require_recorder,
+            origin=None if run_root is None else run_origin(run_root),
+        )
 
     def apply(
-        self, telemetry: TelemetryStore, audit: AuditTranscriptStore
+        self,
+        telemetry: TelemetryStore,
+        audit: AuditTranscriptStore,
+        run_root: Path | None = None,
     ) -> RecorderMirror | None:
-        mirror = self.mirror()
+        mirror = self.mirror(run_root)
         if mirror is not None:
             mirror.attach(telemetry, audit)
         return mirror

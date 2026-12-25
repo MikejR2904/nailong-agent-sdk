@@ -44,6 +44,7 @@ from ...tools.artifacts import ArtifactStore, DiskDifference
 from ..retention import pruned_heads_lookup, tombstoned_handles
 from .assurance import Assurance
 from .build import Components
+from .checks_outside import before_evidence, pruned_note
 from .settings import EvidenceSettings
 
 
@@ -105,6 +106,18 @@ class EvidenceContext:
             return _entries(journal, self.run_id), None
         except ValueError as error:
             return [], str(error)
+
+    @cached_property
+    def pruned(self) -> bool:
+        """Whether nothing of the run is left here and a tombstone this verifier trusts says so."""
+
+        verifier = self.verifier
+        if verifier is None or self.telemetry.run_snapshot_sequence(self.run_id):
+            return False
+        try:
+            return bool(pruned_heads_lookup(self.run_root, verifier)(self.run_id))
+        except AgentSdkError:
+            return False
 
     def _resume_point(self) -> RunHeadCheckpoint | None:
         """The newest signed checkpoint with prefix digests, if the profile can verify one."""
@@ -294,6 +307,21 @@ def check_recorder(context: EvidenceContext) -> list[EvidenceFinding]:
         comparison = compare_with_recorder(
             context.telemetry, context.audit, context.run_id, reader, verifier
         )
+        if all(item.verdict is RecorderVerdict.NO_RECORD for item in comparison.values()) and (
+            before_evidence(context)
+        ):
+            return [
+                EvidenceFinding(
+                    check="recorder",
+                    ok=True,
+                    detail="the run says it began before evidence was kept outside, and the "
+                    "recorder holds none of it; only the local checkpoints speak for it",
+                    standing="not-applicable",
+                )
+            ]
+        pruned = pruned_note(context, comparison)
+        if pruned is not None:
+            return [EvidenceFinding(check="recorder", ok=True, detail=pruned, standing="tolerated")]
         strict = settings.require_final_attestation
         unsent = [
             store
@@ -313,6 +341,11 @@ def check_recorder(context: EvidenceContext) -> list[EvidenceFinding]:
                     if unsent
                     else ""
                 ),
+                standing="tolerated"
+                if all(item.ok for item in comparison.values())
+                and not unsent
+                and any(item.verdict is RecorderVerdict.ADVANCED for item in comparison.values())
+                else None,
             )
         ]
         attested = verify_attestations(

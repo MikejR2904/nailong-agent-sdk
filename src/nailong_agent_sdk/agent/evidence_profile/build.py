@@ -10,10 +10,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from ...foundations.errors import AgentSdkError
 from ...observability.ed25519 import Ed25519Signer
 from ...observability.keyring import KeyRing
+from ...observability.model_gateway import ModelGatewayReader
 from ...observability.recorder import RecorderClient, client_ssl_context, scoped_append_token
 from ...observability.run_checkpoints import CheckpointSink, FileCheckpointSink
 from ...observability.timestamp import Rfc3161Authority, TimestampAuthority
@@ -34,6 +36,8 @@ class Components:
     recorder_verifier: Ed25519Signer | None
     timestamper: TimestampAuthority | None
     roots: list[Certificate]
+    gateway: ModelGatewayReader | None = None
+    gateway_verifier: Ed25519Signer | None = None
 
 
 def build_components(settings: EvidenceSettings, environ: Mapping[str, str]) -> Components:
@@ -64,7 +68,19 @@ def build_components(settings: EvidenceSettings, environ: Mapping[str, str]) -> 
             "public_key_file, because only the recorder can say the run was closed."
         )
     require_own_key_valid(signer, ring)
-    return Components(signer, ring, sink, writer, reader, recorder_verifier, timestamper, roots)
+    gateway, gateway_verifier = build_gateway(settings, environ)
+    return Components(
+        signer,
+        ring,
+        sink,
+        writer,
+        reader,
+        recorder_verifier,
+        timestamper,
+        roots,
+        gateway,
+        gateway_verifier,
+    )
 
 
 def is_loopback(host: str) -> bool:
@@ -120,7 +136,7 @@ def load_ring(settings: EvidenceSettings, signer: Ed25519Signer | None) -> KeyRi
         return KeyRing.from_file(settings.keyring_file)
     if signer is not None:
         return KeyRing.of(signer)
-    if settings.recorder is None:
+    if settings.recorder is None and settings.model_gateway is None:
         raise ValueError(
             "An evidence profile needs signing_key_file or keyring_file to check host-signed "
             "evidence, or a recorder whose attestation replaces it; none is set."
@@ -139,7 +155,7 @@ def build_sink(settings: EvidenceSettings, environ: Mapping[str, str]) -> Checkp
             allow_insecure_http=witness.allow_insecure_http,
         )
     if settings.checkpoint_directory is None:
-        if settings.recorder is None:
+        if settings.recorder is None and settings.model_gateway is None:
             raise ValueError(
                 "An evidence profile needs somewhere outside the run root to keep evidence: "
                 "set checkpoint_directory, witness or a recorder."
@@ -199,6 +215,35 @@ def build_recorder(
         else None
     )
     return writer, reader
+
+
+def build_gateway(
+    settings: EvidenceSettings, environ: Mapping[str, str]
+) -> tuple[ModelGatewayReader | None, Ed25519Signer | None]:
+    gateway = settings.model_gateway
+    if gateway is None:
+        return None, None
+    parts = urlsplit(gateway.url)
+    clear = parts.scheme != "https" and not is_loopback(parts.hostname or "")
+    if clear and not gateway.allow_remote_plaintext:
+        raise ValueError(
+            f'The model gateway url "{gateway.url}" is plain http to a host that is not a loopback '
+            "address, so its token and every prompt would cross the network in clear text; use "
+            "https, tunnel the connection, or set allow_remote_plaintext."
+        )
+    token = read_secret(
+        environ, gateway.read_token_variable, gateway.read_token_file, "model gateway read"
+    )
+    if not token:
+        raise ValueError(
+            "A model gateway needs a read token: set read_token_variable or read_token_file."
+        )
+    tls = client_ssl_context(gateway.tls_ca_file) if gateway.tls_ca_file is not None else None
+    public = Path(gateway.public_key_file).read_text(encoding="utf-8").strip()
+    return (
+        ModelGatewayReader(gateway.url, read_token=token, tls=tls),
+        Ed25519Signer(public_key=public, signer_id=gateway.signer_id),
+    )
 
 
 def load_recorder_verifier(settings: EvidenceSettings) -> Ed25519Signer | None:

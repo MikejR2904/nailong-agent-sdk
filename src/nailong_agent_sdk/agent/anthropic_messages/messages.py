@@ -8,6 +8,7 @@ import asyncio
 import inspect
 import json
 import re
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -44,6 +45,7 @@ from ..provider_context import (
     stable_context,
     volatile_context,
 )
+from ..wire_log import WireExchange, wire_answered, wire_sent
 from .endpoint import AnthropicEndpoint
 from .stream import StreamAccumulator
 
@@ -51,6 +53,7 @@ _AGENT_TURN_ADAPTER: TypeAdapter[AgentTurn] = TypeAdapter(AgentTurn)
 _FENCED_JSON = re.compile(r"\A\s*```(?:json)?[ \t]*\n(.*)\n```\s*\Z", re.DOTALL)
 _TRUNCATED_STOP_REASONS = frozenset({"max_tokens", "model_context_window_exceeded"})
 DEFAULT_MAX_TOKENS = 8192
+_WIRE_TASK_LIMIT = 128
 _OWN_PARAMETERS = frozenset({"system", "stream", "stop_sequences"})
 
 
@@ -80,6 +83,18 @@ class AnthropicMessagesAgentModel(AgentModel):
         self._transport = transport or UrlLibJsonTransport()
         self._streaming_transport = streaming_transport or HttpxStreamingJsonTransport()
         self._cancellations: dict[str, ModelCancellationOutcome] = {}
+        self._wire: OrderedDict[str, str] = OrderedDict()
+
+    def wire_request_sha256(self, task_id: str) -> str | None:
+        return self._wire.get(task_id)
+
+    def _remember_wire(self, task_id: str, payload: Mapping[str, Any]) -> WireExchange:
+        exchange = wire_sent(payload)
+        self._wire[task_id] = exchange.request_sha256
+        self._wire.move_to_end(task_id)
+        while len(self._wire) > _WIRE_TASK_LIMIT:
+            self._wire.popitem(last=False)
+        return exchange
 
     async def next_turn(self, context: ModelContext) -> ModelTurnResponse:
         binding = self._require_binding(context)
@@ -88,6 +103,7 @@ class AnthropicMessagesAgentModel(AgentModel):
         timeout = self._endpoint.timeout_seconds
         url = self._endpoint.url_for("/v1/messages")
         aborts_on_cancel = isinstance(self._transport, AsyncJsonHttpTransport)
+        exchange = self._remember_wire(context.task.id, payload)
         try:
             if isinstance(self._transport, AsyncJsonHttpTransport):
                 response = await self._transport.apost_json(
@@ -104,6 +120,7 @@ class AnthropicMessagesAgentModel(AgentModel):
         except asyncio.CancelledError:
             self._cancellations[context.task.id] = self._cancellation(aborts_on_cancel)
             raise
+        wire_answered(exchange, response)
         return self._turn_response_from(response)
 
     async def stream_turn(
@@ -112,6 +129,8 @@ class AnthropicMessagesAgentModel(AgentModel):
         binding = self._require_binding(context)
         payload = {**self._payload(context, binding), "stream": True}
         accumulator = StreamAccumulator()
+        exchange = self._remember_wire(context.task.id, payload)
+        chunks: list[dict[str, Any]] = []
         try:
             async for chunk in self._streaming_transport.stream_json(
                 self._endpoint.url_for("/v1/messages"),
@@ -119,6 +138,7 @@ class AnthropicMessagesAgentModel(AgentModel):
                 payload=payload,
                 timeout_seconds=self._endpoint.timeout_seconds,
             ):
+                chunks.append(chunk)
                 for event in accumulator.consume(chunk):
                     outcome = on_delta(event)
                     if inspect.isawaitable(outcome):
@@ -126,6 +146,7 @@ class AnthropicMessagesAgentModel(AgentModel):
         except asyncio.CancelledError:
             self._cancellations[context.task.id] = self._cancellation(True)
             raise
+        wire_answered(exchange, chunks)
         result = self._turn_response_from(accumulator.finalize())
         outcome = on_delta(ModelStreamCompleted(usage=result.usage))
         if inspect.isawaitable(outcome):
@@ -481,3 +502,14 @@ def _counter(raw: Mapping[str, Any], name: str) -> int | None:
             f'Provider usage field "{name}" must be a non-negative integer when present.',
         )
     return value
+
+
+def turn_from_reply(reply: Any) -> AgentTurn:
+    """The turn a kept reply gives: a message body, or the list of a stream's events."""
+
+    if isinstance(reply, list):
+        accumulator = StreamAccumulator()
+        for chunk in reply:
+            accumulator.consume(chunk)
+        reply = accumulator.finalize()
+    return _turn_from_content(_content_blocks(reply))

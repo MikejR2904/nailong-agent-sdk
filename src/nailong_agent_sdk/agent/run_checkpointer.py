@@ -135,13 +135,18 @@ class RunHeadCheckpointer:
         if not key_path.is_file():
             _write_new_key(key_path)
         key = key_path.read_text(encoding="utf-8").strip()
-        label = sha256_hex(str(run_root.resolve()))[:16]
         return cls(
             HmacSha256Signer(key, signer_id="local-anchor"),
-            FileCheckpointSink(base / "anchors" / label),
+            FileCheckpointSink(base / "anchors" / run_origin(run_root)),
             tree_heads=True,
             signed_tombstones=True,
         )
+
+
+def run_origin(run_root: Path) -> str:
+    """The short name a run root goes by outside itself: a digest of its resolved path."""
+
+    return sha256_hex(str(run_root.resolve()))[:16]
 
 
 def _anchor_home() -> Path:

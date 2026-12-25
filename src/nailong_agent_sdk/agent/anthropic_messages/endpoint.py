@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from ...observability.trace_context import TRACEPARENT_HEADER
+from ..wire_log import gateway_labels
 
 DEFAULT_BASE_URL = "https://api.anthropic.com"
 DEFAULT_API_VERSION = "2023-06-01"
@@ -23,6 +24,7 @@ class AnthropicEndpoint:
     allow_insecure_http: bool = False
     propagate_trace_context: bool = False
     extra_headers: Mapping[str, str] = field(default_factory=dict)
+    gateway_origin: str | None = None
 
     def __post_init__(self) -> None:
         if not self.base_url.startswith(("http://", "https://")):
@@ -63,4 +65,4 @@ class AnthropicEndpoint:
         }
         if self.propagate_trace_context and trace_parent:
             headers[TRACEPARENT_HEADER] = trace_parent
-        return headers
+        return {**headers, **gateway_labels(self.gateway_origin)}

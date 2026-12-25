@@ -80,6 +80,7 @@ DEFAULTS: dict[str, Any] = {
     "editing_mode": "emacs",
     "theme": "default",
     "authorization_policy": "",
+    "evidence_profile": "",
 }
 TABLES = ("hooks", "mcp", "agents", "prices", "parameters", "variants", "keybinds")
 USER_ONLY = (
@@ -102,6 +103,7 @@ USER_ONLY = (
     "lsp_on_edit",
     "lsp",
     "authorization_policy",
+    "evidence_profile",
 )
 OTLP_PARTS = ("telemetry", "audit", "integrity")
 KNOWN = frozenset(
@@ -179,6 +181,7 @@ class CliConfig:
     editing_mode: str
     theme: str
     authorization_policy: str
+    evidence_profile: str
     max_budget_usd: float | None
     project: Path
     hooks: tuple[dict[str, Any], ...] = ()
@@ -326,6 +329,7 @@ def load_config(
         editing_mode=merged["editing_mode"],
         theme=merged["theme"],
         authorization_policy=str(merged["authorization_policy"]),
+        evidence_profile=str(merged["evidence_profile"]),
         max_budget_usd=merged.get("max_budget_usd"),
         project=project,
         hooks=tuple(merged.get("hooks", ())),

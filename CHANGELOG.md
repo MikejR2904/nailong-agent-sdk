@@ -6,6 +6,10 @@ under "Unreleased" until the first tag.
 ## Unreleased
 
 ### CLI
+- A user-only `evidence_profile` setting keeps the evidence with a recorder and a model gateway
+  outside your account. `/verify` then reports a run that was erased here but is still held there,
+  and compares the run's model calls with the gateway's. The CLI refuses to start when a service is
+  down or `base_url` goes around the gateway. Setup steps are in `docs/evidence-outside.md`.
 - A built-in wiki pack, `ic-design`: 63 linked pages on the digital IC flow with Synopsys and
   Cadence tools (RTL coding, arithmetic architectures, verification, synthesis, DFT, place and
   route, signoff, tool guides, message pages, debug playbooks, a bibliography, a verification log
@@ -40,6 +44,14 @@ under "Unreleased" until the first tag.
   hooks; `--input-format stream-json`; the init event lists the tools.
 
 ### SDK
+- `python -m nailong_agent_sdk.observability.model_gateway` runs a gateway that holds the provider
+  key and keeps its own signed ledger of model requests and replies. A new `model-calls` check
+  reports calls the run's record left out, invented or altered.
+- Recorded model turns and failed calls name every request sent for them (`wire_exchanges`),
+  including retries and fallbacks.
+- A recorder lists the runs it holds, and its entries name the run root they came from.
+- `EvidenceSettings` gains `model_gateway`, `since_utc` and `keep_local_checkpoints`;
+  `verify_local_run` takes an evidence profile.
 - The CLI's `/verify` no longer skips a run that did not end. `/verify runs` checks every recent
   run, so one whose newest records were cut off fails instead of leaving the list; a run with no
   recorded end says so, older unchecked runs are counted, and a run that left only an audit

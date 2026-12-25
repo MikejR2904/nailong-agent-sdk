@@ -47,6 +47,9 @@ from .models import (
     RecordedEntry as RecordedEntry,
 )
 from .models import (
+    RecordedRun as RecordedRun,
+)
+from .models import (
     RecorderComparison as RecorderComparison,
 )
 from .models import (

@@ -6,8 +6,8 @@
 |---|---:|---|
 | [`agent/__init__.py`](#agent__init__py---package-marker-for-agent-execution) | 3 | package marker for agent execution |
 | [`agent/anthropic_messages/__init__.py`](#agentanthropic_messages__init__py---public-surface-of-the-anthropic-messages-adapter) | 21 | public surface of the Anthropic Messages adapter |
-| [`agent/anthropic_messages/endpoint.py`](#agentanthropic_messagesendpointpy---host-owned-connection-data-for-the-anthropic-messages-api) | 66 | host-owned connection data for the Anthropic Messages API |
-| [`agent/anthropic_messages/messages.py`](#agentanthropic_messagesmessagespy---messages-api-adapter-for-the-agent-model-contract) | 431 | Messages API adapter for the agent model contract |
+| [`agent/anthropic_messages/endpoint.py`](#agentanthropic_messagesendpointpy---host-owned-connection-data-for-the-anthropic-messages-api) | 68 | host-owned connection data for the Anthropic Messages API |
+| [`agent/anthropic_messages/messages.py`](#agentanthropic_messagesmessagespy---messages-api-adapter-for-the-agent-model-contract) | 515 | Messages API adapter for the agent model contract |
 | [`agent/anthropic_messages/stream.py`](#agentanthropic_messagesstreampy---fold-messages-api-server-sent-events-into-one-response) | 154 | fold Messages API server-sent events into one response |
 | [`agent/base_agent/__init__.py`](#agentbase_agent__init__py---public-surface-of-the-baseagent-runtime-package) | 30 | public surface of the BaseAgent runtime package |
 | [`agent/base_agent/agent.py`](#agentbase_agentagentpy---the-single-task-agent-loop) | 2739 | the single-task agent loop |
@@ -16,19 +16,21 @@
 | [`agent/cost_model.py`](#agentcost_modelpy---token-prices-per-call-and-per-run-cost-and-prefix-cache-forecasting) | 261 | token prices, per-call and per-run cost, and prefix-cache forecasting |
 | [`agent/definition_digest.py`](#agentdefinition_digestpy---digests-of-an-agents-configured-identity-recorded-with-each-run) | 27 | digests of an agent's configured identity, recorded with each run |
 | [`agent/elastic_context.py`](#agentelastic_contextpy---bounded-task-text-for-exploration-and-continuation-nodes) | 105 | bounded task text for exploration and continuation nodes |
-| [`agent/evidence_profile/__init__.py`](#agentevidence_profile__init__py---package-entry-for-the-evidence-profile-re-exports-its-public-names) | 33 | package entry for the evidence profile: re-exports its public names |
-| [`agent/evidence_profile/build.py`](#agentevidence_profilebuildpy---turning-settings-into-keys-sink-clients-authority-and-roots) | 237 | turning settings into keys, sink, clients, authority and roots |
-| [`agent/evidence_profile/checks.py`](#agentevidence_profilecheckspy---the-checks-run-on-a-run-one-function-each) | 314 | the checks run on a run, one function each |
-| [`agent/evidence_profile/checks_continuity.py`](#agentevidence_profilechecks_continuitypy---evidence-checks-for-write-ahead-calls-heartbeats-sandbox-profiles-retention-minimums-and-witness-cosignatures) | 255 | evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures |
-| [`agent/evidence_profile/profile.py`](#agentevidence_profileprofilepy---the-evidence-profile-checkpointer-recorder-mirror-and-verification) | 98 | the evidence profile: checkpointer, recorder mirror and verification |
-| [`agent/evidence_profile/triage.py`](#agentevidence_profiletriagepy---group-evidence-findings-into-incidents-give-each-pass-its-standing-and-order-what-to-act-on) | 341 | group evidence findings into incidents, give each pass its standing and order what to act on |
-| [`agent/evidence_profile/settings.py`](#agentevidence_profilesettingspy---what-an-evidence-profile-is-told) | 68 | what an evidence profile is told |
+| [`agent/evidence_profile/__init__.py`](#agentevidence_profile__init__py---package-entry-for-the-evidence-profile-re-exports-its-public-names) | 55 | package entry for the evidence profile: re-exports its public names |
+| [`agent/evidence_profile/build.py`](#agentevidence_profilebuildpy---turning-settings-into-keys-sink-clients-authority-and-roots) | 282 | turning settings into keys, sink, clients, authority and roots |
+| [`agent/evidence_profile/checks.py`](#agentevidence_profilecheckspy---the-checks-run-on-a-run-one-function-each) | 1076 | the checks run on a run, one function each |
+| [`agent/evidence_profile/checks_continuity.py`](#agentevidence_profilechecks_continuitypy---evidence-checks-for-write-ahead-calls-heartbeats-sandbox-profiles-retention-minimums-and-witness-cosignatures) | 287 | evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures |
+| [`agent/evidence_profile/checks_outside.py`](#agentevidence_profilechecks_outsidepy---what-a-second-writer-changes-runs-this-machine-lost-and-model-calls-a-gateway-saw) | 142 | what a second writer changes: runs this machine lost and model calls a gateway saw |
+| [`agent/evidence_profile/profile.py`](#agentevidence_profileprofilepy---the-evidence-profile-checkpointer-recorder-mirror-and-verification) | 150 | the evidence profile: checkpointer, recorder mirror and verification |
+| [`agent/evidence_profile/triage.py`](#agentevidence_profiletriagepy---group-evidence-findings-into-incidents-give-each-pass-its-standing-and-order-what-to-act-on) | 357 | group evidence findings into incidents, give each pass its standing and order what to act on |
+| [`agent/evidence_profile/settings.py`](#agentevidence_profilesettingspy---what-an-evidence-profile-is-told) | 103 | what an evidence profile is told |
 | [`agent/graph_agent_executor.py`](#agentgraph_agent_executorpy---runs-registered-baseagent-bindings-as-graph-nodes) | 338 | runs registered BaseAgent bindings as graph nodes |
 | [`agent/model.py`](#agentmodelpy---provider-neutral-model-contract-streaming-events-and-failover) | 439 | provider-neutral model contract, streaming events and failover |
+| [`agent/model_call_comparison.py`](#agentmodel_call_comparisonpy---compare-a-runs-recorded-model-calls-with-a-gateways-own-ledger) | 244 | compare a run's recorded model calls with a gateway's own ledger |
 | [`agent/openai_compatible/__init__.py`](#agentopenai_compatible__init__py---public-surface-of-the-openai-compatible-adapters) | 42 | public surface of the OpenAI-compatible adapters |
-| [`agent/openai_compatible/chat.py`](#agentopenai_compatiblechatpy---chat-completions-adapter-for-the-agent-model-contract) | 700 | Chat Completions adapter for the agent model contract |
+| [`agent/openai_compatible/chat.py`](#agentopenai_compatiblechatpy---chat-completions-adapter-for-the-agent-model-contract) | 1124 | Chat Completions adapter for the agent model contract |
 | [`agent/openai_compatible/embeddings.py`](#agentopenai_compatibleembeddingspy---synchronous-embedding-provider-for-retrieval-indexes) | 68 | synchronous embedding provider for retrieval indexes |
-| [`agent/openai_compatible/transport.py`](#agentopenai_compatibletransportpy---json-http-transports-and-endpoint-configuration) | 538 | JSON HTTP transports and endpoint configuration |
+| [`agent/openai_compatible/transport.py`](#agentopenai_compatibletransportpy---json-http-transports-and-endpoint-configuration) | 541 | JSON HTTP transports and endpoint configuration |
 | [`agent/openai_compatible/vision.py`](#agentopenai_compatiblevisionpy---image-proposals-through-a-verified-byte-loader) | 163 | image proposals through a verified byte loader |
 | [`agent/orchestrator/__init__.py`](#agentorchestrator__init__py---public-surface-of-the-orchestrator-package) | 31 | public surface of the orchestrator package |
 | [`agent/orchestrator/models.py`](#agentorchestratormodelspy---user-owned-orchestration-policy-request-and-record-contracts) | 180 | user-owned orchestration policy, request and record contracts |
@@ -39,12 +41,13 @@
 | [`agent/retention.py`](#agentretentionpy---opt-in-pruning-of-finished-runs-with-a-hash-chained-tombstone-for-each) | 748 | opt-in pruning of finished runs with a hash-chained tombstone for each |
 | [`agent/retention_anchor.py`](#agentretention_anchorpy---anchors-of-the-tombstone-chains-head-kept-outside-the-run-root) | 179 | anchors of the tombstone chain's head, kept outside the run root |
 | [`agent/retention_inventory.py`](#agentretention_inventorypy---read-only-inventory-of-every-persistent-resource-class-under-a-run-root) | 980 | read-only inventory of every persistent resource class under a run root |
-| [`agent/run_checkpointer.py`](#agentrun_checkpointerpy---opt-in-signed-checkpoints-of-a-runs-chain-heads-taken-when-a-run-ends) | 172 | opt-in signed checkpoints of a run's chain heads, taken when a run ends |
-| [`agent/runtime.py`](#agentruntimepy---composition-root-for-the-durable-stores-around-an-agent) | 262 | composition root for the durable stores around an agent |
+| [`agent/run_checkpointer.py`](#agentrun_checkpointerpy---opt-in-signed-checkpoints-of-a-runs-chain-heads-taken-when-a-run-ends) | 183 | opt-in signed checkpoints of a run's chain heads, taken when a run ends |
+| [`agent/runtime.py`](#agentruntimepy---composition-root-for-the-durable-stores-around-an-agent) | 288 | composition root for the durable stores around an agent |
 | [`agent/task_files.py`](#agenttask_filespy---bounded-paged-listing-and-reading-of-the-files-an-agent-task-left-in-its-workspace) | 213 | bounded, paged listing and reading of the files an agent task left in its workspace |
 | [`agent/task_runner.py`](#agenttask_runnerpy---caller-driven-task-runner-model-tools-permissions-and-limits-all-come-from-the-caller) | 847 | caller-driven task runner: model, tools, permissions and limits all come from the caller |
 | [`agent/verification.py`](#agentverificationpy---host-registered-bounded-output-acceptance-gates) | 474 | host-registered, bounded output-acceptance gates |
 | [`agent/verifier_calibration.py`](#agentverifier_calibrationpy---a-signed-record-of-how-far-a-verifier-can-be-trusted-and-a-gate-that-refuses-one-without-it) | 596 | a signed record of how far a verifier can be trusted, and a gate that refuses one without it |
+| [`agent/wire_log.py`](#agentwire_logpy---what-an-adapter-really-sent-and-received-during-one-model-turn) | 77 | what an adapter really sent and received during one model turn |
 
 ---
 
@@ -68,7 +71,7 @@
 
 ### `agent/anthropic_messages/endpoint.py` - host-owned connection data for the Anthropic Messages API
 
-*66 lines · depends on: `observability/trace_context.py` · used by: `agent/anthropic_messages/__init__.py`, `agent/anthropic_messages/messages.py` · not re-exported at the package root*
+*68 lines · depends on: `observability/trace_context.py` · used by: `agent/anthropic_messages/__init__.py`, `agent/anthropic_messages/messages.py` · not re-exported at the package root*
 
 **Role in the workflow.** Holds the key, base URL, API version, timeout and any extra headers (for example a beta header), validates them when built, and produces the request headers: `x-api-key`, `anthropic-version` and `content-type`, never an `Authorization` header. The key is excluded from `repr`. A plain-HTTP URL needs `allow_insecure_http`, and `extra_headers` may not override the three headers the endpoint owns.
 
@@ -83,7 +86,7 @@
 
 ### `agent/anthropic_messages/messages.py` - Messages API adapter for the agent model contract
 
-*431 lines · depends on: `agent/anthropic_messages/endpoint.py`, `agent/anthropic_messages/stream.py`, `agent/model.py`, `agent/openai_compatible/transport.py`, `agent/provider_context.py`, `foundations/contracts.py`, `foundations/detached.py`, `foundations/errors.py` · used by: `agent/anthropic_messages/__init__.py`, tests · not re-exported at the package root*
+*515 lines · depends on: `agent/anthropic_messages/endpoint.py`, `agent/anthropic_messages/stream.py`, `agent/model.py`, `agent/openai_compatible/transport.py`, `agent/provider_context.py`, `foundations/contracts.py`, `foundations/detached.py`, `foundations/errors.py` · used by: `agent/anthropic_messages/__init__.py`, tests · not re-exported at the package root*
 
 **Role in the workflow.** `BaseAgent` passes a `ModelContext`; `_payload` builds a Messages request (the shared system instruction, the stable context and the volatile context as two user messages, declared tools as native tools) and the response is mapped to an `AgentTurn`: `tool_use` blocks become one dependency-free `tool-batch`, otherwise the text must be one JSON turn (a surrounding code fence is accepted). The assistant's content blocks are kept verbatim in the continuation and sent back with the `tool_result` blocks, so thinking blocks are returned unmodified. The first message block carries a prompt-cache marker unless turned off. `max_tokens` is required by the API and defaults to 8192; a binding parameter overrides it. Usage reports total input tokens (fresh plus cache reads plus cache writes) because the cost model expects cached tokens to be a subset of input. Streaming is supported through `stream_turn`. Not implemented: structured-output and server-side tools.
 
@@ -100,6 +103,8 @@
   - `AnthropicMessagesAgentModel._payload(self, context: ModelContext, binding: ModelBinding) -> dict[str, Any]` - Builds the request body; binding parameters are merged last so they can override `max_tokens` but cannot set `system`, `stream`, `stop_sequences` or any credential or endpoint key.
   - `AnthropicMessagesAgentModel._continuation_messages(self, continuation: ProviderContinuation) -> list[dict[str, Any]]` - Rebuilds the assistant message and the `tool_result` user message from a continuation, validating their shape.
   - `AnthropicMessagesAgentModel._turn_response_from(self, response: Mapping[str, Any]) -> ModelTurnResponse` - Maps a response to the turn, its continuation (tool turns only) and its usage.
+  - `AnthropicMessagesAgentModel.wire_request_sha256(self, task_id: str) -> str | None` - The digest of the last request body sent for a task, which the turn's record names.
+  - `AnthropicMessagesAgentModel._remember_wire(self, task_id: str, payload: Mapping[str, Any]) -> WireExchange` - Notes a request in the turn's wire log and keeps its digest by task, for the newest 128 tasks.
 - `_content_blocks(response: Mapping[str, Any]) -> list[Any]` - The response's content list; raises for an error body, a truncated stop (`max_tokens`, `model_context_window_exceeded`), a refusal, a paused turn or an empty list, each naming the stop reason.
 - `_turn_from_content(content: Sequence[Any]) -> AgentTurn` - A `tool-batch` from `tool_use` blocks, otherwise the JSON turn in the text, validated against `AgentTurn` with up to five field-path errors.
 - `_call(block: Mapping[str, Any]) -> dict[str, Any]` - One `tool_use` block as a call dict; raises when the id or name is missing or the input is not an object.
@@ -108,6 +113,7 @@
 - `_usage(response: Mapping[str, Any]) -> ProviderUsage | None` - Provider usage with input tokens summed over fresh, cache-read and cache-write tokens, cached tokens equal to cache reads, and the message id as the request id.
 - `_counter(raw: Mapping[str, Any], name: str) -> int | None` - A token counter that must be a non-negative integer when present.
 - `_reported_reasoning(content: Sequence[Any]) -> ModelReasoning | None` - The text of the response's `thinking` blocks joined, with the number of `redacted_thinking` blocks as `withheld`; an opaque marker when only redacted blocks came back; None when there are none.
+- `turn_from_reply(reply: Any) -> AgentTurn` - The turn a kept reply gives, from a message body or the list of a stream's events; the gateway comparison uses it.
 
 ---
 
@@ -344,7 +350,7 @@
 
 ### `agent/evidence_profile/__init__.py` - package entry for the evidence profile: re-exports its public names
 
-*33 lines · depends on: `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py`, `agent/evidence_profile/settings.py` · used by: `agent/runtime.py`, `developer_tools/cli.py`, tests · not re-exported at the package root*
+*55 lines · depends on: `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py`, `agent/evidence_profile/settings.py` · used by: `agent/runtime.py`, `developer_tools/cli.py`, tests · not re-exported at the package root*
 
 *Imports from `agent.evidence_profile` keep working.*
 
@@ -356,7 +362,7 @@
 
 ### `agent/evidence_profile/build.py` - turning settings into keys, sink, clients, authority and roots
 
-*237 lines · depends on: `agent/evidence_profile/settings.py`, `foundations/errors.py`, `observability/ed25519.py`, `observability/keyring.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/timestamp.py`, `observability/witness.py` · used by: `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
+*282 lines · depends on: `agent/evidence_profile/settings.py`, `foundations/errors.py`, `observability/ed25519.py`, `observability/keyring.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/timestamp.py`, `observability/witness.py` · used by: `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
 
 *Part of the `agent/evidence_profile/` package.*
 
@@ -378,11 +384,12 @@
 - `load_recorder_verifier(settings: EvidenceSettings) -> Ed25519Signer | None` - The recorder's public key, which signs its own heads and attestations.
 - `load_roots(settings: EvidenceSettings) -> list[Certificate]` - The trusted PEM roots; an unreadable one is `EVIDENCE_PROFILE_ROOT_UNREADABLE`.
 - `require_own_key_valid(signer: Ed25519Signer | None, ring: KeyRing | None) -> None` - Refuses a profile whose key ring does not accept its own signing key now.
+- `build_gateway(settings: EvidenceSettings, environ: Mapping[str, str]) -> tuple[ModelGatewayReader | None, Ed25519Signer | None]` - The reader and the verifier of a model gateway; plain http to a host that is not loopback, or a missing read token, is a `ValueError`.
 ---
 
 ### `agent/evidence_profile/checks.py` - the checks run on a run, one function each
 
-*568 lines · depends on: `agent/evidence_profile/build.py`, `agent/evidence_profile/settings.py`, `agent/retention.py`, `foundations/contracts.py`, `foundations/errors.py`, `observability/attestation.py`, `observability/audit_log.py`, `observability/clock_check.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py`, `observability/transparency.py` · used by: `agent/evidence_profile/__init__.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
+*1076 lines · depends on: `agent/evidence_profile/build.py`, `agent/evidence_profile/settings.py`, `agent/retention.py`, `foundations/contracts.py`, `foundations/errors.py`, `observability/attestation.py`, `observability/audit_log.py`, `observability/clock_check.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py`, `observability/transparency.py` · used by: `agent/evidence_profile/__init__.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
 
 *Part of the `agent/evidence_profile/` package.*
 
@@ -400,6 +407,7 @@
   - `EvidenceContext.scan(self) -> LedgerScan` *(cached property)* - Both ledgers read and verified once; every check that needs them reads this. Built from a signed checkpoint's prefix digests when `resume_from_checkpoint` allows and one verifies.
   - `EvidenceContext.journal_entries(self) -> tuple[list[Any], str | None]` *(cached property)* - The run's journaled calls, read once for every check that needs them, and why they could not be read if they could not.
   - `EvidenceContext._resume_point(self) -> RunHeadCheckpoint | None` - The newest signed checkpoint with prefix digests, if the profile can verify one.
+  - `EvidenceContext.pruned(self) -> bool` *(property)* - Whether nothing of the run is left here and a tombstone this verifier trusts names it.
 - `check_ledger_chains(context: EvidenceContext) -> list[EvidenceFinding]` - Findings `telemetry-chain` and `audit-chain`.
 - `check_host_signed(context: EvidenceContext) -> list[EvidenceFinding]` - Findings `run-heads`, `signed-tombstones`, `timestamps`, `terminal-link` and `tree-heads:<ledger>`; with no host key, one finding saying the recorder's attestation is the evidence.
 - `_tombstone_finding(checked: Any) -> EvidenceFinding` - A pruned run with no verified tombstone signature fails.
@@ -425,7 +433,7 @@
 
 ### `agent/evidence_profile/checks_continuity.py` - evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures
 
-*255 lines · depends on: `agent/continuity.py`, `agent/evidence_profile/checks.py`, `observability/cosigning.py`, `observability/keyring.py`, `observability/sinks.py`, `observability/transparency.py`, `tools/sandbox_profile.py` · used by: `agent/evidence_profile/profile.py` · not re-exported*
+*287 lines · depends on: `agent/continuity.py`, `agent/evidence_profile/checks.py`, `observability/cosigning.py`, `observability/keyring.py`, `observability/sinks.py`, `observability/transparency.py`, `tools/sandbox_profile.py` · used by: `agent/evidence_profile/profile.py` · not re-exported*
 
 *Part of the `agent/evidence_profile/` package.*
 
@@ -445,9 +453,24 @@
 - `check_retention_minimum(context: EvidenceContext) -> list[EvidenceFinding]` - Reports a tombstone for a run pruned sooner than the minimum.
 - `check_cosignatures(context: EvidenceContext) -> list[EvidenceFinding]` - Checks witness cosignatures of each ledger against the ledger as it is now.
 
+### `agent/evidence_profile/checks_outside.py` - what a second writer changes: runs this machine lost and model calls a gateway saw
+
+*142 lines · depends on: `agent/evidence_profile/checks.py`, `agent/model_call_comparison.py`, `agent/model_replay.py`, `agent/retention.py`, `agent/run_checkpointer.py`, `foundations/errors.py`, `observability/model_gateway/__init__.py`, `observability/recorder/models.py` · used by: `agent/evidence_profile/checks.py`, `agent/evidence_profile/checks_continuity.py` · not re-exported at the package root*
+
+**Role in the workflow.** The recorder check asks this file whether a run that is gone here was removed by retention or began before evidence was kept outside; the `model-calls` check compares the run's recorded calls with the gateway's ledger.
+
+**Contents**
+
+- `before_evidence(context: EvidenceContext) -> bool` - Whether the run's first event is older than the settings' `since_utc`. The time is the run's own claim, so the finding says so.
+- `pruned_note(context: EvidenceContext, held: dict[str, RecorderComparison]) -> str | None` - The sentence for a run removed by retention, given only when a trusted tombstone names exactly the records the recorder holds; it says that this machine's key can sign such a tombstone.
+- `check_model_calls(context: EvidenceContext) -> list[EvidenceFinding]` - The `model-calls` finding: fails on a call left out, invented or altered, on a gateway that cannot be read and on a gateway ledger that does not verify; tolerated when the reply text could not be compared.
+- `_ended(context: EvidenceContext) -> bool` - Whether the run has a recorded end; without one a call left out may be one in progress.
+
+---
+
 ### `agent/evidence_profile/profile.py` - the evidence profile: checkpointer, recorder mirror and verification
 
-*98 lines · depends on: `agent/evidence_profile/build.py`, `agent/evidence_profile/checks.py`, `agent/evidence_profile/settings.py`, `agent/run_checkpointer.py`, `agent/runtime.py`, `foundations/errors.py`, `observability/audit_log.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py`, `observability/timestamp.py` · used by: `agent/evidence_profile/__init__.py` · not re-exported at the package root*
+*150 lines · depends on: `agent/evidence_profile/build.py`, `agent/evidence_profile/checks.py`, `agent/evidence_profile/settings.py`, `agent/run_checkpointer.py`, `agent/runtime.py`, `foundations/errors.py`, `observability/audit_log.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py`, `observability/timestamp.py` · used by: `agent/evidence_profile/__init__.py` · not re-exported at the package root*
 
 *Part of the `agent/evidence_profile/` package.*
 
@@ -465,6 +488,10 @@
   - `EvidenceProfile.apply(self, telemetry, audit) -> RecorderMirror | None` - Attaches the mirror to both ledgers.
   - `EvidenceProfile.verify(self, services: AgentRuntimeServices, run_id: str) -> EvidenceReport` - `verify_stores` over a runtime's stores.
   - `EvidenceProfile.verify_stores(self, run_root, telemetry, audit, run_id) -> EvidenceReport` - Runs every check in `CHECKS` and collects the findings.
+  - `EvidenceProfile.parts(self) -> Components` *(property)* - The built components, which the local check reads its reader and verifiers from.
+  - `EvidenceProfile.require_reachable(self) -> None` - Pings a required recorder and asks the gateway for its runs, so a service that is down is named before the first run.
+  - `EvidenceProfile.runs_held_outside(self, run_root: Path) -> dict[str, list[str]]` - Every run of a run root that the recorder or the gateway knows, and which of them; a run missing here but named by them was lost or erased.
+  - `EvidenceProfile.unlabelled_model_calls(self, run_root: Path) -> int` - How many generation calls the gateway passed on that name no run, for which no record can answer.
 ---
 
 ### `agent/evidence_profile/assurance.py` - say where a verified run's checkpoints are kept and what that cannot catch
@@ -491,7 +518,7 @@
 
 ### `agent/evidence_profile/triage.py` - group evidence findings into incidents, give each pass its standing and order what to act on
 
-*341 lines · depends on: `agent/evidence_profile/checks.py`, `foundations/contracts.py` · used by: `agent/evidence_profile/__init__.py`, `developer_tools/cli.py` · re-exported from `agent/evidence_profile`*
+*357 lines · depends on: `agent/evidence_profile/checks.py`, `foundations/contracts.py` · used by: `agent/evidence_profile/__init__.py`, `developer_tools/cli.py` · re-exported from `agent/evidence_profile`*
 
 *Part of the `agent/evidence_profile/` package.*
 
@@ -528,7 +555,7 @@
 
 ### `agent/evidence_profile/settings.py` - what an evidence profile is told
 
-*70 lines · depends on: `foundations/contracts.py`, `foundations/errors.py` · used by: `agent/evidence_profile/__init__.py`, `agent/evidence_profile/build.py`, `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
+*103 lines · depends on: `foundations/contracts.py`, `foundations/errors.py` · used by: `agent/evidence_profile/__init__.py`, `agent/evidence_profile/build.py`, `agent/evidence_profile/checks.py`, `agent/evidence_profile/profile.py` · not re-exported at the package root*
 
 *Part of the `agent/evidence_profile/` package.*
 
@@ -542,6 +569,7 @@
 - **class `RecorderSettings`** *(pydantic model; bases: StrictModel)* - A recorder: `host`, `port`, tokens from `append_token_file` / `read_token_file` (kept out of the environment) or the named variables, `scoped_append`, the recorder's `public_key_file` and `signer_id`, TLS (`tls_ca_file`, `tls_client_certificate_file`, `tls_client_key_file`, `tls_server_hostname`, which lifts the plaintext refusal for a remote host) and `allow_remote_plaintext`.
 - **class `EvidenceSettings`** *(pydantic model; bases: StrictModel)* - The profile: `signing_key_file`, `keyring_file`, `signer_id`, `checkpoint_directory` or `witness`, `recorder`, `timestamp_authority_url`, `trusted_roots`, `require_recorder` (default True), `require_timestamps`, `require_final_attestation` (the recorder must have received the host's closing seal, and a ledger holding records the recorder never got fails), `require_ordered_time`, `max_receipt_delay_seconds` and `clock_skew_tolerance_seconds`. With no `signing_key_file` and no checkpoint directory, the recorder's signed attestation is the evidence and no key on the host is trusted.
   - `EvidenceSettings.load(cls, path: Path) -> EvidenceSettings` - Reads the JSON; failure is `EVIDENCE_PROFILE_UNREADABLE`.
+- **class `ModelGatewaySettings`** *(pydantic model; bases: StrictModel)* - A model gateway: `url`, the read token's file or variable, the gateway's `public_key_file` and `signer_id`, `tls_ca_file`, `allow_remote_plaintext`, and `check_answers` (compare the stored turn with the reply the gateway kept).
 ---
 
 ### `agent/graph_agent_executor.py` - runs registered BaseAgent bindings as graph nodes
@@ -636,9 +664,34 @@
 
 ---
 
+### `agent/model_call_comparison.py` - compare a run's recorded model calls with a gateway's own ledger
+
+*244 lines · depends on: `agent/anthropic_messages/messages.py`, `agent/model_recording.py`, `agent/openai_compatible/chat.py`, `foundations/contracts.py`, `foundations/errors.py`, `foundations/hashing.py`, `observability/model_gateway/__init__.py` · used by: `agent/evidence_profile/checks_outside.py` · not re-exported at the package root*
+
+**Role in the workflow.** Calls are matched by request digest, each used once, then by reply digest. Where the gateway kept bodies, the stored turn must also follow from the reply it kept, so a forged answer with correct digests is found.
+
+**Contents**
+
+- **class `ModelCallComparison`** *(pydantic model; bases: StrictModel)* - The counts and the named calls: matched, left out, invented, altered, failed calls that never arrived, calls recorded as failed that were answered, and reply texts that could not be compared.
+  - `ModelCallComparison.ok(self) -> bool` *(property)* - True when nothing was left out, invented or altered.
+  - `ModelCallComparison.complete(self) -> bool` *(property)* - True when `ok` and every reply text was compared.
+  - `ModelCallComparison.detail(self) -> str` *(property)* - The result as a sentence that names up to five calls of each kind.
+- **class `_Claim`** *(dataclass)* - One request the run says it sent, with the turn it belongs to.
+  - `_Claim.label(self) -> str` *(property)* - The turn and the start of the request digest.
+- **class `_Seen`** *(dataclass)* - One request the gateway passed on and how it ended.
+  - `_Seen.label(self) -> str` *(property)* - The call number, time, end and start of the request digest.
+  - `_Seen.answered(self) -> bool` *(property)* - Whether the provider answered in full.
+- `compare_model_calls(run_id: str, envelopes: Sequence[ModelTurnEnvelope], failures: Sequence[ModelCallFailure], entries: Sequence[GatewayEntry], *, run_root: Path, body: Body, check_answers: bool=True) -> ModelCallComparison` - Matches the claims of the turns and failures with the gateway's calls and sorts what is left over.
+- `_claims(envelopes: Sequence[ModelTurnEnvelope], failures: Sequence[ModelCallFailure]) -> tuple[list[_Claim], list[str]]` - Every request the turns and failures name; a turn that names no answered request counts as invented.
+- `_seen(entries: Sequence[GatewayEntry]) -> list[_Seen]` - The generation calls in a gateway ledger, with their replies.
+- `_take(waiting: list[_Seen], claim: _Claim, *, exact: bool) -> _Seen | None` - Removes and returns the gateway call that fits a claim, or None.
+- `_content(envelope: ModelTurnEnvelope, seen: _Seen, store: ModelTurnStore, body: Body) -> bool | None` - Whether the stored turn is one the kept reply gives; None when the turn is redacted or a body is missing.
+
+---
+
 ### `agent/model_recording.py` - record each model turn so a run can be served back from its record
 
-*464 lines · depends on: `agent/model.py`, `foundations/atomic_io.py`, `foundations/contracts.py`, `foundations/hashing.py` · used by: `agent/model_replay.py`, `agent/task_runner.py`, `developer_tools/model_record.py` · not re-exported at the package root*
+*752 lines · depends on: `agent/model.py`, `foundations/atomic_io.py`, `foundations/contracts.py`, `foundations/hashing.py` · used by: `agent/model_replay.py`, `agent/task_runner.py`, `developer_tools/model_record.py` · not re-exported at the package root*
 
 **Role in the workflow.** A counterfactual replay needs what the model was shown and what it answered. With `record_model_turns` set, every turn leaves an envelope in the ledger and its request and response in a content-addressed store, so the ledger stays small and a body can be removed by retention without breaking the chain of digests.
 
@@ -777,7 +830,7 @@
 
 ### `agent/openai_compatible/chat.py` - Chat Completions adapter for the agent model contract
 
-*1012 lines · depends on: `agent/cost_model.py`, `agent/model.py`, `agent/openai_compatible/transport.py`, `agent/provider_context.py`, `foundations/contracts.py`, `foundations/detached.py`, `foundations/errors.py`, `foundations/hashing.py` · used by: `agent/openai_compatible/__init__.py`, `agent/openai_compatible/vision.py`, tests · re-exported at the package root: 2 name(s)*
+*1124 lines · depends on: `agent/cost_model.py`, `agent/model.py`, `agent/openai_compatible/transport.py`, `agent/provider_context.py`, `foundations/contracts.py`, `foundations/detached.py`, `foundations/errors.py`, `foundations/hashing.py` · used by: `agent/openai_compatible/__init__.py`, `agent/openai_compatible/vision.py`, tests · re-exported at the package root: 2 name(s)*
 
 **Role in the workflow.** `BaseAgent` passes a `ModelContext`; `_chat_payload` builds a three-message request (system, stable task context, volatile per-turn context; the content comes from `agent/provider_context.py`, shared with the Anthropic adapter), the transport posts it off the event loop, and the response is mapped to an `AgentTurn`: tool calls become one dependency-free `tool-batch`, otherwise the content must be a JSON `AgentTurn`.
 
@@ -838,6 +891,8 @@
 *Module-level names:* `_AGENT_TURN_ADAPTER`
 - `_stable_content(stable: Mapping[str, Any], images: Sequence[Mapping[str, str]]) -> Any` - The stable prompt block as one string for providers without cache markers.
 - `_reported_reasoning(message: Mapping[str, Any], usage: ProviderUsage | None) -> ModelReasoning | None` - What the provider reported as reasoning in a response message: the first of `reasoning_content` and `reasoning`, else the text and summaries of `reasoning_details`, plus the tagged `think`, `thinking` or `reasoning` blocks in the answer; when it counted reasoning tokens and returned no text, an opaque marker with the count; None otherwise.
+- `turns_from_reply(reply: Any) -> list[AgentTurn]` - The turns a kept reply can give, one for each way the adapter may have read it (native or prompted tool calls, plain text accepted or not).
+- `_plain_answer(text: str) -> dict[str, Any]` - Plain text as the starter's answer body.
 
 ---
 
@@ -857,7 +912,7 @@
 
 ### `agent/openai_compatible/transport.py` - JSON HTTP transports and endpoint configuration
 
-*538 lines · depends on: `foundations/errors.py`, `observability/trace_context.py` · used by: `agent/anthropic_messages/messages.py`, `agent/openai_compatible/__init__.py`, `agent/openai_compatible/chat.py`, `agent/openai_compatible/embeddings.py`, `agent/openai_compatible/vision.py`, tests · re-exported at the package root: 8 name(s)*
+*541 lines · depends on: `foundations/errors.py`, `observability/trace_context.py` · used by: `agent/anthropic_messages/messages.py`, `agent/openai_compatible/__init__.py`, `agent/openai_compatible/chat.py`, `agent/openai_compatible/embeddings.py`, `agent/openai_compatible/vision.py`, tests · re-exported at the package root: 8 name(s)*
 
 **Role in the workflow.** Chat, embedding, vision and semantic adapters call `post_json`; streaming calls `stream_json`. HTTP failures are classified by `_http_status_error` into transient (429, 500, 502, 503, 504, 529, retryable by the failover model) or terminal, with a likely-cause hint per status.
 
@@ -1309,7 +1364,7 @@
 
 ### `agent/run_checkpointer.py` - opt-in signed checkpoints of a run's chain heads, taken when a run ends
 
-*176 lines · depends on: `agent/retention.py`, `foundations/errors.py`, `observability/audit_log.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py` · used by: `agent/runtime.py`, `mcp/security.py`, `mcp/server.py` · re-exported at the package root: 1 name(s)*
+*183 lines · depends on: `agent/retention.py`, `foundations/errors.py`, `observability/audit_log.py`, `observability/run_checkpoints.py`, `observability/telemetry_store.py` · used by: `agent/runtime.py`, `mcp/security.py`, `mcp/server.py` · re-exported at the package root: 1 name(s)*
 
 **Role in the workflow.** A host that wants every run's chain heads recorded outside the run root builds a `RunHeadCheckpointer` and gives it to `AgentRuntimeServices`; `AgentTaskRunner.run` and `GraphAgentExecutor.execute` then call `checkpoint_after_run` when a run ends. Nothing is signed unless a checkpointer is given: there is no default key and no default destination.
 
@@ -1329,6 +1384,7 @@
 - `_anchor_home() -> Path` - `NAILONG_ANCHOR_HOME` when set, else `~/.nailong-agent-sdk`. · *Called by:* `agent/run_checkpointer.py::RunHeadCheckpointer.local`
 - `_write_new_key(path: Path) -> None` - Creates the key file exclusively with a random 32-byte hex value; an existing file is left as it is, so two processes opening at once share one key. · *Called by:* `agent/run_checkpointer.py::RunHeadCheckpointer.local`
 - `resolve_checkpointer(value: RunHeadCheckpointer | None | _LocalAnchor, run_root: Path) -> RunHeadCheckpointer | None` - Passes a checkpointer or `None` through and turns `LOCAL_ANCHOR` into `RunHeadCheckpointer.local(run_root)`. If the anchor home cannot be used it logs the run root, the exception type and message and the variable to set, and returns `None`: the run is then tamper-evident only. · *Called by:* `agent/runtime.py::AgentRuntimeServices.open`, `mcp/server.py::create_mcp_server`
+- `run_origin(run_root: Path) -> str` - The short name of a run root: 16 hex digits of the hash of its resolved path. Recorder entries and gateway calls carry it.
 
 ---
 
@@ -1351,7 +1407,7 @@
 
 ### `agent/runtime.py` - composition root for the durable stores around an agent
 
-*269 lines · depends on: `agent/base_agent/__init__.py`, `agent/cost_model.py`, `agent/evidence_profile/__init__.py`, `agent/model.py`, `agent/retention.py`, `agent/run_checkpointer.py`, `agent/verification.py`, `foundations/contracts.py`, `foundations/errors.py`, `foundations/logging.py`, `memory/context_projection.py`, `memory/episode_store.py`, `observability/audit_log.py`, `observability/profiler.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `state/project_state_models.py`, `state/project_state_store.py`, `tools/artifact_anchor.py`, `tools/artifacts.py`, `tools/tools.py` · used by: `__init__.py`, `agent/evidence_profile/profile.py`, `agent/graph_agent_executor.py`, `agent/orchestrator/orchestrator.py`, `agent/periodic_checkpoints.py`, `agent/task_runner.py`, `integrations/langgraph.py`, `mcp/server.py`, `starter/agent.py`, tests · re-exported at the package root: 1 name(s)*
+*288 lines · depends on: `agent/base_agent/__init__.py`, `agent/cost_model.py`, `agent/evidence_profile/__init__.py`, `agent/model.py`, `agent/retention.py`, `agent/run_checkpointer.py`, `agent/verification.py`, `foundations/contracts.py`, `foundations/errors.py`, `foundations/logging.py`, `memory/context_projection.py`, `memory/episode_store.py`, `observability/audit_log.py`, `observability/profiler.py`, `observability/recorder/__init__.py`, `observability/run_checkpoints.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `state/project_state_models.py`, `state/project_state_store.py`, `tools/artifact_anchor.py`, `tools/artifacts.py`, `tools/tools.py` · used by: `__init__.py`, `agent/evidence_profile/profile.py`, `agent/graph_agent_executor.py`, `agent/orchestrator/orchestrator.py`, `agent/periodic_checkpoints.py`, `agent/task_runner.py`, `integrations/langgraph.py`, `mcp/server.py`, `starter/agent.py`, tests · re-exported at the package root: 1 name(s)*
 
 **Role in the workflow.** `AgentRuntimeServices.open(run_root)` creates the stores once; `create_agent` builds a `BaseAgent` bound to them. The model and tool executor stay host choices.
 
@@ -1567,6 +1623,25 @@
 - `_agreement(gold: Sequence[GoldItem], raters: Sequence[str], units: Sequence[Sequence[str | None]], interval: tuple[float, float] | None) -> AgreementReport` - The agreement statistics of the labelled items.
 - `_retest(outcomes: Sequence[VerifierOutcome]) -> float | None` - Alpha between the runs of the same items; None when no item was run twice.
 - `_age_days(record: VerifierCalibration, at: datetime) -> float | None` - Days between the record's date and a moment; None when the date is not a timestamp.
+
+---
+
+---
+
+### `agent/wire_log.py` - what an adapter really sent and received during one model turn
+
+*77 lines · depends on: `foundations/contracts.py`, `foundations/hashing.py`, `observability/model_gateway/protocol.py` · used by: `agent/anthropic_messages/endpoint.py`, `agent/anthropic_messages/messages.py`, `agent/model_recording.py`, `agent/openai_compatible/chat.py`, `agent/openai_compatible/transport.py` · not re-exported at the package root*
+
+**Role in the workflow.** `RecordingModel` opens a log for each call; the adapters add every request before it is sent, so retries, repeated requests and fallbacks are all in the record.
+
+**Contents**
+
+- **class `WireExchange`** *(pydantic model; bases: StrictModel)* - A request digest and the digest of the reply, None when no reply was read in full.
+- **class `WireLog`** *(dataclass)* - The run and its exchanges during one turn.
+- `wire_log(run_id: str) -> Iterator[WireLog]` - Opens a log for the calls made inside the block.
+- `wire_sent(payload: Mapping[str, Any]) -> WireExchange` - Notes a request about to be sent and returns its exchange.
+- `wire_answered(exchange: WireExchange, response: Any) -> None` - Stores the digest of a reply that was read in full.
+- `gateway_labels(origin: str | None) -> dict[str, str]` - The origin and run headers for a model gateway; empty without a gateway origin.
 
 ---
 

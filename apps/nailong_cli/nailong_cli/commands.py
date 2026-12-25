@@ -238,7 +238,7 @@ def _verify(state: ReplState, arguments: list[str]) -> bool:
     )
     if state.parts.forge is not None:
         state.console.line(f"  forge: {state.parts.forge.verify()}")
-    verify_runs(state.console, state.agent.services, arguments)
+    verify_runs(state.console, state.agent.services, arguments, state.parts.evidence)
     return True
 
 

@@ -24,6 +24,7 @@ from nailong_agent_sdk.tools.sandbox_models import DockerSandboxOptions
 from . import credentials
 from .approvals import NOT_SANDBOXED
 from .config import CliConfig
+from .evidence import gateway_origin
 from .network import host_of, is_loopback, is_private_host
 
 EFFORT_LEVELS = ("low", "medium", "high")
@@ -87,6 +88,8 @@ def build_model(config: CliConfig, environ: Mapping[str, str]) -> ModelSetup:
             model=config.model,
             timeout_seconds=config.timeout_seconds,
             parameters=dict(config.parameters) or None,
+            allow_insecure_http=is_loopback(host_of(config.base_url or "")),
+            gateway_origin=gateway_origin(config, config.base_url),
             **options,
         )
     base_url = OPENAI_COMPATIBLE_BASE_URLS.get(config.base_url or "", config.base_url)
@@ -101,6 +104,7 @@ def build_model(config: CliConfig, environ: Mapping[str, str]) -> ModelSetup:
         allow_insecure_http=config.allow_insecure_http or is_loopback(host_of(str(base_url))),
         parameters=parameters or None,
         tool_mode=config.tool_mode,
+        gateway_origin=gateway_origin(config, str(base_url)),
     )
 
 
