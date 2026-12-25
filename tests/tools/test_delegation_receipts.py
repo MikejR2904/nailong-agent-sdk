@@ -21,7 +21,7 @@ from tests.support.agents import arun, definition, task
 from tests.support.chat_provider import ScriptedChatTransport, final_chat, tool_chat
 from tests.support.developer_tool_runs import cli
 
-NOW = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
+NOW = datetime.now(UTC).replace(microsecond=0)
 LATER = (NOW + timedelta(days=30)).isoformat()
 ROOT_KEY = Ed25519Signer.generate("org-a-root")
 AGENT_KEY = Ed25519Signer.generate("audit-agent")

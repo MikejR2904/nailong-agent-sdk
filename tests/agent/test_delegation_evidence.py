@@ -13,7 +13,6 @@ from tests.support.chat_provider import ScriptedChatTransport, final_chat
 from tests.tools.test_delegation_receipts import (
     AGENT,
     AGENT_KEY,
-    NOW,
     RING,
     ROOT_KEY,
     agent_chain,
@@ -98,7 +97,7 @@ def test_a_call_outside_the_last_receipt_is_found_from_the_journal_alone(tmp_pat
     )
     finding = verify(evidence, services)["delegation-chain"]
     assert not finding.ok and 'path "out/a.txt" is outside' in finding.detail
-    assert ROOT_KEY.signer_id == "org-a-root" and NOW.year == 2026
+    assert ROOT_KEY.signer_id == "org-a-root"
 
 
 def test_a_run_with_no_delegation_has_no_delegation_finding(tmp_path):
