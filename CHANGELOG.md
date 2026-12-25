@@ -40,6 +40,24 @@ under "Unreleased" until the first tag.
   hooks; `--input-format stream-json`; the init event lists the tools.
 
 ### SDK
+- The CLI's `/verify` no longer skips a run that did not end. `/verify runs` checks every recent
+  run, so one whose newest records were cut off fails instead of leaving the list; a run with no
+  recorded end says so, older unchecked runs are counted, and a run that left only an audit
+  transcript is named (`AuditTranscriptStore.run_ids`).
+- A run can be checkpointed as soon as it has records and then at an interval
+  (`Agent(checkpoint_interval_seconds=...)`; `TaskRunOptions` now takes the first one at the start
+  too). The CLI does so every 60 s (`checkpoint_interval_seconds`, user file only; 0 turns it off).
+- `deliverables` compares only the files the run itself wrote last. Before this, one edited file
+  failed every run that shared the project's artifact store. A file a later run rewrote is counted
+  as superseded and left to that run.
+- An error while closing a run's records no longer replaces the run's result. It is recorded as
+  `run.recording-failed` and fails the new `recording-complete` check, as do beats that could not
+  be written.
+- `assurance` says `witnessed` only when a recorder's or witness's copy was compared with the run
+  and agreed, and `unknown` for a sink that does not declare who holds it (`custody`). Before this
+  it went by configuration alone.
+- A telemetry chain whose events name another run is broken (`wrong-run`).
+- Groq keys (`gsk_`) and `AccountKey=` values are redacted.
 - Every run path now keeps the same records. `AgentRuntimeServices.create_agent` records model
   turns, failed calls, write-ahead intents and heartbeats by default, so the starter `Agent` (and
   with it the CLI), the graph executor and the LangGraph node record what the task runner did;

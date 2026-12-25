@@ -16,7 +16,7 @@ from ...observability.run_checkpoints import CheckpointSigner
 from ...observability.telemetry_store import TelemetryStore
 from ...observability.timestamp import TimestampAuthority
 from ..run_checkpointer import RunHeadCheckpointer
-from .assurance import assurance_of
+from .assurance import assurance_from
 from .build import build_components
 from .checks import CHECKS, EvidenceContext, EvidenceReport
 from .checks_continuity import CONTINUITY_CHECKS
@@ -100,10 +100,5 @@ class EvidenceProfile:
             finding for check in (*CHECKS, *CONTINUITY_CHECKS) for finding in check(context)
         ]
         parts = self._parts
-        assurance = assurance_of(
-            parts.sink,
-            parts.signer,
-            recorder_readable=parts.reader is not None,
-            timestamped=parts.timestamper is not None and bool(parts.roots),
-        )
+        assurance = assurance_from(findings, parts.sink, parts.signer or self.verifier)
         return EvidenceReport(run_id=run_id, findings=findings, assurance=assurance)

@@ -39,7 +39,7 @@ def test_verify_runs_checks_each_recent_run(project, home):
 
 def test_verify_with_no_run_yet_says_so(project, home):
     out = session(project, home, "/verify\n/exit\n")
-    assert "no finished run to check yet." in out
+    assert "no run to check yet." in out
 
 
 def erase_run_but_keep_its_checkpoints(project):
@@ -62,6 +62,73 @@ def test_verify_names_a_run_whose_record_was_erased_but_whose_checkpoint_remains
     out = session(project, home, "/verify runs\n/exit\n")
     assert f"run {run_id}: has a checkpoint but its record is gone" in out
     assert "was truncated after it was checkpointed" in out
+
+
+def database_of(project):
+    import sqlite3
+
+    path = project / ".nailong" / "workspace" / ".agent-telemetry" / "telemetry.sqlite3"
+    return sqlite3.connect(path)
+
+
+def cut_newest_events(project, position, count):
+    database = database_of(project)
+    runs = [
+        row[0]
+        for row in database.execute(
+            "SELECT run_id FROM events GROUP BY run_id ORDER BY MIN(rowid) ASC"
+        )
+    ]
+    run_id = runs[position]
+    database.execute(
+        "DELETE FROM events WHERE run_id = ? AND sequence > "
+        "(SELECT MAX(sequence) FROM events WHERE run_id = ?) - ?",
+        (run_id, run_id, count),
+    )
+    database.commit()
+    database.close()
+    return run_id
+
+
+def test_verify_runs_fails_a_run_whose_ending_was_cut_off(project, home):
+    session(project, home, "One\nTwo\n/exit\n", final("a"), final("b"))
+    run_id = cut_newest_events(project, 0, 6)
+    out = session(project, home, "/verify runs\n/exit\n")
+    assert f"run {run_id} (no end recorded" in out and "FAILED" in out
+    assert "was truncated after it was checkpointed" in out
+    assert "1 of 2 recent run(s) passed." in out
+
+
+def test_plain_verify_names_an_earlier_run_with_no_recorded_end(project, home):
+    session(project, home, "One\nTwo\n/exit\n", final("a"), final("b"))
+    run_id = cut_newest_events(project, 0, 6)
+    out = session(project, home, "/verify\n/exit\n")
+    assert "1 other run(s) were not checked; /verify runs checks the recent ones." in out
+    assert f"run {run_id} (no end recorded" in out
+
+
+def test_verify_names_a_run_whose_events_and_checkpoints_are_gone_but_not_its_transcript(
+    project, home
+):
+    session(project, home, "Say hi\n/exit\n", final())
+    database = database_of(project)
+    run_id = database.execute("SELECT run_id FROM events LIMIT 1").fetchone()[0]
+    database.execute("DELETE FROM events")
+    database.commit()
+    database.close()
+    for path in anchors(run_id):
+        path.unlink()
+    out = session(project, home, "/verify runs\n/exit\n")
+    assert f"run {run_id}: has an audit transcript but its events are gone" in out
+
+
+def anchors(run_id):
+    import os
+    from pathlib import Path
+
+    found = list(Path(os.environ["NAILONG_ANCHOR_HOME"]).rglob(f"{run_id}*.checkpoints.jsonl"))
+    assert found
+    return found
 
 
 def test_verify_says_what_the_local_checkpoints_cannot_catch(project, home):

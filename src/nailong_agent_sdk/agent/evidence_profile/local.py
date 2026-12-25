@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from ...foundations.errors import AgentSdkError
 from ...observability.run_checkpoints import CheckpointSigner
-from .assurance import Assurance, assurance_of
+from .assurance import Assurance, assurance_from, assurance_of
 from .build import Components
 from .checks import CHECKS, EvidenceContext, EvidenceReport
 from .checks_continuity import CONTINUITY_CHECKS
@@ -44,7 +44,10 @@ def verify_local_run(services: AgentRuntimeServices, run_id: str) -> EvidenceRep
             "can be checked against.",
             {"run_root": str(services.run_root)},
         )
-    recorded = services.telemetry.run_snapshot_sequence(run_id) > 0
+    recorded = (
+        services.telemetry.run_snapshot_sequence(run_id) > 0
+        or services.audit_logs.snapshot_sequence(run_id) > 0
+    )
     if not recorded and not checkpointer.sink.read_all(run_id):
         raise AgentSdkError(
             "RUN_NOT_FOUND",
@@ -71,4 +74,5 @@ def verify_local_run(services: AgentRuntimeServices, run_id: str) -> EvidenceRep
         local_verifier=checkpointer.verifier or checkpointer.signer,
     )
     findings = [finding for check in (*CHECKS, *CONTINUITY_CHECKS) for finding in check(context)]
-    return EvidenceReport(run_id=run_id, findings=findings, assurance=local_assurance(services))
+    assurance = assurance_from(findings, checkpointer.sink, checkpointer.signer)
+    return EvidenceReport(run_id=run_id, findings=findings, assurance=assurance)

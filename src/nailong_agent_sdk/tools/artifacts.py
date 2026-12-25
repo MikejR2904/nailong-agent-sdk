@@ -11,7 +11,9 @@ import re
 import sys
 import threading
 import uuid
+from collections.abc import Collection
 from contextvars import ContextVar
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -35,11 +37,23 @@ _OCCURRENCE_ID = re.compile(r"occ-[0-9a-f]{32}")
 _TAIL_CHUNK_BYTES = 4_096
 _INDEX_MARKER = ".indexed"
 _WRITE_LOG = "writes.jsonl"
-WRITTEN_STORES: ContextVar[dict[Path, Path] | None] = ContextVar("written_stores", default=None)
 _WRITE_LOCK = ".write.lock"
 MAX_LISTED_PATHS = 200
 DELETED_KIND = "deleted"
 _TAILS: dict[str, tuple[int, int, str | None]] = {}
+
+
+@dataclass
+class WrittenStore:
+    """The writes one run made to one store, by their place in the store's write order."""
+
+    files_root: Path
+    sequences: list[int] = field(default_factory=list)
+
+
+WRITTEN_STORES: ContextVar[dict[Path, WrittenStore] | None] = ContextVar(
+    "written_stores", default=None
+)
 
 
 class ArtifactRecord(StrictModel):
@@ -102,6 +116,18 @@ class DiskDifference(StrictModel):
     recorded_sha256: str | None = None
     found_sha256: str | None = None
     detail: str
+
+
+class WritesCheck(StrictModel):
+    """How the files left by a chosen set of writes compare with the disk.
+
+    ``compared`` files were last written by the chosen writes; ``superseded`` paths have a later
+    recorded write, so the file on disk answers for that write and not for these.
+    """
+
+    compared: int = Field(ge=0)
+    superseded: list[str] = Field(default_factory=list)
+    differences: list[DiskDifference] = Field(default_factory=list)
 
 
 class ArtifactStore:
@@ -264,55 +290,79 @@ class ArtifactStore:
             if not versions:
                 continue
             last = versions[-1]
-            target = self._resolve_relative(relative_path)
-            if last.kind == DELETED_KIND:
-                if target.exists():
-                    found.append(
-                        DiskDifference(
-                            relative_path=relative_path,
-                            problem="present-after-deletion",
-                            detail=f'"{relative_path}" was recorded as deleted at write '
-                            f"{last.write_sequence} but a file is on disk.",
-                        )
-                    )
-                continue
-            if not target.is_file():
-                found.append(
-                    DiskDifference(
-                        relative_path=relative_path,
-                        problem="missing",
-                        recorded_sha256=last.sha256,
-                        detail=f'"{relative_path}" was last written at write {last.write_sequence} '
-                        "and is not on disk.",
-                    )
-                )
-                continue
-            try:
-                actual = hashlib.sha256(target.read_bytes()).hexdigest()
-            except OSError as error:
-                found.append(
-                    DiskDifference(
-                        relative_path=relative_path,
-                        problem="unreadable",
-                        recorded_sha256=last.sha256,
-                        detail=f'"{relative_path}" cannot be read: '
-                        f"{type(error).__name__}: {error}.",
-                    )
-                )
-                continue
-            if actual != last.sha256:
-                found.append(
-                    DiskDifference(
-                        relative_path=relative_path,
-                        problem="changed",
-                        recorded_sha256=last.sha256,
-                        found_sha256=actual,
-                        detail=f'"{relative_path}" on disk hashes to {actual[:12]} but its last '
-                        f"recorded write (write {last.write_sequence}) hashed to "
-                        f"{last.sha256[:12]}.",
-                    )
-                )
+            difference = self._disk_difference(
+                relative_path, last.kind, last.sha256, last.write_sequence
+            )
+            if difference is not None:
+                found.append(difference)
         return found
+
+    def verify_writes(self, sequences: Collection[int]) -> WritesCheck:
+        """Compare with the disk only the paths whose last recorded write is one of these."""
+
+        chosen = set(sequences)
+        latest: dict[str, dict[str, Any]] = {}
+        touched: set[str] = set()
+        for record in _log_records(self._write_log):
+            latest[record["path_key"]] = record
+            if record["write_sequence"] in chosen:
+                touched.add(record["path_key"])
+        compared = 0
+        superseded: list[str] = []
+        differences: list[DiskDifference] = []
+        for key in sorted(touched):
+            last = latest[key]
+            if last["write_sequence"] not in chosen:
+                superseded.append(last["relative_path"])
+                continue
+            compared += 1
+            difference = self._disk_difference(
+                last["relative_path"], last["kind"], last["sha256"], last["write_sequence"]
+            )
+            if difference is not None:
+                differences.append(difference)
+        return WritesCheck(compared=compared, superseded=superseded, differences=differences)
+
+    def _disk_difference(
+        self, relative_path: str, kind: str, sha256: str, write_sequence: int
+    ) -> DiskDifference | None:
+        target = self._resolve_relative(relative_path)
+        if kind == DELETED_KIND:
+            if not target.exists():
+                return None
+            return DiskDifference(
+                relative_path=relative_path,
+                problem="present-after-deletion",
+                detail=f'"{relative_path}" was recorded as deleted at write '
+                f"{write_sequence} but a file is on disk.",
+            )
+        if not target.is_file():
+            return DiskDifference(
+                relative_path=relative_path,
+                problem="missing",
+                recorded_sha256=sha256,
+                detail=f'"{relative_path}" was last written at write {write_sequence} '
+                "and is not on disk.",
+            )
+        try:
+            actual = hashlib.sha256(target.read_bytes()).hexdigest()
+        except OSError as error:
+            return DiskDifference(
+                relative_path=relative_path,
+                problem="unreadable",
+                recorded_sha256=sha256,
+                detail=f'"{relative_path}" cannot be read: {type(error).__name__}: {error}.',
+            )
+        if actual == sha256:
+            return None
+        return DiskDifference(
+            relative_path=relative_path,
+            problem="changed",
+            recorded_sha256=sha256,
+            found_sha256=actual,
+            detail=f'"{relative_path}" on disk hashes to {actual[:12]} but its last '
+            f"recorded write (write {write_sequence}) hashed to {sha256[:12]}.",
+        )
 
     def sync_log(self) -> None:
         """Force the write log to stable storage, so an anchor taken next covers only what a
@@ -435,7 +485,9 @@ class ArtifactStore:
             )
         written = WRITTEN_STORES.get()
         if written is not None:
-            written[self._manifest_root.parent] = self._root
+            entry = written.setdefault(self._manifest_root.parent, WrittenStore(self._root))
+            entry.files_root = self._root
+            entry.sequences.append(write_sequence)
         return record
 
     def _tail_state(self) -> tuple[int, str | None]:

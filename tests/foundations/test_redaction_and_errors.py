@@ -59,6 +59,11 @@ def test_known_credential_shapes_are_masked_in_free_text(secret):
     "text, leaked",
     [
         ("FIREWORKS_API_KEY=fw_abcdefghijklmnop1234", "fw_abcdefghijklmnop1234"),
+        (
+            "DefaultEndpointsProtocol=https;AccountName=shop;AccountKey=Zm9vYmFyYmF6cXV4+/Zg==;"
+            "EndpointSuffix=core.windows.net",
+            "Zm9vYmFyYmF6cXV4+/Zg==",
+        ),
         ('{"api_key": "abcdef123456"}', "abcdef123456"),
         ("password: hunter2hunter2", "hunter2hunter2"),
         ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG", "wJalrXUtnFEMI"),

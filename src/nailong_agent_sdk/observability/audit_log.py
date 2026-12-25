@@ -586,6 +586,22 @@ class AuditTranscriptStore:
             return None, 0
         return tail.integrity_hash, tail.sequence
 
+    def run_ids(self) -> list[str]:
+        """The runs that have a transcript here, named by its first entry or else by its file."""
+
+        found = set()
+        for path in self._root.glob("*.jsonl"):
+            with path.open("rb") as handle:
+                first = handle.readline()
+            try:
+                run_id = json.loads(first)["run_id"]
+            except (ValueError, KeyError, TypeError):
+                run_id = None
+            if not isinstance(run_id, str) or self._jsonl_path(run_id).name != path.name:
+                run_id = path.stem
+            found.add(run_id)
+        return sorted(found)
+
     def _jsonl_path(self, run_id: str) -> Path:
         return self._root / f"{file_safe_name(run_id)}.jsonl"
 

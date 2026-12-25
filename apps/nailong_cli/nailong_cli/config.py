@@ -54,6 +54,7 @@ DEFAULTS: dict[str, Any] = {
     "model_timeout_seconds": 300.0,
     "tool_timeout_seconds": 600.0,
     "run_deadline_seconds": 0,
+    "checkpoint_interval_seconds": 60.0,
     "permission_mode": "default",
     "web": False,
     "web_search": False,
@@ -82,6 +83,7 @@ DEFAULTS: dict[str, Any] = {
 }
 TABLES = ("hooks", "mcp", "agents", "prices", "parameters", "variants", "keybinds")
 USER_ONLY = (
+    "checkpoint_interval_seconds",
     "hooks",
     "mcp",
     "add_dirs",
@@ -150,6 +152,7 @@ class CliConfig:
     model_timeout_seconds: float
     tool_timeout_seconds: float
     run_deadline_seconds: float
+    checkpoint_interval_seconds: float
     instructions: str | None
     permission_mode: str
     web: bool
@@ -291,6 +294,7 @@ def load_config(
         model_timeout_seconds=float(merged["model_timeout_seconds"]),
         tool_timeout_seconds=float(merged["tool_timeout_seconds"]),
         run_deadline_seconds=float(merged["run_deadline_seconds"]),
+        checkpoint_interval_seconds=float(merged["checkpoint_interval_seconds"]),
         instructions=merged.get("instructions"),
         permission_mode=merged["permission_mode"],
         web=bool(merged["web"]),
@@ -419,6 +423,12 @@ def _validate(values: dict[str, Any], tables: dict[str, dict[str, Any]]) -> None
         seconds = values[name]
         if isinstance(seconds, bool) or not isinstance(seconds, int | float) or seconds < 0:
             raise ConfigError(f"{name} must be 0 (no limit) or more seconds, not {seconds!r}.")
+    interval = values["checkpoint_interval_seconds"]
+    if isinstance(interval, bool) or not isinstance(interval, int | float) or interval < 0:
+        raise ConfigError(
+            "checkpoint_interval_seconds must be 0 (only when a run ends) or more seconds, "
+            f"not {interval!r}."
+        )
     retries = values["invalid_output_retries"]
     if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
         raise ConfigError(f"invalid_output_retries must be 0 or more, not {retries!r}.")

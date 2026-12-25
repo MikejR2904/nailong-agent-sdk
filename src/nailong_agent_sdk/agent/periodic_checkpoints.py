@@ -21,10 +21,12 @@ from .runtime import AgentRuntimeServices
 
 _logger = get_logger("periodic-checkpoints")
 _STOP_WAIT_SECONDS = 30.0
+_FIRST_RECORD_POLL_SECONDS = 0.05
 
 
 class PeriodicCheckpoints:
-    """A thread that checkpoints one run, and anchors its artifact log, every few seconds."""
+    """A thread that checkpoints one run, and anchors its artifact log, once its first records are
+    written and then every few seconds."""
 
     def __init__(
         self,
@@ -75,6 +77,10 @@ class PeriodicCheckpoints:
         self.stop()
 
     def _loop(self) -> None:
+        while self._services.telemetry.run_snapshot_sequence(self._run_id) == 0:
+            if self._stop.wait(_FIRST_RECORD_POLL_SECONDS):
+                return
+        self._take()
         while not self._stop.wait(self._interval):
             self._take()
 

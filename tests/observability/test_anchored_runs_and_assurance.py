@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from nailong_agent_sdk.agent.evidence_profile.assurance import assurance_of
+from nailong_agent_sdk.agent.evidence_profile.assurance import assurance_from, assurance_of
+from nailong_agent_sdk.agent.evidence_profile.checks import EvidenceFinding
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.observability.signers import HmacSha256Signer
 from nailong_agent_sdk.observability.sinks import (
@@ -22,7 +23,7 @@ def tree(name):
     return json.dumps({"schema_version": "agent-sdk-merkle-tree-head-v2", "name": name})
 
 
-class RemoteSink:
+class UndeclaredSink:
     def location(self, run_id):
         return run_id
 
@@ -34,6 +35,14 @@ class RemoteSink:
 
     def is_inside(self, root):
         return False
+
+
+class WitnessSink(UndeclaredSink):
+    custody = "remote"
+
+
+def finding(check, ok=True, standing=None):
+    return EvidenceFinding(check=check, ok=ok, detail="d", standing=standing)
 
 
 def test_a_file_sink_lists_the_runs_it_holds_a_checkpoint_for(tmp_path):
@@ -70,7 +79,7 @@ def test_a_checkpoint_file_that_names_no_run_is_refused_with_its_path(tmp_path):
 
 
 def test_a_sink_that_cannot_list_returns_none():
-    assert anchored_run_ids(RemoteSink()) is None
+    assert anchored_run_ids(UndeclaredSink()) is None
 
 
 def test_a_local_anchor_is_called_local_and_names_what_it_cannot_catch(tmp_path):
@@ -82,13 +91,39 @@ def test_a_local_anchor_is_called_local_and_names_what_it_cannot_catch(tmp_path)
     assert "on this machine" in result.describe()
 
 
-def test_a_remote_witness_with_trusted_time_drops_the_local_limits():
-    result = assurance_of(RemoteSink(), SIGNER, timestamped=True)
+def test_a_witness_that_agreed_with_trusted_time_drops_the_local_limits():
+    result = assurance_of(WitnessSink(), SIGNER, sink_verified=True, timestamps_verified=True)
     assert result.level == "witnessed" and result.time == "trusted-timestamp"
     text = " ".join(result.cannot_catch)
     assert "colludes" in text and "backdating" not in text and "nothing then lists" not in text
 
 
-def test_a_readable_recorder_makes_a_local_sink_witnessed(tmp_path):
-    result = assurance_of(FileCheckpointSink(tmp_path), None, recorder_readable=True)
-    assert result.level == "witnessed" and "asymmetric" in result.signing
+def test_a_sink_that_does_not_say_who_holds_it_is_never_called_witnessed():
+    result = assurance_of(UndeclaredSink(), None, sink_verified=True)
+    assert result.level == "unknown" and "does not say who controls it" in result.store
+    assert result.signing == "no key that was checked"
+    assert "no independent copy was confirmed" in result.cannot_catch[0]
+
+
+def test_a_configured_witness_counts_only_once_its_copy_agreed():
+    refused = assurance_from([finding("run-heads", ok=False)], WitnessSink(), SIGNER)
+    assert refused.level == "unknown" and "was not confirmed for this run" in refused.store
+    assert assurance_from([finding("run-heads")], WitnessSink(), SIGNER).level == "witnessed"
+
+
+def test_a_recorder_counts_only_when_its_copy_and_its_attestation_both_held(tmp_path):
+    sink = FileCheckpointSink(tmp_path)
+    copy, attested = finding("recorder"), finding("recorder-attestation")
+    assert assurance_from([copy, attested], sink, None).level == "witnessed"
+    assert assurance_from([copy, attested], None, None).signing == "the recorder's own key"
+    assert assurance_from([copy], sink, None).level == "local"
+    failed = finding("recorder", ok=False)
+    assert assurance_from([failed, attested], sink, None).level == "local"
+
+
+def test_stamps_that_were_not_all_verified_are_not_trusted_time(tmp_path):
+    sink = FileCheckpointSink(tmp_path)
+    for standing in ("tolerated", "not-applicable"):
+        loose = assurance_from([finding("timestamps", standing=standing)], sink, SIGNER)
+        assert loose.time == "local-clock" and "backdating" in " ".join(loose.cannot_catch)
+    assert assurance_from([finding("timestamps")], sink, SIGNER).time == "trusted-timestamp"

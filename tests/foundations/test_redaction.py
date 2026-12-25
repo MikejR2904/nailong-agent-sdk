@@ -27,6 +27,7 @@ OPENROUTER_KEY = "sk-or-v1-" + "0123456789abcdef" * 4
         "AIza" + "SyA-abcdefghijklmnopqrstuvwxyz01234",
         "npm_" + "a" * 36,
         "fw_" + "abcdefghijklmnopqrstu",
+        "gsk_" + "abcdefghij0123456789" * 2,
         "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r",
     ],
 )
@@ -120,7 +121,7 @@ def test_ordinary_keys_that_merely_contain_key_are_not_redacted(key):
 
 
 @pytest.mark.parametrize(
-    "unit", ["sk-", "eyJ", "sk-eyJ", "glpat-", "://a:", "hf_", "sk_live_", "fw_"]
+    "unit", ["sk-", "eyJ", "sk-eyJ", "glpat-", "://a:", "hf_", "sk_live_", "fw_", "gsk_"]
 )
 def test_redaction_stays_linear_on_repeated_prefixes(run_py, unit):
     code = f"""

@@ -55,6 +55,14 @@ def test_the_time_limits_have_defaults_and_can_be_changed_or_switched_off(projec
     assert custom.model_timeout_seconds == 0 and custom.run_deadline_seconds == 90
 
 
+def test_runs_are_checkpointed_every_minute_unless_the_user_file_says_otherwise(project, home):
+    assert user_only_project(project, home, "").checkpoint_interval_seconds == 60
+    off = user_only_project(project, home, "checkpoint_interval_seconds = 0\n")
+    assert off.checkpoint_interval_seconds == 0
+    with pytest.raises(ConfigError, match="checkpoint_interval_seconds must be 0"):
+        user_only_project(project, home, "checkpoint_interval_seconds = -5\n")
+
+
 @pytest.mark.parametrize("value", ["-1", '"soon"', "true"])
 def test_a_bad_time_limit_names_the_setting(project, home, value):
     with pytest.raises(ConfigError, match="tool_timeout_seconds must be 0"):

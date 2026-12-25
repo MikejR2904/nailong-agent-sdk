@@ -102,6 +102,7 @@ _CONCERN = {
     "sandbox-profile": Concern.EXECUTION,
     "metrics": Concern.EXECUTION,
     "heartbeat": Concern.COMPLETENESS,
+    "recording-complete": Concern.COMPLETENESS,
     "retention-minimum": Concern.COMPLETENESS,
     "time-order": Concern.COMPLETENESS,
     "timestamps": Concern.COMPLETENESS,
@@ -119,6 +120,7 @@ _READS = {
     "model-record": ("telemetry",),
     "write-ahead-calls": ("telemetry",),
     "heartbeat": ("telemetry",),
+    "recording-complete": ("telemetry",),
     "sandbox-profile": ("telemetry",),
     "metrics": ("telemetry",),
     "time-order": ("telemetry", "audit"),
@@ -248,7 +250,12 @@ def _integrity_step(detail: str, store: str) -> str:
     where = _SEQUENCE.search(detail)
     start = f" from sequence {where.group(1)}" if where else ""
     kind = detail.split(":", 1)[0].strip()
-    if kind in {"content-hash-mismatch", "previous-hash-mismatch", "unreadable-entry"}:
+    if kind in {
+        "content-hash-mismatch",
+        "previous-hash-mismatch",
+        "unreadable-entry",
+        "wrong-run",
+    }:
         return (
             f"Compare the {store} record{start} with the recorder's copy or the last signed "
             "checkpoint; treat every record from there on as untrusted until they agree."

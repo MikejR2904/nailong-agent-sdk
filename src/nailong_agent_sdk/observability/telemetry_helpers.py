@@ -22,6 +22,8 @@ def first_chain_break(
     previous_attribute: str,
     expected_hash: Callable[[Any], str],
     resume_from: tuple[int, str] | None = None,
+    run_id: str | None = None,
+    run_id_of: Callable[[Any], str] | None = None,
 ) -> ChainBreak | None:
     previous: str | None = None if resume_from is None else resume_from[1]
     last_sequence = 0 if resume_from is None else resume_from[0]
@@ -49,6 +51,15 @@ def first_chain_break(
                     f"The {noun} at sequence {record.sequence} stores integrity hash "
                     f"{_short(record.integrity_hash)} but its content hashes to "
                     f"{_short(recomputed)}: it was altered after it was written."
+                ),
+            )
+        if run_id is not None and run_id_of is not None and run_id_of(record) != run_id:
+            return ChainBreak(
+                sequence=record.sequence,
+                kind="wrong-run",
+                message=(
+                    f'The {noun} at sequence {record.sequence} is stored under run "{run_id}" but '
+                    f'was written for run "{run_id_of(record)}": it was moved from that run.'
                 ),
             )
         linked = getattr(record, previous_attribute)

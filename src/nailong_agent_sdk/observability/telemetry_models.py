@@ -279,5 +279,7 @@ class TelemetryVacuum(StrictModel):
 
 class ChainBreak(StrictModel):
     sequence: int = Field(ge=1)
-    kind: Literal["content-hash-mismatch", "previous-hash-mismatch", "unreadable-entry"]
+    kind: Literal[
+        "content-hash-mismatch", "previous-hash-mismatch", "unreadable-entry", "wrong-run"
+    ]
     message: str = Field(min_length=1)

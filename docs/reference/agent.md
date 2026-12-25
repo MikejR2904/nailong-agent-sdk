@@ -409,8 +409,8 @@
 - `_receipt_finding(context: EvidenceContext) -> EvidenceFinding` - Compares the time each record claims with the time the recorder's clock received it: too far in the future, later than `max_receipt_delay_seconds`, or receipt times that run backwards each fail it.
 - `check_metrics(context: EvidenceContext) -> list[EvidenceFinding]` - Finding `metrics`: the verdict on the run's metric chain; unchained, uncommitted, cut or rewritten metrics fail it. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
 - `check_artifacts(context: EvidenceContext) -> list[EvidenceFinding]` - Findings `artifact-history`, `deliverables` and `artifact-anchor`: the write log's own chain, whether each file on disk is what the log's last write for it left, and, with a trusted verifier, the signed anchors against the log; anchors with no store, or a store with writes and no anchor, fail. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
-- `_declared_stores(context: EvidenceContext) -> tuple[dict[Path, ArtifactStore], list[str]]` - The stores the run's `artifacts.stores-declared` events name, with a problem for each that is gone or whose log no longer holds the declared writes. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
-- `_deliverables_finding(store: ArtifactStore) -> EvidenceFinding` - The `deliverables` finding: not applicable when the run recorded no written file, otherwise a failure naming up to three paths whose file on disk is missing, changed, unreadable or present after a recorded deletion. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
+- `_declared_stores(context: EvidenceContext) -> tuple[dict[Path, ArtifactStore], dict[Path, set[int] | None], list[str]]` - The stores the run's `artifacts.stores-declared` events name, which writes in each were the run's own (`None` when a declaration does not say), and a problem for each store that is gone or whose log no longer holds the declared writes. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
+- `_deliverables_finding(stores: dict[Path, ArtifactStore], own_writes: dict[Path, set[int] | None]) -> EvidenceFinding` - The `deliverables` finding. In a store several runs share it compares only the paths this run was the last to write, and counts those a later recorded write replaced; without that knowledge, and for the run's own workspace, it compares the whole store. Not applicable when nothing is left to compare, otherwise a failure naming up to three paths whose file is missing, changed, unreadable or present after a recorded deletion. It cannot tell an edit made by hand from tampering, and says so. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
 - `_anchors_exist(sink: Any, name: str) -> bool` - Whether the sink holds an anchor for the name. · *Called by:* `agent/evidence_profile/checks.py::check_artifacts`
 - `check_journal(context: EvidenceContext) -> list[EvidenceFinding]` - Finding `tool-result-journal`: each tool result's content hash committed in the audit ledger against the journal file; a missing file passes only under a tombstone that recorded the same hash, and results from before hashes were committed are counted, not failed. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
 - `check_model_record(context: EvidenceContext) -> list[EvidenceFinding]` - Finding `model-record` when model turns were recorded: the chain, the bodies and the journal results they showed. · *Called by:* `agent/evidence_profile/checks.py::CHECKS`
@@ -440,6 +440,7 @@
 - `_moment(value: str | None) -> datetime | None` - A timestamp as an aware datetime, or None when it does not parse. · *Called by:* `agent/evidence_profile/checks_continuity.py::check_heartbeat`, `agent/evidence_profile/checks_continuity.py::check_retention_minimum`
 - `check_write_ahead(context: EvidenceContext) -> list[EvidenceFinding]` - Matches journaled calls to their intents and outcomes.
 - `check_heartbeat(context: EvidenceContext) -> list[EvidenceFinding]` - Finds gaps, renumbered beats and a missing final beat.
+- `check_recording_complete(context: EvidenceContext) -> list[EvidenceFinding]` - Fails, naming the part and the error, when the run recorded a `run.recording-failed` event; reports nothing otherwise.
 - `check_sandbox_profile(context: EvidenceContext) -> list[EvidenceFinding]` - Checks the declared profile's digest and, when set, that it is an allowed one.
 - `check_retention_minimum(context: EvidenceContext) -> list[EvidenceFinding]` - Reports a tombstone for a run pruned sooner than the minimum.
 - `check_cosignatures(context: EvidenceContext) -> list[EvidenceFinding]` - Checks witness cosignatures of each ledger against the ledger as it is now.
@@ -468,13 +469,14 @@
 
 ### `agent/evidence_profile/assurance.py` - say where a verified run's checkpoints are kept and what that cannot catch
 
-*Role in the workflow:* turns the sink, signer and time source a check used into a level (`local` or `witnessed`) and a list of changes that would still pass, so a verdict is never read as stronger than its evidence.
+*Role in the workflow:* turns the sink, signer and time source a check used into a level (`local`, `witnessed` or `unknown`) and a list of changes that would still pass, so a verdict is never read as stronger than its evidence.
 
 *Contents:*
 
-- **class `Assurance`** *(bases: StrictModel)* - The level, the time source, where the checkpoints are kept, what signs them and `cannot_catch`. · *Instantiated by:* `agent/evidence_profile/assurance.py::assurance_of`
+- **class `Assurance`** *(bases: StrictModel)* - The level (`local`, `witnessed` or `unknown`), the time source, where the checkpoints are kept, what signs them and `cannot_catch`. · *Instantiated by:* `agent/evidence_profile/assurance.py::assurance_of`
   - `Assurance.describe(self) -> str` - One line naming the level, the store, the signing and the time source.
-- `assurance_of(sink: CheckpointSink | None, signer: CheckpointSigner | None, *, recorder_readable: bool = False, timestamped: bool = False) -> Assurance` - `witnessed` when the sink is not a file sink or a recorder can be read back, otherwise `local`; a shared-secret signer adds the re-signing limit and no trusted timestamp adds backdating. · *Called by:* `agent/evidence_profile/local.py::local_assurance`, `agent/evidence_profile/profile.py::EvidenceProfile.verify_stores`
+- `assurance_of(sink: CheckpointSink | None, signer: CheckpointSigner | None, *, sink_verified: bool = False, recorder_verified: bool = False, timestamps_verified: bool = False) -> Assurance` - `witnessed` only when a recorder, or a sink that declares itself remote, was compared with the run and agreed; `local` for a file sink; `unknown` for a witness that was not confirmed or a sink that does not say who holds it. A shared-secret signer adds the re-signing limit and unverified time adds backdating. · *Called by:* `agent/evidence_profile/assurance.py::assurance_from`, `agent/evidence_profile/local.py::local_assurance`
+- `assurance_from(findings: Iterable[EvidenceFinding], sink: CheckpointSink | None, signer: CheckpointSigner | None) -> Assurance` - `assurance_of` with each flag taken from the findings of the run's own checks, so a configured witness that failed or was skipped raises nothing. · *Called by:* `agent/evidence_profile/local.py::verify_local_run`, `agent/evidence_profile/profile.py::EvidenceProfile.verify_stores`
 
 ### `agent/evidence_profile/local.py` - check a run against its own local checkpoints
 
@@ -484,8 +486,8 @@
 
 - **class `_LocalContext`** *(frozen dataclass; bases: EvidenceContext)* - A check context whose verifier is the local checkpointer's key. · *Instantiated by:* `agent/evidence_profile/local.py::verify_local_run`
   - `_LocalContext.verifier(self) -> CheckpointSigner | None` *(property)* - The local verifier.
-- `local_assurance(services: AgentRuntimeServices) -> Assurance | None` - What the services' own checkpointer amounts to, or `None` when the run root takes no checkpoints. · *Called by:* `agent/evidence_profile/local.py::verify_local_run`
-- `verify_local_run(services: AgentRuntimeServices, run_id: str) -> EvidenceReport` - Runs every check for one run. Refuses a run root with no checkpointer (`LOCAL_ANCHOR_MISSING`) and a run id with no record and no checkpoint (`RUN_NOT_FOUND`), so an unknown run cannot pass.
+- `local_assurance(services: AgentRuntimeServices) -> Assurance | None` - What the services' own checkpointer amounts to before any run is checked, or `None` when the run root takes no checkpoints. Used by the CLI's `/verify`.
+- `verify_local_run(services: AgentRuntimeServices, run_id: str) -> EvidenceReport` - Runs every check for one run. Refuses a run root with no checkpointer (`LOCAL_ANCHOR_MISSING`) and a run id with no event, no transcript and no checkpoint (`RUN_NOT_FOUND`), so an unknown run cannot pass.
 
 ### `agent/evidence_profile/triage.py` - group evidence findings into incidents, give each pass its standing and order what to act on
 
@@ -1059,7 +1061,7 @@
 
 *102 lines · depends on: `agent/runtime.py`, `foundations/logging.py`, `observability/telemetry_models.py`, `tools/artifact_anchor.py`, `tools/artifacts.py` · used by: `agent/task_runner.py` · not re-exported at the package root*
 
-**Role in the workflow.** A checkpoint taken once, when a run ends, leaves everything a crash interrupts uncovered. `PeriodicCheckpoints` runs a daemon thread that, every `interval_seconds`, exports a signed run-head checkpoint of the run and anchors its artifact write log, so a killed run keeps the records taken before it died: anything cut from before the newest of them is detected, and only what was written after it is not. `AgentTaskRunner` starts it when `TaskRunOptions.checkpoint_interval_seconds` is set (and refuses the option when the service has no checkpointer) and stops it when the agent returns, before the final checkpoint.
+**Role in the workflow.** A checkpoint taken once, when a run ends, leaves everything a crash interrupts uncovered. `PeriodicCheckpoints` runs a daemon thread that, as soon as the run has a first record and then every `interval_seconds`, exports a signed run-head checkpoint of the run and anchors its artifact write log, so a killed run keeps the records taken before it died: anything cut from before the newest of them is detected, and only what was written after it is not. `AgentTaskRunner` starts it when `TaskRunOptions.checkpoint_interval_seconds` is set (and refuses the option when the service has no checkpointer) and stops it when the agent returns, before the final checkpoint. The starter `Agent` starts it when given `checkpoint_interval_seconds`, which the CLI sets to 60.
 
 **Algorithms & invariants.** A failure of one checkpoint is counted, logged and recorded as `run.checkpoint-failed` with subject `periodic`, and never stops the run. Reading the chains while the run appends to them is safe: the telemetry store serializes access and the audit append is one locked write (a stress test takes more than five checkpoints while another thread appends for three seconds and finds no torn read).
 
@@ -1071,7 +1073,7 @@
   - `PeriodicCheckpoints.stop() -> None` - Stops the thread and waits up to 30 seconds for it.
   - `PeriodicCheckpoints.__enter__() -> PeriodicCheckpoints` - Starts it as a context manager.
   - `PeriodicCheckpoints.__exit__(kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None` - Stops it.
-  - `PeriodicCheckpoints._loop() -> None` - Waits one interval, takes a checkpoint, repeats until stopped.
+  - `PeriodicCheckpoints._loop() -> None` - Waits for the run's first record and takes a checkpoint, then takes one every interval until stopped.
   - `PeriodicCheckpoints._take() -> None` - Exports the run-head checkpoint and, with an artifact store, anchors its log; counts the outcome.
 
 ---
@@ -1341,8 +1343,11 @@
   - `ActiveRecording.__init__(self, settings: RunRecording, run_root: Path, telemetry: TelemetryStore, context: TelemetryContext, task_id: str) -> None` - Holds the run's settings, run root, ledger and telemetry context.
   - `ActiveRecording.wrap(self, model: AgentModel, executor: ToolExecutor | None) -> tuple[AgentModel, ToolExecutor | None]` - Returns the executor wrapped to write intents and the model wrapped to record turns and failures, as the settings ask.
   - `ActiveRecording.start(self) -> None` - Starts collecting the stores written and the heartbeat.
-  - `ActiveRecording.stop(self) -> None` - Ends the heartbeat with its final beat and records one `artifacts.stores-declared` event when the run wrote any store.
-  - `ActiveRecording._emit(self, event_type: str, status: str, payload: dict[str, Any]) -> None` - Writes a ledger event as the `run-recorder` actor.
+  - `ActiveRecording.stop(self) -> None` - Ends the heartbeat with its final beat, releases the stored bodies and declares the stores written. A part that raises, or beats that could not be written, become a `run.recording-failed` event; nothing is raised, so a finished run keeps its result.
+  - `ActiveRecording._declare_stores(self) -> None` - Records one `artifacts.stores-declared` event, with the run's own writes in each store, when the run wrote any.
+  - `ActiveRecording._attempt(self, part: str, action: Callable[[], object]) -> None` - Runs one closing step and notes its failure instead of raising it.
+  - `ActiveRecording._note_failure(self, part: str, error_type: str, message: str) -> None` - Logs a failed part and records it as `run.recording-failed`; if that write fails too, only the log has it.
+  - `ActiveRecording._emit(self, event_type: str, status: str, payload: dict[str, Any], severity: TelemetrySeverity = TelemetrySeverity.INFO) -> None` - Writes a ledger event as the `run-recorder` actor.
 
 ### `agent/runtime.py` - composition root for the durable stores around an agent
 

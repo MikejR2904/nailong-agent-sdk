@@ -216,6 +216,7 @@ class AgentBuilder:
             tool_timeout_seconds=parts.config.tool_timeout_seconds or None,
             deadline_seconds=parts.config.run_deadline_seconds or None,
             workspace=parts.config.workspace,
+            checkpoint_interval_seconds=parts.config.checkpoint_interval_seconds or None,
             name="nailong",
             authorization_policy=parts.policy,
             effects=effect_recorder(parts),
@@ -445,6 +446,7 @@ class AgentBuilder:
             before_tool=[rules_hook(denied, parts.approver)] if denied.rules else [],
             max_steps=spec.get("steps") or parts.config.max_steps,
             workspace=parts.config.workspace,
+            checkpoint_interval_seconds=parts.config.checkpoint_interval_seconds or None,
             name=f"sub-{name}",
             authorization_policy=parts.policy,
             effects=effect_recorder(parts),
@@ -482,6 +484,7 @@ class AgentBuilder:
                 instructions=VISION_INSTRUCTIONS,
                 max_steps=3,
                 workspace=parts.config.workspace,
+                checkpoint_interval_seconds=parts.config.checkpoint_interval_seconds or None,
                 name="vision",
             )
             try:

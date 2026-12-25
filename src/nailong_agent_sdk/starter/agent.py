@@ -25,6 +25,7 @@ from ..agent.base_agent.types import (
 from ..agent.cost_model import PriceTable
 from ..agent.evidence_profile import EvidenceProfile
 from ..agent.model import AgentModel, FailoverAgentModel, ModelStreamEvent, ModelStreamListener
+from ..agent.periodic_checkpoints import PeriodicCheckpoints
 from ..agent.run_recording import RunRecording
 from ..agent.runtime import DEFAULT_RECORDING, AgentRuntimeServices
 from ..agent.verification import VerificationGateRegistry
@@ -135,12 +136,19 @@ class Agent:
         effects: EffectRecorder | None = None,
         approver_keys: ApproverKeys | None = None,
         recording: RunRecording | None = DEFAULT_RECORDING,
+        checkpoint_interval_seconds: float | None = None,
     ) -> None:
         if services is not None and evidence is not None:
             raise ValueError(
                 "Pass either services or evidence, not both: an evidence profile is applied when "
                 "the runtime services are opened, and services you pass are already open."
             )
+        if checkpoint_interval_seconds is not None and checkpoint_interval_seconds <= 0:
+            raise ValueError(
+                "checkpoint_interval_seconds must be above 0, or None for a checkpoint only when "
+                f"the run ends, got {checkpoint_interval_seconds!r}."
+            )
+        self._checkpoint_interval = checkpoint_interval_seconds
         self._name = name
         self._recoverable = recoverable_refusals
         self._recording = recording
@@ -452,7 +460,16 @@ class Agent:
             pause=self.pause,
             recording=self._recording,
         )
-        result = await agent.run(task, cancellation)
+        periodic = (
+            PeriodicCheckpoints(self.services, task_id, self._checkpoint_interval).start()
+            if self._checkpoint_interval is not None and self.services.checkpointer is not None
+            else None
+        )
+        try:
+            result = await agent.run(task, cancellation)
+        finally:
+            if periodic is not None:
+                periodic.stop()
         await self.services.checkpoint_after_run(task_id)
         cost = agent.cost_ledger.to_json() if agent.cost_ledger.calls else None
         return self._answer(result, session or task_id, cost)

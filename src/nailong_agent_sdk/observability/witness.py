@@ -17,6 +17,7 @@ from urllib.parse import quote, unquote, urlparse
 
 from ..foundations.errors import AgentSdkError
 from ..foundations.text import split_lines
+from .sinks import Custody
 
 RECORDS_PREFIX = "/v1/records/"
 MAX_RECORD_CHARS = 65_536
@@ -34,6 +35,8 @@ _OPENER = urlrequest.build_opener(_NoRedirect)
 
 class HttpWitnessSink:
     """Appends each checkpoint to a witness the writer can add to but cannot read or rewrite."""
+
+    custody: Custody = "remote"
 
     def __init__(
         self,

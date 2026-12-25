@@ -22,7 +22,7 @@ from .hashing import canonical_json, sha256_hex
 from .text import scrub_surrogates
 
 _SECRET_KEY = re.compile(
-    r"(authorization|api[_-]?key|passw(?:or)?d|passphrase|secret|access[_-]?key|signing[_-]?key"
+    r"(authorization|api[_-]?key|passw(?:or)?d|passphrase|secret|access[_-]?key|account[_-]?key|signing[_-]?key"
     r"|token(?!_?budget|_?cost|s\b)|cookie|credential|private[_-]?key)",
     re.IGNORECASE,
 )
@@ -48,6 +48,7 @@ _SECRET_CONTENT_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(rf"{_RUN_START}AIza[0-9A-Za-z_-]{{35}}"),
     re.compile(rf"{_RUN_START}npm_[A-Za-z0-9]{{36}}"),
     re.compile(rf"{_RUN_START}fw_[A-Za-z0-9]{{20,}}+"),
+    re.compile(rf"{_RUN_START}gsk_[A-Za-z0-9]{{20,}}+"),
     re.compile(rf"{_RUN_START}xox[baprs]-[A-Za-z0-9-]{{10,}}+"),
     re.compile(rf"{_RUN_START}eyJ[A-Za-z0-9_-]{{8,}}+\.[A-Za-z0-9_-]{{8,}}+\.[A-Za-z0-9_-]{{8,}}+"),
     re.compile(r"\bBearer\s+[A-Za-z0-9\-._~+/]{10,}=*"),
@@ -92,6 +93,7 @@ _CONTENT_HINT_SUBSTRINGS = (
     "aiza",
     "npm_",
     "fw_",
+    "gsk_",
     "xox",
     "eyj",
     "://",

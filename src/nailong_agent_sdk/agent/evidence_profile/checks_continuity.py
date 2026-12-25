@@ -26,6 +26,7 @@ from ..continuity import (
     INTENT_EVENT,
     arguments_digest,
 )
+from ..run_recording import RECORDING_FAILED_EVENT
 from .checks import Check, EvidenceContext, EvidenceFinding
 
 _TERMINAL = frozenset({"agent.terminated", "run.completed", "run.terminated"})
@@ -157,6 +158,27 @@ def check_heartbeat(context: EvidenceContext) -> list[EvidenceFinding]:
     ]
 
 
+def check_recording_complete(context: EvidenceContext) -> list[EvidenceFinding]:
+    """Report the parts of the record the run itself said it could not write."""
+
+    failed = _events(context, RECORDING_FAILED_EVENT)
+    if not failed:
+        return []
+    shown = "; ".join(
+        f"{item.payload.get('part')} ({item.payload.get('error_type')}: "
+        f"{item.payload.get('error')})"
+        for item in failed[:3]
+    )
+    more = f" (and {len(failed) - 3} more)" if len(failed) > 3 else ""
+    return [
+        EvidenceFinding(
+            check="recording-complete",
+            ok=False,
+            detail=f"the run could not write {len(failed)} part(s) of its record: {shown}{more}",
+        )
+    ]
+
+
 def check_sandbox_profile(context: EvidenceContext) -> list[EvidenceFinding]:
     declared = _events(context, SANDBOX_PROFILE_EVENT)
     allowed = {item.lower() for item in context.settings.allowed_sandbox_profile_sha256}
@@ -256,6 +278,7 @@ def check_cosignatures(context: EvidenceContext) -> list[EvidenceFinding]:
 CONTINUITY_CHECKS: tuple[Check, ...] = (
     check_write_ahead,
     check_heartbeat,
+    check_recording_complete,
     check_sandbox_profile,
     check_retention_minimum,
     check_cosignatures,

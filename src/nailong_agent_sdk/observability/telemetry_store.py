@@ -826,6 +826,7 @@ class TelemetryStore:
         failure = _events_chain_break(
             _remembering(last, stream if observe is None else _observing(observe, stream)),
             resume_from=resume,
+            run_id=run_id,
         )
         if failure is not None:
             self._verified_prefix.pop(run_id, None)
@@ -889,6 +890,7 @@ class TelemetryStore:
         failure = _events_chain_break(
             _remembering(last, stream if observe is None else _observing(observe, stream)),
             resume_from=authenticated,
+            run_id=run_id,
         )
         if failure is not None:
             self._verified_prefix.pop(run_id, None)
@@ -941,7 +943,7 @@ class TelemetryStore:
         metrics = self.list_metrics(run_id)
         tally = _EventTally(keep_hashes=include_event_hashes)
         stream = tally.watch(self.iter_events(run_id, through_sequence=boundary))
-        failure = _events_chain_break(stream)
+        failure = _events_chain_break(stream, run_id=run_id)
         verified_count, verified_head = tally.verified_prefix(failure)
         for _remaining in stream:
             pass
@@ -1140,7 +1142,9 @@ def _observing(
 
 
 def _events_chain_break(
-    events: Iterable[TelemetryEvent], resume_from: tuple[int, str] | None = None
+    events: Iterable[TelemetryEvent],
+    resume_from: tuple[int, str] | None = None,
+    run_id: str | None = None,
 ) -> ChainBreak | None:
     return first_chain_break(
         events,
@@ -1148,6 +1152,8 @@ def _events_chain_break(
         previous_attribute="previous_event_hash",
         expected_hash=event_hash,
         resume_from=resume_from,
+        run_id=run_id,
+        run_id_of=lambda event: event.context.run_id,
     )
 
 

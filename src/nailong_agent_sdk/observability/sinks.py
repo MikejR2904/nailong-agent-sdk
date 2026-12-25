@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
 from ..foundations.atomic_io import exclusive_file_lock, fsync_directory
 from ..foundations.errors import AgentSdkError
@@ -28,6 +28,9 @@ def checkpoint_path(destination: Path, run_id: str) -> Path:
     return destination / f"{file_safe_name(run_id)}.checkpoints.jsonl"
 
 
+type Custody = Literal["local", "remote", "unknown"]
+
+
 class CheckpointSink(Protocol):
     def location(self, run_id: str) -> str: ...
 
@@ -40,6 +43,8 @@ class CheckpointSink(Protocol):
 
 class FileCheckpointSink:
     """One append-only JSONL file per run under a directory the operator keeps elsewhere."""
+
+    custody: Custody = "local"
 
     def __init__(self, directory: Path) -> None:
         self._directory = directory.resolve()
@@ -92,6 +97,15 @@ class FileCheckpointSink:
             if run_id is not None and checkpoint_path(self._directory, run_id) == path:
                 found.append(run_id)
         return found
+
+
+def sink_custody(sink: CheckpointSink) -> Custody:
+    """Who holds a sink's records, as the sink declares it; one that does not say is unknown."""
+
+    declared = getattr(sink, "custody", None)
+    if declared == "local":
+        return "local"
+    return "remote" if declared == "remote" else "unknown"
 
 
 def anchored_run_ids(sink: CheckpointSink) -> list[str] | None:

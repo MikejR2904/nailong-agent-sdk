@@ -40,7 +40,7 @@ from ...tools.artifact_anchor import (
     verify_artifact_anchor,
 )
 from ...tools.artifact_locations import STORES_DECLARED_EVENT, ArtifactStoreLocation
-from ...tools.artifacts import ArtifactStore
+from ...tools.artifacts import ArtifactStore, DiskDifference
 from ..retention import pruned_heads_lookup, tombstoned_handles
 from .assurance import Assurance
 from .build import Components
@@ -229,7 +229,11 @@ def _timestamp_finding(settings: EvidenceSettings, checked: Any) -> EvidenceFind
             ok=True,
             detail=f"{checked.verified_timestamps} of {checked.stamped_checkpoints} stamped "
             "checkpoints verified (not required)",
-            standing="not-applicable" if checked.stamped_checkpoints == 0 else None,
+            standing="not-applicable"
+            if checked.stamped_checkpoints == 0
+            else None
+            if checked.verified_timestamps == checked.stamped_checkpoints
+            else "tolerated",
         )
     complete = (
         checked.checkpoints > 0
@@ -396,9 +400,10 @@ def check_artifacts(context: EvidenceContext) -> list[EvidenceFinding]:
     sink, verifier = context.components.sink, context.verifier
     name = artifact_anchor_name(context.run_id)
     anchored = _anchors_exist(sink, name)
-    stores, problems = _declared_stores(context)
+    stores, own_writes, problems = _declared_stores(context)
     if (workspace / ".agent-artifacts").is_dir():
         stores.setdefault(workspace.resolve(), ArtifactStore(workspace, read_only=True))
+        own_writes[workspace.resolve()] = None
     elif anchored:
         problems.append(
             f'Anchors of "{name}" exist but the run has no artifact store at "{workspace}": the '
@@ -430,7 +435,7 @@ def check_artifacts(context: EvidenceContext) -> list[EvidenceFinding]:
     ]
     if not stores:
         return findings
-    findings.append(_deliverables_finding(list(stores.values())))
+    findings.append(_deliverables_finding(stores, own_writes))
     anchor_store = stores.get(workspace.resolve())
     if sink is None or verifier is None or anchor_store is None:
         return findings
@@ -447,8 +452,11 @@ def check_artifacts(context: EvidenceContext) -> list[EvidenceFinding]:
     return findings
 
 
-def _declared_stores(context: EvidenceContext) -> tuple[dict[Path, ArtifactStore], list[str]]:
+def _declared_stores(
+    context: EvidenceContext,
+) -> tuple[dict[Path, ArtifactStore], dict[Path, set[int] | None], list[str]]:
     stores: dict[Path, ArtifactStore] = {}
+    own_writes: dict[Path, set[int] | None] = {}
     problems: list[str] = []
     for event in context.telemetry.iter_events(context.run_id, event_types={STORES_DECLARED_EVENT}):
         for item in event.payload.get("stores", []):
@@ -473,31 +481,58 @@ def _declared_stores(context: EvidenceContext) -> tuple[dict[Path, ArtifactStore
                     f"{location.writes} write(s) declared when the run ended"
                 )
             stores[directory] = store
-    return stores, problems
+            sequences, earlier = location.own_sequences(), own_writes.get(directory, set())
+            own_writes[directory] = (
+                None if sequences is None or earlier is None else earlier | sequences
+            )
+    return stores, own_writes, problems
 
 
-def _deliverables_finding(stores: list[ArtifactStore]) -> EvidenceFinding:
-    tracked = sum(len(store.paths(limit=sys.maxsize)) for store in stores)
-    if not tracked:
+def _deliverables_finding(
+    stores: dict[Path, ArtifactStore], own_writes: dict[Path, set[int] | None]
+) -> EvidenceFinding:
+    """Compare the run's files with the disk; in a store several runs share, only its own."""
+
+    compared = 0
+    superseded: list[str] = []
+    differences: list[DiskDifference] = []
+    for directory, store in stores.items():
+        sequences = own_writes.get(directory)
+        if sequences is None:
+            compared += len(store.paths(limit=sys.maxsize))
+            differences.extend(store.verify_on_disk())
+            continue
+        checked = store.verify_writes(sequences)
+        compared += checked.compared
+        superseded.extend(checked.superseded)
+        differences.extend(checked.differences)
+    later = (
+        f"{len(superseded)} file(s) this run wrote have a later recorded write and were left to it"
+        if superseded
+        else ""
+    )
+    if not compared:
         return EvidenceFinding(
             check="deliverables",
             ok=True,
-            detail="the run recorded no written file, so there is nothing to compare",
+            detail=later or "the run recorded no written file, so there is nothing to compare",
             standing="not-applicable",
         )
-    differences = [item for store in stores for item in store.verify_on_disk()]
     if not differences:
         return EvidenceFinding(
             check="deliverables",
             ok=True,
-            detail=f"{tracked} file(s) on disk match the last write recorded for each",
+            detail=f"{compared} file(s) on disk match the last write recorded for each"
+            + (f"; {later}" if later else ""),
         )
     shown = "; ".join(item.detail for item in differences[:3])
     more = f" (and {len(differences) - 3} more)" if len(differences) > 3 else ""
     return EvidenceFinding(
         check="deliverables",
         ok=False,
-        detail=f"{len(differences)} of {tracked} file(s) differ from the record: {shown}{more}",
+        detail=f"{len(differences)} of {compared} file(s) differ from the record: {shown}{more} "
+        "No recorded write explains this; an edit you made by hand reads the same as tampering."
+        + (f" {later[0].upper()}{later[1:]}." if later else ""),
     )
 
 
