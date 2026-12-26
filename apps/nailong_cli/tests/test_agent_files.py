@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import pytest
 from nailong_agent_sdk import ScriptedModel
+from nailong_agent_sdk.agent.verification import VerificationStatus
+from nailong_agent_sdk.developer_tools.agent_handoffs import agent_handoffs
 from nailong_agent_sdk.starter import ModelSetup
 
 from nailong_cli.agent_files import load_agent_files, tool_level
@@ -103,6 +105,36 @@ def test_a_read_only_subagent_runs_in_the_background_and_its_answer_is_collected
     assert code == 0, err
     assert "found it" in out
     assert "agent-1: done" in out
+
+
+def test_a_background_helper_is_linked_to_the_call_that_started_it(project, home):
+    write_agent(project_agents(project), "scout", "description: Finds things\nmodel: cheap-model\n")
+    build = models(
+        **{
+            "test-model": [
+                call("agent_start", agent="scout", task="look"),
+                call("agent_result", run="agent-1", wait_seconds=30),
+                final("main done"),
+            ],
+            "cheap-model": [final("found it")],
+        }
+    )
+    code, _, err, _ = run_cli(project, home, [], lines="Go\n/exit\n", interactive=True, build=build)
+    assert code == 0, err
+    roots = {path.parent.parent for path in home.rglob(".agent-telemetry/telemetry.sqlite3")} | {
+        path.parent.parent for path in project.rglob(".agent-telemetry/telemetry.sqlite3")
+    }
+    (link,) = [item for root in roots for item in agent_handoffs(root)]
+    assert link.sender_tool == "agent_start" and link.sender_run_id != link.receiver_run_id
+    assert link.answer_status == "completed"
+    assert link.message_check is VerificationStatus.PASS
+    journals = [
+        path.read_text(encoding="utf-8", errors="replace")
+        for base in (home, project)
+        for path in base.rglob(".agent-tool-results/**/*")
+        if path.is_file()
+    ]
+    assert any("agent_run_id" in text and link.receiver_run_id in text for text in journals)
 
 
 def test_only_read_only_subagents_may_run_in_the_background(project, home):

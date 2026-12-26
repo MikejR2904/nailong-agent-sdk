@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **294 files, 993 classes and 3,844 functions** (methods and nested closures included).
+covers **298 files, 1005 classes and 3,888 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -370,7 +370,7 @@ for it. All three read only.
 command yet) follows data instead of the call stack. From the journal of a failing run it
 recovers what the run retrieved, typed as an artifact version, a stored result fetched again
 with `get_tool_result`, a registered command's output, a fetched page or a search, asks your
-checks which are defective and follows the first one: an artifact to its writer and that
+checks which are defective and follows every one, the first as the main path: an artifact to its writer and that
 writer's own retrievals, a stored result to the run that recorded it, and a command output, page
 or search to the call that retrieved it, where it stops because that data comes from outside the
 SDK's records. It links the end of the trace to its model turn and names ambiguity instead of
@@ -653,15 +653,16 @@ the run options. Everything else is a parameter too:
 | [`agent/verifier_calibration.py`](agent.md#agentverifier_calibrationpy---a-signed-record-of-how-far-a-verifier-can-be-trusted-and-a-gate-that-refuses-one-without-it) | 596 | a signed record of how far a verifier can be trusted, and a gate that refuses one without it |
 | [`agent/wire_log.py`](agent.md#agentwire_logpy---what-an-adapter-really-sent-and-received-during-one-model-turn) | 77 | what an adapter really sent and received during one model turn |
 | [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 196 | public surface of the developer utilities |
+| [`developer_tools/agent_handoffs.py`](developer_tools.md#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 200 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](developer_tools.md#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](developer_tools.md#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
 | [`developer_tools/assumption_extractors.py`](developer_tools.md#developer_toolsassumption_extractorspy---two-more-extractors-for-the-assumption-audit-the-shape-of-the-output-and-the-agents-own-reasoning) | 145 | two more extractors for the assumption audit: the shape of the output and the agent's own reasoning |
 | [`developer_tools/assumption_match.py`](developer_tools.md#developer_toolsassumption_matchpy---how-a-finding-is-compared-with-another-finding-and-with-a-declaration-in-layers) | 186 | how a finding is compared with another finding and with a declaration, in layers |
 | [`developer_tools/attribute_defect.py`](developer_tools.md#developer_toolsattribute_defectpy---which-write-of-an-artifact-introduced-a-defect-and-which-agent-made-it) | 286 | which write of an artifact introduced a defect, and which agent made it |
 | [`developer_tools/attribute_failure.py`](developer_tools.md#developer_toolsattribute_failurepy---which-failure-and-which-model-decision-stopped-a-run) | 390 | which failure, and which model decision, stopped a run |
-| [`developer_tools/attribute_lineage.py`](developer_tools.md#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 650 | trace a failing run back through what it read to the write or the retrieval that began it |
+| [`developer_tools/attribute_lineage.py`](developer_tools.md#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 329 | trace a failing run back through what it read to the write or the retrieval that began it |
 | [`developer_tools/attribute_result.py`](developer_tools.md#developer_toolsattribute_resultpy---which-tool-result-of-an-agent-run-first-failed-the-callers-check-and-which-model-turn-asked-for-it) | 207 | which tool result of an agent run first failed the caller's check, and which model turn asked for it |
-| [`developer_tools/attribute_root_cause.py`](developer_tools.md#developer_toolsattribute_root_causepy---one-ranked-answer-to-where-a-failed-run-began) | 1152 | one ranked answer to where a failed run began |
+| [`developer_tools/attribute_root_cause.py`](developer_tools.md#developer_toolsattribute_root_causepy---one-ranked-answer-to-where-a-failed-run-began) | 1247 | one ranked answer to where a failed run began |
 | [`developer_tools/catalog.py`](developer_tools.md#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
 | [`developer_tools/cli.py`](developer_tools.md#developer_toolsclipy---the-nailong-agent-sdk-dev-command-line) | 1135 | the `nailong-agent-sdk-dev` command line |
 | [`developer_tools/decision_links.py`](developer_tools.md#developer_toolsdecision_linkspy---which-model-turn-a-failing-finding-traces-back-to) | 355 | which model turn a failing finding traces back to |
@@ -670,6 +671,8 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/decision_sampling.py`](developer_tools.md#developer_toolsdecision_samplingpy---ask-a-model-the-same-question-again-and-see-which-of-its-choices-were-not-forced) | 184 | ask a model the same question again, and see which of its choices were not forced |
 | [`developer_tools/diagnose.py`](developer_tools.md#developer_toolsdiagnosepy---where-a-run-first-went-wrong-what-ended-it-and-what-it-held-up) | 734 | where a run first went wrong, what ended it and what it held up |
 | [`developer_tools/inspect.py`](developer_tools.md#developer_toolsinspectpy---read-only-run-evidence-inspection) | 226 | read-only run evidence inspection |
+| [`developer_tools/lineage_records.py`](developer_tools.md#developer_toolslineage_recordspy---the-inputs-and-artifact-reads-a-runs-journal-holds-typed) | 375 | the inputs and artifact reads a run's journal holds, typed |
+| [`developer_tools/lineage_walk.py`](developer_tools.md#developer_toolslineage_walkpy---follow-every-defective-input-of-a-run-to-the-origin-its-records-support) | 506 | follow every defective input of a run to the origin its records support |
 | [`developer_tools/matcher_calibration.py`](developer_tools.md#developer_toolsmatcher_calibrationpy---fit-the-audits-word-share-thresholds-to-pairs-of-texts-a-person-or-a-specification-labelled) | 273 | fit the audit's word-share thresholds to pairs of texts a person or a specification labelled |
 | [`developer_tools/model_record.py`](developer_tools.md#developer_toolsmodel_recordpy---check-that-a-runs-recorded-model-turns-are-intact) | 339 | check that a run's recorded model turns are intact |
 | [`developer_tools/quality.py`](developer_tools.md#developer_toolsqualitypy---closed-ruff-quality-check) | 92 | closed Ruff quality check |
@@ -804,7 +807,7 @@ the run options. Everything else is a parameter too:
 | [`observability/sinks.py`](observability.md#observabilitysinkspy---where-signed-records-are-kept-outside-the-run-root) | 117 | where signed records are kept outside the run root |
 | [`observability/telemetry_helpers.py`](observability.md#observabilitytelemetry_helperspy---tiny-constructors-for-timestamps-and-metric-observations-and-the-shared-hash-chain-checker) | 100 | tiny constructors for timestamps and metric observations, and the shared hash-chain checker |
 | [`observability/telemetry_models.py`](observability.md#observabilitytelemetry_modelspy---telemetry-event-context-actor-and-metric-contracts) | 278 | telemetry event, context, actor and metric contracts |
-| [`observability/telemetry_store.py`](observability.md#observabilitytelemetry_storepy---durable-telemetry-ledger-sqlite-events-with-a-per-run-hash-chain-plus-metrics) | 1026 | durable telemetry ledger: SQLite events with a per-run hash chain, plus metrics |
+| [`observability/telemetry_store.py`](observability.md#observabilitytelemetry_storepy---durable-telemetry-ledger-sqlite-events-with-a-per-run-hash-chain-plus-metrics) | 1253 | durable telemetry ledger: SQLite events with a per-run hash chain, plus metrics |
 | [`observability/terminal_link.py`](observability.md#observabilityterminal_linkpy---the-cross-link-between-a-runs-last-telemetry-event-and-last-audit-entry) | 124 | the cross-link between a run's last telemetry event and last audit entry |
 | [`observability/timestamp.py`](observability.md#observabilitytimestamppy---rfc-3161-trusted-timestamps-for-checkpoints-and-tree-heads) | 629 | RFC 3161 trusted timestamps for checkpoints and tree heads |
 | [`observability/trace_context.py`](observability.md#observabilitytrace_contextpy---w3c-trace-context-ids-the-traceparent-header-and-the-process-resource) | 181 | W3C Trace Context ids, the traceparent header and the process resource |
@@ -818,13 +821,14 @@ the run options. Everything else is a parameter too:
 | [`specifications/retrieval_models.py`](specifications.md#specificationsretrieval_modelspy---retrieval-document-query-candidate-and-result-contracts) | 121 | retrieval document, query, candidate and result contracts |
 | [`specifications/vision.py`](specifications.md#specificationsvisionpy---vision-extraction-adapter-protocol-and-trivial-adapters) | 43 | vision-extraction adapter protocol and trivial adapters |
 | [`starter/__init__.py`](starter.md#starter__init__py---the-short-path-public-names-of-the-starter-layer) | 53 | the short path: public names of the starter layer |
-| [`starter/agent.py`](starter.md#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 537 | one object that builds the definition, runtime and task, runs them and reports plainly |
+| [`starter/agent.py`](starter.md#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 542 | one object that builds the definition, runtime and task, runs them and reports plainly |
 | [`starter/core_tools.py`](starter.md#startercore_toolspy---the-sdks-governed-file-tools-offered-to-an-agent-with-one-call) | 51 | the SDK's governed file tools, offered to an agent with one call |
 | [`starter/models.py`](starter.md#startermodelspy---name-a-model-once-the-adapter-and-the-binding-the-agent-definition-needs) | 119 | name a model once: the adapter and the binding the agent definition needs |
 | [`starter/toolbox.py`](starter.md#startertoolboxpy---everything-an-agent-may-call-behind-one-executor-that-runs-only-what-was-handed-to-it) | 129 | everything an agent may call, behind one executor that runs only what was handed to it |
 | [`starter/tools.py`](starter.md#startertoolspy---turn-a-plain-python-function-into-a-tool-the-sdk-can-declare-validate-and-run) | 110 | turn a plain Python function into a tool the SDK can declare, validate and run |
 | [`starter/cancel.py`](starter.md#startercancelpy---a-flag-a-caller-sets-to-stop-a-run-between-steps) | 16 | a flag a caller sets to stop a run between steps |
 | [`starter/checks.py`](starter.md#startercheckspy---output-checks-as-plain-functions-accept-an-answer-only-when-something-else-agrees) | 40 | output checks as plain functions: accept an answer only when something else agrees |
+| [`starter/handoffs.py`](starter.md#starterhandoffspy---record-which-run-handed-work-to-an-agent-run-and-what-came-back) | 119 | record which run handed work to an agent run, and what came back |
 | [`starter/hooks.py`](starter.md#starterhookspy---tool-hooks-as-plain-functions-look-at-a-call-before-it-runs-or-at-its-result-after) | 79 | tool hooks as plain functions: look at a call before it runs, or at its result after |
 | [`starter/images.py`](starter.md#starterimagespy---pictures-to-show-the-model-a-file-becomes-a-size-checked-base64-attachment) | 47 | pictures to show the model: a file becomes a size-checked, base64 attachment |
 | [`starter/mcp_tools.py`](starter.md#startermcp_toolspy---tools-from-external-mcp-servers-offered-to-an-agent-like-any-other-tool) | 96 | tools from external MCP servers, offered to an agent like any other tool |
@@ -838,7 +842,7 @@ the run options. Everything else is a parameter too:
 | [`starter/forge_report.py`](starter.md#starterforge_reportpy---what-a-proposed-tools-source-reaches-for-as-a-note-for-the-reviewer) | 54 | what a proposed tool's source reaches for, as a note for the reviewer |
 | [`starter/forge_runner.py`](starter.md#starterforge_runnerpy---standalone-script-a-forged-tool-runs-under) | 29 | standalone script a forged tool runs under |
 | [`starter/notebook_tools.py`](starter.md#starternotebook_toolspy---edit-a-cell-of-a-jupyter-notebook-anywhere-in-a-project-without-running-it) | 60 | edit a cell of a Jupyter notebook anywhere in a project, without running it |
-| [`starter/planner.py`](starter.md#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 591 | turn a plain request into a validated plan, then run it as one agent or as a team |
+| [`starter/planner.py`](starter.md#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 627 | turn a plain request into a validated plan, then run it as one agent or as a team |
 | [`starter/session_store.py`](starter.md#startersession_storepy---a-sessions-turns-on-disk-as-a-hash-chain) | 118 | a session's turns on disk as a hash chain |
 | [`starter/sessions.py`](starter.md#startersessionspy---sessions-continue-a-conversation-across-runs-and-processes-or-fork-it) | 146 | sessions: continue a conversation across runs and processes, or fork it |
 | [`state/__init__.py`](state.md#state__init__py---package-marker-for-durable-run-state) | 3 | package marker for durable run state |
@@ -895,7 +899,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 294 files, 993 classes and 3844 functions (including methods and nested closures), each with a written description.*
+*Coverage: 298 files, 1005 classes and 3888 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

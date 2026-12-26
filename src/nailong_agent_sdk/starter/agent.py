@@ -54,6 +54,7 @@ from ..tools.decision_signatures import ApproverKeys
 from ..tools.tools import ToolInvocationContext
 from .checks import CHECK_GATE_ID, OutputCheck, gate_callback
 from .effects import EffectRecorder, EffectReport
+from .handoffs import HandoffRecord
 from .hooks import AfterTool, BeforeTool, after_tool_hooks, before_tool_hooks
 from .images import with_images
 from .models import ModelSetup
@@ -462,6 +463,7 @@ class Agent:
             pause=self.pause,
             recording=self._recording,
         )
+        handoff = HandoffRecord.begin(self.services.telemetry, task_id, self._name, prompt)
         periodic = (
             PeriodicCheckpoints(self.services, task_id, self._checkpoint_interval).start()
             if self._checkpoint_interval is not None and self.services.checkpointer is not None
@@ -472,9 +474,12 @@ class Agent:
         finally:
             if periodic is not None:
                 periodic.stop()
-        await self.services.checkpoint_after_run(task_id)
         cost = agent.cost_ledger.to_json() if agent.cost_ledger.calls else None
-        return self._answer(result, session or task_id, cost)
+        answer = self._answer(result, session or task_id, cost)
+        if handoff.linked:
+            handoff.finish(answer.status, answer.text)
+        await self.services.checkpoint_after_run(task_id)
+        return answer
 
     def _answer(self, result: AgentResult, session: str, cost: dict[str, Any] | None) -> Answer:
         status, output, reason = result.status.value, result.output, result.reason

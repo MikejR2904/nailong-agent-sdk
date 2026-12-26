@@ -17,7 +17,15 @@ from ..memory.context_projection import FileToolResultJournal
 from ..tools.artifacts import ArtifactStore, ArtifactVersion
 from .attribute_defect import DefectWriter, _writer, attribute_defect, content_check
 from .attribute_failure import FailureAttribution, RootAttribution, attribute_failure
-from .attribute_lineage import ContentCheck, InputRef, OriginKind, ResultCheck, attribute_lineage
+from .attribute_lineage import (
+    ContentCheck,
+    InputRef,
+    LineageAttribution,
+    LineageOrigin,
+    OriginKind,
+    ResultCheck,
+    attribute_lineage,
+)
 from .attribute_result import attribute_result_defect
 from .decision_links import DecisionRef, attach_reasoning
 from .decision_records import (
@@ -29,6 +37,7 @@ from .decision_records import (
     delegation_records,
     verification_records,
 )
+from .lineage_records import text_fails
 from .reasoning_trace import ReasoningLookup
 from .requirement_trace import RequirementProblemKind, RequirementReport
 from .state_repair import (
@@ -46,6 +55,11 @@ MAX_CANDIDATES = 50
 UNSCOPED_NOTE = (
     "the approval that authorized this call was not bound to its exact arguments, so it also "
     "covered other calls of the same capability"
+)
+
+REPEATED_NOTE = (
+    "the arguments of this call already fail the check, so the result may only repeat what the "
+    "agent wrote in the call"
 )
 
 type DefectCheck = Callable[[bytes, ArtifactVersion], bool]
@@ -422,6 +436,10 @@ def _result_candidates(
     if found.first_defective is None:
         return []
     item = found.first_defective
+    record = FileToolResultJournal(run_root, read_only=True).read(item.handle_id)
+    call = record.get("call")
+    arguments = call.get("arguments") if isinstance(call, dict) else None
+    repeated = isinstance(arguments, dict) and text_fails(check, item.tool, arguments)
     return [
         _candidate(
             CauseKind.DEFECTIVE_RESULT,
@@ -434,6 +452,7 @@ def _result_candidates(
             evidence=[
                 f"result {item.position} of {found.results} fails the check ({found.check})",
                 f"{found.evaluations} result(s) examined in the order they were produced",
+                *([REPEATED_NOTE] if repeated else []),
             ],
         )
     ]
@@ -594,34 +613,41 @@ def _lineage_candidates(
     if traced.ok:
         return [], []
     ambiguous = any(hop.ambiguous for hop in traced.hops)
+    others = [_other_candidate(run_id, item) for item in traced.other_origins]
+    if traced.other_origins_truncated:
+        not_examined.append(
+            f'Run "{run_id}": it has more defective inputs than the trace follows, so other '
+            "origins may be missing."
+        )
     if traced.origin_kind is OriginKind.NONE and not ambiguous:
         not_examined.append(
             f'Run "{run_id}": the data trace found a defective input but no origin: '
             f"{traced.origin_reason}"
         )
-        return [], []
+        return others, _runs_of(traced)
     inferred = [item for item in traced.relations if item.basis.value == "inferred"]
     evidence = [
         f"{len(traced.hops)} hop(s) from run {run_id}",
         traced.origin_reason,
         *(item.detail for item in inferred[:3]),
     ]
-    if traced.origin is not None:
+    if not traced.origin_settled:
+        evidence.append("the last run also received inputs that were not checked or are unclear")
+    if traced.origin_kind is OriginKind.AGENT_MESSAGE:
+        subject = f"answer of run {traced.origin_run_id}"
+    elif traced.origin is not None:
         subject = traced.origin.tool_call_id or run_id
     elif traced.origin_input is not None:
-        subject = traced.origin_input.tool_call_id
+        subject = f"{traced.origin_input.tool} call {traced.origin_input.tool_call_id}"
     else:
         read = traced.hops[-1].defective_read
         subject = read.tool_call_id if read is not None else run_id
-    hop_runs = [hop.run_id for hop in traced.hops]
-    if traced.origin is not None and traced.origin.agent_run_id is not None:
-        hop_runs.append(traced.origin.agent_run_id)
     candidate = [
         _candidate(
             CauseKind.UPSTREAM_ORIGIN,
             CauseBasis.AMBIGUOUS if ambiguous else CauseBasis.TRACED,
             subject,
-            traced.origin.agent_run_id if traced.origin is not None else run_id,
+            traced.origin_run_id or run_id,
             traced.summary,
             decision=traced.origin_decision,
             writer=traced.origin,
@@ -629,7 +655,48 @@ def _lineage_candidates(
             evidence=evidence,
         )
     ]
-    return candidate, hop_runs
+    return [*candidate, *others], _runs_of(traced)
+
+
+def _runs_of(traced: LineageAttribution) -> list[str]:
+    runs = [
+        *(hop.run_id for hop in traced.hops),
+        traced.origin_run_id,
+        *(run for item in traced.other_origins for run in (item.reached_from_run, item.run_id)),
+    ]
+    return list(dict.fromkeys(run for run in runs if run is not None))
+
+
+def _other_candidate(run_id: str, item: LineageOrigin) -> RootCauseCandidate:
+    unclear = item.ambiguous or item.may_repeat_call is not None or item.kind is OriginKind.NONE
+    evidence = [
+        f'reached from call "{item.reached_from_call}" of run {item.reached_from_run}',
+        item.reason,
+    ]
+    if item.may_repeat_call is not None:
+        evidence.append(
+            f'call "{item.may_repeat_call}" of the same run received defective data earlier, so '
+            "this may only repeat it"
+        )
+    if item.kind is OriginKind.AGENT_MESSAGE:
+        subject = f"answer of run {item.run_id}"
+    elif item.writer is not None:
+        subject = item.writer.tool_call_id or item.reached_from_call
+    elif item.input is not None:
+        subject = f"{item.input.tool} call {item.input.tool_call_id}"
+    else:
+        subject = item.reached_from_call
+    return _candidate(
+        CauseKind.UPSTREAM_ORIGIN,
+        CauseBasis.AMBIGUOUS if unclear else CauseBasis.TRACED,
+        subject,
+        item.run_id or run_id,
+        f'Run "{item.reached_from_run}" also received defective data through call '
+        f'"{item.reached_from_call}". {item.reason}',
+        writer=item.writer,
+        origin_input=item.input,
+        evidence=evidence,
+    )
 
 
 def _unchecked_candidates(
@@ -864,6 +931,14 @@ def _unscoped(record: ApprovalRecord) -> bool:
 def _call_of(item: RootCauseCandidate) -> tuple[str, str] | None:
     if item.writer is not None and item.writer.agent_run_id and item.writer.tool_call_id:
         return item.writer.agent_run_id, item.writer.tool_call_id
+    if (
+        item.run_id is not None
+        and item.input is not None
+        and item.basis is not CauseBasis.AMBIGUOUS
+    ):
+        if item.input.derived_from_run_id is not None:
+            return None
+        return item.run_id, item.input.tool_call_id
     if item.run_id is not None and item.decision is not None and item.decision.tool_call_id:
         return item.run_id, item.decision.tool_call_id
     return None
@@ -914,6 +989,8 @@ def _fault_class(
     altered: set[tuple[str | None, str | None]],
     compared: set[tuple[str, str]],
 ) -> FaultClass:
+    if item.kind is CauseKind.DEFECTIVE_RESULT and REPEATED_NOTE in item.evidence:
+        return FaultClass.UNCLASSIFIED
     if item.kind in {CauseKind.RECORD_INCONSISTENCY, CauseKind.DEFECTIVE_RESULT}:
         return FaultClass.TOOL_RESULT
     if item.kind in {CauseKind.REFERENCE_DEVIATION, CauseKind.REFERENCE_DRIFT}:

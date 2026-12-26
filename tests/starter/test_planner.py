@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from nailong_agent_sdk import ScriptedModel
+from nailong_agent_sdk.developer_tools.agent_handoffs import agent_handoffs
 from nailong_agent_sdk.starter import Agent, ModelSetup
 from nailong_agent_sdk.starter.planner import (
     DraftTask,
@@ -247,6 +248,11 @@ def test_a_team_runs_in_waves_and_a_later_task_receives_the_earlier_results(tmp_
         ("start", "brief")
     )
     assert result.order[-1] == "brief"
+    (handoff,) = agent_handoffs(tmp_path / "w" / "brief")
+    assert [(item.label, item.run_id) for item in handoff.sources] == [
+        (name, result.outcomes[name].run_id) for name in ("pricing", "security")
+    ]
+    assert all(item.run_id for item in handoff.sources)
 
 
 def test_when_a_task_fails_the_tasks_that_need_it_are_skipped_not_run(tmp_path):

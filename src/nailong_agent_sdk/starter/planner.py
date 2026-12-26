@@ -25,6 +25,7 @@ from ..state.planning import (
     TaskSignalUse,
 )
 from .agent import DEFAULT_WORKSPACE, Agent, Answer
+from .handoffs import AnswerSource, answers_given
 from .models import ModelSetup
 from .toolbox import ToolGroup
 from .tools import FunctionTool
@@ -100,6 +101,7 @@ class TaskOutcome:
     status: str
     text: str = ""
     reason: str | None = None
+    run_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -408,7 +410,13 @@ class PlanProposal:
             try:
                 agent = factory(by_role[task.role], task)
                 prompt = self._worker_prompt(task, outcomes, by_id)
-                return await agent.run(prompt + (f"\n\n{extra}" if extra else "")), None
+                given = [
+                    AnswerSource(parent, outcomes[parent].run_id, outcomes[parent].text)
+                    for parent in task.depends_on
+                    if outcomes[parent].text
+                ]
+                with answers_given(given):
+                    return await agent.run(prompt + (f"\n\n{extra}" if extra else "")), None
             except Exception as error:
                 return None, f"{type(error).__name__}: {error}"
             finally:
@@ -426,7 +434,9 @@ class PlanProposal:
                     notify("start", task, None)
                     answer, error = await attempt_once(task, extra)
                     if answer is not None and answer.ok:
-                        outcomes[task.id] = TaskOutcome("completed", answer.text)
+                        outcomes[task.id] = TaskOutcome(
+                            "completed", answer.text, run_id=answer.result.task_id
+                        )
                         notify("done", task, answer)
                         return
                     reason = error if answer is None else str(answer.reason)

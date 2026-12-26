@@ -107,6 +107,7 @@ def test_the_inputs_of_a_run_are_typed_and_every_retrieval_is_an_observed_fact(w
         "c1": InputKind.PROCESS_OUTPUT,
         "c2": InputKind.WEB_FETCH,
         "c3": InputKind.WEB_SEARCH,
+        "c4": InputKind.TOOL_RESULT,
     }
     (retrieval,) = collect_inputs(root, "r2")
     assert retrieval.kind is InputKind.STORED_RESULT

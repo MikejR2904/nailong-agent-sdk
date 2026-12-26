@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import threading
 import time
 from collections.abc import Callable
@@ -119,6 +120,7 @@ class BackgroundRun:
     text: str = ""
     reason: str = ""
     steps: int = 0
+    agent_run_id: str = ""
 
 
 class BackgroundAgents:
@@ -174,7 +176,10 @@ class BackgroundAgents:
         token = CancelToken()
         self._live.add(run.id, f"{run.id} [{agent}] (background)", token, helper)
         thread = threading.Thread(
-            target=self._work, args=(run, helper, token), name=run.id, daemon=True
+            target=contextvars.copy_context().run,
+            args=(self._work, run, helper, token),
+            name=run.id,
+            daemon=True,
         )
         self._threads[run.id] = thread
         thread.start()
@@ -185,6 +190,7 @@ class BackgroundAgents:
         try:
             answer = asyncio.run(helper.run(run.task, cancellation=token))
             run.steps = answer.steps
+            run.agent_run_id = answer.result.task_id
             if answer.ok:
                 run.status, run.text = "done", answer.text
             else:
@@ -217,6 +223,8 @@ class BackgroundAgents:
             out["answer"] = run.text
         elif run.status != "running":
             out["reason"] = run.reason
+        if run.agent_run_id:
+            out["agent_run_id"] = run.agent_run_id
         return out
 
     def ids(self) -> list[str]:

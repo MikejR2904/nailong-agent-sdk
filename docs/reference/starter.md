@@ -5,7 +5,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 | File | Lines | Role |
 |---|---:|---|
 | [`starter/__init__.py`](#starter__init__py---the-short-path-public-names-of-the-starter-layer) | 53 | the short path: public names of the starter layer |
-| [`starter/agent.py`](#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 397 | one object that builds the definition, runtime and task, runs them and reports plainly |
+| [`starter/agent.py`](#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 542 | one object that builds the definition, runtime and task, runs them and reports plainly |
 | [`starter/cancel.py`](#startercancelpy---a-flag-a-caller-sets-to-stop-a-run-between-steps) | 16 | a flag a caller sets to stop a run between steps |
 | [`starter/checks.py`](#startercheckspy---output-checks-as-plain-functions-accept-an-answer-only-when-something-else-agrees) | 40 | output checks as plain functions: accept an answer only when something else agrees |
 | [`starter/chain_log.py`](#starterchain_logpy---an-append-only-jsonl-file-whose-records-are-chained-by-hash) | 79 | an append-only JSONL file whose records are chained by hash |
@@ -14,11 +14,12 @@ A wrapper over the existing parts for a caller who wants a working agent without
 | [`starter/forge_execution.py`](#starterforge_executionpy---run-a-forged-tools-source-in-a-disposable-subprocess-and-read-back-its-json-result) | 131 | run a forged tool's source in a disposable subprocess and read back its JSON result |
 | [`starter/forge_report.py`](#starterforge_reportpy---what-a-proposed-tools-source-reaches-for-as-a-note-for-the-reviewer) | 54 | what a proposed tool's source reaches for, as a note for the reviewer |
 | [`starter/forge_runner.py`](#starterforge_runnerpy---standalone-script-a-forged-tool-runs-under) | 29 | standalone script a forged tool runs under |
+| [`starter/handoffs.py`](#starterhandoffspy---record-which-run-handed-work-to-an-agent-run-and-what-came-back) | 119 | record which run handed work to an agent run, and what came back |
 | [`starter/hooks.py`](#starterhookspy---tool-hooks-as-plain-functions-look-at-a-call-before-it-runs-or-at-its-result-after) | 79 | tool hooks as plain functions: look at a call before it runs, or at its result after |
 | [`starter/images.py`](#starterimagespy---pictures-to-show-the-model-a-file-becomes-a-size-checked-base64-attachment) | 47 | pictures to show the model: a file becomes a size-checked, base64 attachment |
 | [`starter/mcp_tools.py`](#startermcp_toolspy---tools-from-external-mcp-servers-offered-to-an-agent-like-any-other-tool) | 96 | tools from external MCP servers, offered to an agent like any other tool |
 | [`starter/notebook_tools.py`](#starternotebook_toolspy---edit-a-cell-of-a-jupyter-notebook-anywhere-in-a-project-without-running-it) | 60 | edit a cell of a Jupyter notebook anywhere in a project, without running it |
-| [`starter/planner.py`](#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 591 | turn a plain request into a validated plan, then run it as one agent or as a team |
+| [`starter/planner.py`](#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 627 | turn a plain request into a validated plan, then run it as one agent or as a team |
 | [`starter/session_store.py`](#startersession_storepy---a-sessions-turns-on-disk-as-a-hash-chain) | 118 | a session's turns on disk as a hash chain |
 | [`starter/sessions.py`](#startersessionspy---sessions-continue-a-conversation-across-runs-and-processes-or-fork-it) | 146 | sessions: continue a conversation across runs and processes, or fork it |
 | [`starter/skills.py`](#starterskillspy---skills-as-files-a-markdown-file-becomes-task-context-the-model-is-given) | 23 | skills as files: a markdown file becomes task context the model is given |
@@ -250,6 +251,23 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ---
 
+### `starter/handoffs.py` - record which run handed work to an agent run, and what came back
+
+*119 lines · depends on: `foundations/hashing.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `starter/tools.py` · used by: `starter/agent.py`, `starter/planner.py` · not re-exported at the package root*
+
+**Role in the workflow.** When an agent's tool call starts another agent, or a plan hands a task the answers of earlier tasks, the receiving run writes `agent.handoff-received` into its own hash-chained event stream at the start and `agent.handoff-returned` at the end. They name the sending agent, run and call and hold digests of the message, of each earlier answer and of the result. A run a person starts directly writes neither. `developer_tools/agent_handoffs.py` compares them with the sender's own record.
+
+**Contents**
+
+- **class `AnswerSource`** *(dataclass)* - An earlier answer put into a message: its label, the run that gave it (None when a task was not run again) and the text.
+  - `AnswerSource.payload(self) -> dict[str, Any]` - What the event holds: label, run id and digest, never the text.
+- `answers_given(sources: Sequence[AnswerSource]) -> Iterator[None]` *(context manager)* - Names the answers the next run started inside the block is given; that run takes them, so a run it starts itself does not. · *Called by:* `starter/planner.py`
+- **class `HandoffRecord`** *(dataclass)* - The handoff that started one run, or an empty one.
+  - `HandoffRecord.begin(cls, telemetry: TelemetryStore, run_id: str, agent: str, message: str) -> HandoffRecord` *(classmethod)* - Finds the sending call from the current tool call and writes the received event if there is one. · *Called by:* `starter/agent.py`
+  - `HandoffRecord.linked(self) -> bool` *(property)* - Whether an agent's call or an earlier answer started the run.
+  - `HandoffRecord.finish(self, status: str, answer: str) -> None` - Writes the returned event with the outcome and the answer's digest.
+  - `HandoffRecord._emit(self, event_type: str, status: str, payload: dict[str, Any]) -> None` - Writes one event with the sender's fields.
+
 ### `starter/images.py` - pictures to show the model: a file becomes a size-checked, base64 attachment
 
 *47 lines · depends on: `agent/provider_context.py` · used by: `starter/agent.py`, `starter/sessions.py` · not re-exported at the package root*
@@ -328,7 +346,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 - **class `PlannedTask`** - A task after compiling: its dependencies, and the results it produces and needs including the ordering results added for writers.
 - **class `ArchitectureChoice`** - Whether the plan should run as a team, with the reasons that were found.
   - `ArchitectureChoice.architecture(self) -> str` - Property: `team` or `single`.
-- **class `TaskOutcome`** - How one task ended: `completed`, `failed` or `skipped`, its text and the reason.
+- **class `TaskOutcome`** - How one task ended: `completed`, `failed` or `skipped`, its text, the reason and the id of the run that did it.
 - **class `TeamResult`** - The result of a team run: whether every task completed, the final text, each outcome and the order tasks started.
 - `_slug(text: str, joiner: str) -> str` - Lowercases text and joins its letters and digits with the given character, so `Read_And Summarize` becomes `read-and-summarize`.
 - `_normalised(draft: PlanDraft, roles: Sequence[Role]) -> PlanDraft` - Fixes harmless naming slips in a draft: task ids to kebab-case, result names to snake_case, role names to the offered spelling.

@@ -558,6 +558,16 @@ class TelemetryStore:
             ).fetchall()
         return [str(row[0]) for row in rows]
 
+    def run_ids_for_event(self, event_type: str) -> list[str]:
+        """Return the runs that recorded at least one event of a type, ordered by id."""
+
+        with self._lock, self._connection as connection:
+            rows = connection.execute(
+                f"SELECT DISTINCT run_id FROM events WHERE {_EVENT_TYPE} = ? ORDER BY run_id",
+                (event_type,),
+            ).fetchall()
+        return [str(row[0]) for row in rows]
+
     def run_snapshot_sequence(self, run_id: str) -> int:
         """Return the highest persisted sequence for an explicit verification boundary."""
 

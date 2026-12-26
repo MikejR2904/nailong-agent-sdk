@@ -5,11 +5,12 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | File | Lines | Role |
 |---|---:|---|
 | [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 108 | public surface of the developer utilities |
+| [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 200 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
 | [`developer_tools/attribute_defect.py`](#developer_toolsattribute_defectpy---which-write-of-an-artifact-introduced-a-defect-and-which-agent-made-it) | 286 | which write of an artifact introduced a defect, and which agent made it |
 | [`developer_tools/attribute_failure.py`](#developer_toolsattribute_failurepy---which-failure-and-which-model-decision-stopped-a-run) | 390 | which failure, and which model decision, stopped a run |
-| [`developer_tools/attribute_lineage.py`](#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 650 | trace a failing run back through what it read to the write or the retrieval that began it |
+| [`developer_tools/attribute_lineage.py`](#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 329 | trace a failing run back through what it read to the write or the retrieval that began it |
 | [`developer_tools/attribute_result.py`](#developer_toolsattribute_resultpy---which-tool-result-of-an-agent-run-first-failed-the-callers-check-and-which-model-turn-asked-for-it) | 207 | which tool result of an agent run first failed the caller's check, and which model turn asked for it |
 | [`developer_tools/catalog.py`](#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
 | [`developer_tools/cli.py`](#developer_toolsclipy---the-nailong-agent-sdk-dev-command-line) | 839 | the `nailong-agent-sdk-dev` command line |
@@ -17,6 +18,8 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/decision_sampling.py`](#developer_toolsdecision_samplingpy---ask-a-model-the-same-question-again-and-see-which-of-its-choices-were-not-forced) | 184 | ask a model the same question again, and see which of its choices were not forced |
 | [`developer_tools/diagnose.py`](#developer_toolsdiagnosepy---where-a-run-first-went-wrong-what-ended-it-and-what-it-held-up) | 711 | where a run first went wrong, what ended it and what it held up |
 | [`developer_tools/inspect.py`](#developer_toolsinspectpy---read-only-run-evidence-inspection) | 226 | read-only run evidence inspection |
+| [`developer_tools/lineage_records.py`](#developer_toolslineage_recordspy---the-inputs-and-artifact-reads-a-runs-journal-holds-typed) | 375 | the inputs and artifact reads a run's journal holds, typed |
+| [`developer_tools/lineage_walk.py`](#developer_toolslineage_walkpy---follow-every-defective-input-of-a-run-to-the-origin-its-records-support) | 506 | follow every defective input of a run to the origin its records support |
 | [`developer_tools/quality.py`](#developer_toolsqualitypy---closed-ruff-quality-check) | 92 | closed Ruff quality check |
 | [`developer_tools/trail.py`](#developer_toolstrailpy---read-trail-traces-judge-spans-with-a-model-and-score-the-judgements) | 355 | read TRAIL traces, judge spans with a model and score the judgements |
 | [`developer_tools/typed_values.py`](#developer_toolstyped_valuespy---read-values-as-typed-normalised-values-and-say-whether-a-number-follows-from-the-given-ones) | 323 | read values as typed, normalised values and say whether a number follows from the given ones |
@@ -29,6 +32,34 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 *196 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
 
 **Role in the workflow.** Re-exports the catalogue, validation, inspection, diagnosis, attribution, evidence verification and quality functions and report types.
+
+---
+
+### `developer_tools/agent_handoffs.py` - the handoffs between agent runs, with both sides compared
+
+*200 lines · depends on: `agent/verification.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `observability/audit_log.py`, `observability/telemetry_store.py` · used by: `developer_tools/lineage_walk.py` · not re-exported at the package root*
+
+**Role in the workflow.** Answers "who gave this agent its work, whose answers was it shown, and what came back?" The receiving run records digests of the message and of its answer (`starter/handoffs.py`); the sending run's journal holds the call and the result. `agent_handoffs(run_root)` reads both and compares them. A check is `pass` when they agree, `fail` when they differ and `unknown` when one side holds nothing to compare: a planner has no sending call, a background start returns before the answer exists, and a helper with its own workspace keeps its records in another run root.
+
+**Contents**
+
+- **class `AnswerSourceRef`** *(pydantic model; bases: StrictModel)* - An earlier run whose answer was put into the message: its label, run id, the digest of the answer as given, and whether that run's ledger holds the same answer.
+  - fields: `label`, `run_id`, `answer_sha256`, `answer_check`
+- **class `AgentHandoff`** *(pydantic model; bases: StrictModel)* - One piece of work given to a run: receiver, sender, the tool and call that carried it, digests of message and answer, the sources and the checks.
+  - fields: `receiver_agent`, `receiver_run_id`, `sender_agent`, `sender_run_id`, `sender_tool`, `sender_tool_call_id`, `message_sha256`, `message_chars`, `answer_sha256`, `answer_status`, `sources`, `message_check`, `answer_check`
+- **class `RunText`** - The task text and the final answer of runs, read once per run from the audit ledger.
+  - `RunText.__init__(self, run_root: Path) -> None` - Keeps the root and an empty cache.
+  - `RunText.task(self, run_id: str) -> str | None` - The task text the run received, or None when no ledger holds it.
+  - `RunText.answer(self, run_id: str) -> str | None` - The answer of its last final turn, or None.
+  - `RunText._read(self, run_id: str) -> tuple[str | None, str | None]` - Both texts from the cache, scanning the ledger the first time.
+  - `RunText._scan(self, run_id: str) -> tuple[str | None, str | None]` - Reads the run's ledger; one that cannot be read gives what was found before the error.
+- `agent_handoffs(run_root: Path, run_ids: Sequence[str] | None=None) -> list[AgentHandoff]` - Every handoff whose sender or receiver is one of the runs (all of them by default), with both sides compared.
+- `recorded_handoffs(run_root: Path, run_ids: Sequence[str] | None=None) -> list[AgentHandoff]` - The same handoffs as recorded, every check left `unknown`; it reads no journal and no ledger. · *Called by:* `developer_tools/lineage_walk.py::HandoffLinks.__init__`
+- `_handoff(run_id: str, events: Iterable[Any]) -> AgentHandoff | None` - One handoff from a run's received and returned events.
+- `_checked(root: Path, texts: RunText, item: AgentHandoff) -> AgentHandoff` - Compares the message, the answer and each source with the other side's record.
+- `_sender_record(root: Path, item: AgentHandoff) -> tuple[dict[str, Any], dict[str, Any]] | None` - The call and result in the sender's journal, or None.
+- `_compare(text: str, digest: str) -> VerificationStatus` - `pass` when the text has this digest, else `fail`.
+- `_answer_text(output: Any) -> str | None` - The answer in a final turn's output.
 
 ---
 
@@ -244,54 +275,22 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/attribute_lineage.py` - trace a failing run back through what it read to the write or the retrieval that began it
 
-*650 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/decision_links.py`, `foundations/contracts.py`, `foundations/hashing.py`, `foundations/text.py`, `memory/context_projection.py`, `observability/audit_log.py`, `tools/artifacts.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
+*329 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/decision_links.py`, `foundations/contracts.py`, `foundations/hashing.py`, `foundations/text.py`, `memory/context_projection.py`, `observability/audit_log.py`, `tools/artifacts.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
 
-**Role in the workflow.** The other attribution tools say where a failure became visible: a rejected result, a stopped node, one named path. This one follows data. From the journal of a run it recovers what the run retrieved, asks two caller-supplied checks which retrievals are defective, and follows the first defective one: an artifact version to its writer and then to that writer's own retrievals; a stored result fetched again with `get_tool_result` to the run that recorded it; a command output, a fetched page or a search to the call that retrieved it, where the trace ends because that data comes from outside the SDK's records. It ends the same way at a write whose run read nothing defective (the defect began in that run's own decision), at identical content written twice (reported as ambiguous), at a writer with no run id and at `max_depth`.
+**Role in the workflow.** The other attribution tools say where a failure became visible: a rejected result, a stopped node, one named path. This one follows data. From the journal of a run it recovers what the run retrieved, asks two caller-supplied checks which of them are defective, and follows every defective one (`lineage_walk.py`); the main path starts at the first: an artifact version to its writer and then to that writer's own retrievals; a stored result fetched again with `get_tool_result` to the run that recorded it; a command output, a fetched page or a search to the call that retrieved it, where the trace ends because that data comes from outside the SDK's records. It ends the same way at a write whose run read nothing defective (the defect began in that run's own decision), at identical content written twice (reported as ambiguous), at a writer with no run id and at `max_depth`. An answer of another agent is followed into the run that gave it. Only inputs that arrived before the write in question count. Any tool's result can be an input, so a tool the SDK does not know is reported and not skipped, and inputs nothing checked leave `origin_settled` false. Its records are read by `lineage_records.py`.
 
 **Algorithms & invariants.** Everything reported is *observed* (it is in the journal: this run called this tool at this position and got this result) or *inferred* (a hint produced only on request). The relation between a retrieval and a later write of the same run is `precedes`, observed, with `causal=false`: the records show the order and not what the model used. With `infer_verbatim=True` a write whose text contains, as an exact match, a line of at least `min_verbatim_chars` characters of the retrieved text also gets a `verbatim-containment` relation, `inferred`, `causal=false`; a near-copy gets none. Nothing is concluded from similarity. A read is matched to artifact versions by artifact id (`read_artifact`, `grep_artifact`, `diff_declared_artifacts`) or, for `read_file`, by the versions of the path whose lines equal the window returned; it is defective only when every candidate version fails `is_defective`. A retrieval is a process output when the tool is `run_registered_command` or its result has the shape of a `ProcessExecutionRecord`. Data that reached the run by any other path (a shell command that wrote a file, `grep` or `glob` over the workspace) is not an input here, and a summary says so: "only the inputs the journal recorded were checked".
 
 **Contents**
 
-- **class `InputKind`** *(enum; bases: StrEnum)* - `artifact`, `stored-result`, `process-output`, `web-fetch` or `web-search`.
-  - members: `ARTIFACT`, `STORED_RESULT`, `PROCESS_OUTPUT`, `WEB_FETCH`, `WEB_SEARCH`
-- **class `FlowBasis`** *(enum; bases: StrEnum)* - `observed` or `inferred`.
-  - members: `OBSERVED`, `INFERRED`
-- **class `FlowRelationKind`** *(enum; bases: StrEnum)* - `precedes` or `verbatim-containment`.
-  - members: `PRECEDES`, `VERBATIM_CONTAINMENT`
-- **class `OriginKind`** *(enum; bases: StrEnum)* - `artifact-write`, `external-input` or `none`.
-  - members: `ARTIFACT_WRITE`, `EXTERNAL_INPUT`, `NONE`
-- **class `InputRef`** *(pydantic model; bases: StrictModel)* - One retrieval a run made, as the journal recorded it: kind, basis (always observed), position, handle, tool, call id, the source (a template name, a URL, a query or a handle), the SHA-256 of the canonical output, for a stored result the handle, tool and call it was derived from, and whether the result check rejected it. · *Instantiated by:* `developer_tools/attribute_lineage.py::_classify`
-  - fields: `kind`, `basis`, `position`, `handle_id`, `tool`, `tool_call_id`, `source`, `content_sha256`, `derived_from_handle`, `derived_from_tool`, `derived_from_call_id`, `defective`
-- **class `FlowRelation`** *(pydantic model; bases: StrictModel)* - How an input and a later write of the same run relate: kind, basis, `causal` (false in every relation the module makes), the input and write call ids, the path and a sentence on the evidence. · *Instantiated by:* `developer_tools/attribute_lineage.py::_relations`
-  - fields: `kind`, `basis`, `causal`, `input_call_id`, `write_call_id`, `write_path`, `detail`
-- **class `LineageRead`** *(pydantic model; bases: StrictModel)* - One journaled read of an artifact and every version that could have served it as `DefectWriter` candidates, whether it was defective and why no version matched. · *Instantiated by:* `developer_tools/attribute_lineage.py::_reads`
-  - fields: `position`, `handle_id`, `tool`, `tool_call_id`, `path`, `artifact_id`, `candidates`, `defective`, `unmatched_reason`
-  - `LineageRead.unique() -> bool` *(property)* - Property: true when exactly one version could have served the read.
-- **class `LineageHop`** *(pydantic model; bases: StrictModel)* - A run on the path, how many reads and retrievals it made, the defective artifact read or defective input that led out of it, and whether that read was ambiguous. · *Instantiated by:* `developer_tools/attribute_lineage.py::attribute_lineage`
-  - fields: `run_id`, `reads`, `defective_read`, `defective_input`, `ambiguous`
-- **class `LineageAttribution`** *(pydantic model; bases: StrictModel)* - The hops, the kind of origin, the writer or the input at which the trace ended, the model turn behind it when the audit ledger links it, the relations between that input and the run's later writes, the reason the trace ended and a summary. · *Instantiated by:* `developer_tools/attribute_lineage.py::attribute_lineage`
-  - fields: `schema_version`, `run_id`, `ok`, `hops`, `origin_kind`, `origin`, `origin_input`, `origin_decision`, `relations`, `origin_reason`, `summary`
-- **class `_Index`** *(dataclass)* - The store with its versions indexed by artifact id and by path. · *Instantiated by:* `developer_tools/attribute_lineage.py::_index`
-- **class `_Entry`** *(dataclass)* - One journaled call of a run: position, handle, tool, call id, arguments and result.
-  - `_Entry.output() -> dict[str, Any]` *(property)* - Property: the result's `output` when it is an object, else an empty one.
-  - `_Entry.succeeded() -> bool` *(property)* - Property: whether the call's status was `succeeded`.
+- **class `LineageAttribution`** *(pydantic model; bases: StrictModel)* - The hops of the main path, the kind of origin, the run it belongs to (`origin_run_id`), the writer or input at which the trace ended, the model turn behind it when the audit ledger links it, whether everything that run received was checked (`origin_settled`), every further origin (`other_origins`, with `other_origins_truncated` when a run has more defective inputs than the trace follows), the relations between that input and the run's later writes, the reason the trace ended and a summary. · *Instantiated by:* `developer_tools/attribute_lineage.py::attribute_lineage`
+  - fields: `schema_version`, `run_id`, `ok`, `hops`, `origin_kind`, `origin_run_id`, `origin_settled`, `origin`, `origin_input`, `origin_decision`, `relations`, `origin_reason`, `other_origins`, `other_origins_truncated`, `summary`
 - `attribute_lineage(run_root: Path, workspace: Path, run_id: str, is_defective: ContentCheck, *, is_defective_result: ResultCheck | None=None, infer_verbatim: bool=False, min_verbatim_chars: int=DEFAULT_MIN_VERBATIM_CHARS, max_depth: int=DEFAULT_MAX_DEPTH) -> LineageAttribution` - Follows the defective inputs of a run upstream, read-only. Requires a journal under the run root and an artifact store under the workspace (a `ValueError` names the missing directory), `max_depth` and `min_verbatim_chars` of at least 1. Without `is_defective_result` only artifact reads can be defective.
 - `collect_inputs(run_root: Path, run_id: str) -> list[InputRef]` - The typed retrievals a run made, in the order they ran, none of them checked.
-- `_entries(journal: FileToolResultJournal, run_id: str) -> list[_Entry]` - The journal records of a run as entries, skipping any without a call and a result. · *Called by:* `developer_tools/attribute_lineage.py::attribute_lineage`
-- `_inputs(journal: FileToolResultJournal, entries: list[_Entry], check: ResultCheck | None) -> list[InputRef]` - The typed retrievals among the entries, each checked when a check is given.
-- `_classify(journal: FileToolResultJournal, entry: _Entry) -> InputRef | None` - Names the kind of retrieval a call was, or `None` when it brought no typed input.
-- `_original(journal: FileToolResultJournal, handle: str | None) -> dict[str, Any] | None` - The journal record behind a handle, or `None` when it cannot be read.
-- `_checked_subject(journal: FileToolResultJournal, entry: _Entry, ref: InputRef) -> tuple[str, dict[str, Any], dict[str, Any]]` - What the result check is given: the call itself, or for a stored result the original call and result it re-fetched.
-- `_text(value: object) -> str | None` - A non-empty string or `None`.
 - `_relations(entries: list[_Entry], ref: InputRef, infer_verbatim: bool, min_chars: int) -> list[FlowRelation]` - The `precedes` relation to each later write of the run, and with `infer_verbatim` the exact-containment relations.
 - `_written_text(entry: _Entry) -> str` - The text a write call carried (`content`, `new_text`, `source`).
 - `_input_lines(entries: list[_Entry], ref: InputRef, min_chars: int) -> list[str]` - The distinct stripped lines of at least `min_chars` characters among the strings of the retrieved output.
 - `_collect_strings(value: Any, into: list[str]) -> None` - Every string leaf of a nested value.
-- `_index(store: ArtifactStore) -> _Index` - Indexes every version of every path by artifact id and by path. · *Called by:* `developer_tools/attribute_lineage.py::attribute_lineage`
-- `_reads(journal: FileToolResultJournal, index: _Index, run_id: str, check: ContentCheck) -> list[LineageRead]` - The successful artifact reads in a run's journal with their candidate versions and verdicts. · *Called by:* `developer_tools/attribute_lineage.py::attribute_lineage`
-- `_served(tool: str, arguments: dict[str, Any], output: dict[str, Any], index: _Index) -> list[tuple[str | None, str | None, list[ArtifactVersion], str | None]]` - The (path, artifact id, versions, reason) each read call could have been served from. · *Called by:* `developer_tools/attribute_lineage.py::_reads`
-- `_by_artifact(artifact_id: object, index: _Index) -> tuple[str | None, str | None, list[ArtifactVersion], str | None]` - The versions that wrote one artifact id, or the reason there are none. · *Called by:* `developer_tools/attribute_lineage.py::_served`
-- `_window(store: ArtifactStore, version: ArtifactVersion, offset: int, count: int) -> list[str]` - The lines of a version that a `read_file` window would have returned. · *Called by:* `developer_tools/attribute_lineage.py::_served`
 - `_call_decision(run_root: Path, run_id: str | None, call_id: str | None, tool: str | None) -> DecisionRef | None` - Links a call to the model turn that issued it, or `None` when the call recorded no run or call id.
 - `_summary(run_id: str, ok: bool, hops: list[LineageHop], origin_kind: OriginKind, origin: DefectWriter | None, origin_input: InputRef | None, decision: DecisionRef | None, reason: str) -> str` - One sentence naming the first defective input, the hops and where the trace ended.
 
@@ -322,7 +321,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/attribute_root_cause.py` - one ranked answer to where a failed run began
 
-*1152 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_lineage.py`, `developer_tools/attribute_result.py`, `developer_tools/decision_links.py`, `developer_tools/decision_records.py`, `developer_tools/requirement_trace.py`, `foundations/contracts.py`, `foundations/suffix_search.py`, `tools/artifacts.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · not re-exported at the package root*
+*1247 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_lineage.py`, `developer_tools/attribute_result.py`, `developer_tools/decision_links.py`, `developer_tools/decision_records.py`, `developer_tools/requirement_trace.py`, `foundations/contracts.py`, `foundations/suffix_search.py`, `tools/artifacts.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · not re-exported at the package root*
 
 **Role in the workflow.** `attribute_failure`, `attribute_result_defect`, `attribute_defect` and `attribute_lineage` each answer one question about a failed run. `attribute_root_cause(run_root, run_id, ...)` runs the ones the caller supplies checks for and returns one list of candidates, ranked, with the earliest supported origin as `primary` or the statement that none can be named. It reads only; nothing is replayed.
 
@@ -352,6 +351,8 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_node_candidate(root: RootAttribution) -> RootCauseCandidate` - A `node-failure` candidate from a graph root: its reason, failure code, how many nodes it holds up, what repairing it alone releases and which other roots would also be needed. · *Called by:* `developer_tools/attribute_root_cause.py::_stop_candidates`
 - `_result_candidates(run_root: Path, run_id: str, check: ResultCheck, not_examined: list[str]) -> list[RootCauseCandidate]` - A `defective-result` candidate (basis `checked-exact`: the scan is in production order and stops at the first rejection) or nothing; an unreadable journal is appended to `not_examined`. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
 - `_write_candidates(workspace: Path, path: str, check: DefectCheck, strategy: SuffixStrategy | str, not_examined: list[str]) -> list[RootCauseCandidate]` - A `defective-write` candidate from `attribute_defect`, `checked-exact` when the probes prove the boundary and `checked-assumed` when they do not; nothing when the latest version is clean; an unreadable history is appended to `not_examined`. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
+- `_runs_of(traced: LineageAttribution) -> list[str]` - Every run the trace passed, reached or named, so each is examined as well.
+- `_other_candidate(run_id: str, item: LineageOrigin) -> RootCauseCandidate` - A further origin as an `upstream-origin` candidate: `traced`, or `ambiguous` when it may only repeat earlier data or names no source.
 - `_lineage_candidates(run_root: Path, workspace: Path, run_id: str, content_check: ContentCheck, result_check: ResultCheck | None, not_examined: list[str]) -> list[RootCauseCandidate]` - An `upstream-origin` candidate from `attribute_lineage`: `traced` for one writer or an external input, `ambiguous` when writes by different runs, or by one run at a trace end, could have produced the version a hop read (writes of a single run that the trace passes through do not stop it), nothing when the run read nothing defective; a trace that found a defective input but no origin is appended to `not_examined` with its reason. Inferred relations are quoted in the evidence and never make the candidate causal. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
 - `_unchecked_candidates(run_root: Path, workspace: Path, run_id: str, not_examined: list[str]) -> list[RootCauseCandidate]` - With `trace_unchecked`: runs `attribute_lineage` with a check that rejects every artifact, so the trace follows each read to its single writer; every writer that recorded a run and a call becomes an `upstream-origin` candidate of basis `unchecked`, earliest hop first, whose summary says nothing checked the file. A trace that cannot be made is appended to `not_examined`. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
 - `_verdict_candidates(run_root: Path, run_id: str) -> list[RootCauseCandidate]` - The `verification-rejected` candidates of one run (basis `recorded`) for every gate verdict that is not a pass, each with its reason, failure code, verdict and the reference it was checked against, plus any `reference-deviation` candidates the verdict names. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
@@ -692,6 +693,91 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_unknown_run_message(run_root: Path, run_id: str) -> str` - `Telemetry run "<id>" is unknown.`, or, when a retention tombstone names the run, that it was pruned, when, by which tombstone, and how many events it held and the hash they ended at. · *Called within this file by:* `developer_tools/inspect.py::inspect_run`
 - `_counts(values: Iterable[str]) -> dict[str, int]` - Sorted occurrence counts of an iterable of strings. · *Called by:* `developer_tools/inspect.py::inspect_run`
 - `_sorted(counts: Counter[str]) -> dict[str, int]` - A counter as a dict sorted by key. · *Called by:* `developer_tools/inspect.py::_counts`, `developer_tools/inspect.py::inspect_run`
+
+---
+
+### `developer_tools/lineage_records.py` - the inputs and artifact reads a run's journal holds, typed
+
+*375 lines · depends on: `developer_tools/attribute_defect.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `tools/artifacts.py` · used by: `developer_tools/attribute_lineage.py`, `developer_tools/lineage_walk.py`, `developer_tools/attribute_root_cause.py` · not re-exported at the package root*
+
+**Role in the workflow.** The record layer under the trace: it turns journal records into typed inputs and matches each artifact read with the stored versions that could have served it. Every successful result counts as an input. A file read that no recorded version explains is an `unregistered-file`, because something outside the records wrote it.
+
+**Contents**
+
+- **class `InputKind`** *(enum; bases: StrEnum)* - What brought the data: a stored artifact, a stored result fetched again, a command output, a fetched page, a search, a file read that no recorded version matches, another agent's answer, or the result of any other tool.
+  - members: `ARTIFACT`, `STORED_RESULT`, `PROCESS_OUTPUT`, `WEB_FETCH`, `WEB_SEARCH`, `UNREGISTERED_FILE`, `AGENT_ANSWER`, `TOOL_RESULT`
+- **class `FlowBasis`** *(enum; bases: StrEnum)* - `observed` or `inferred`.
+  - members: `OBSERVED`, `INFERRED`
+- **class `FlowRelationKind`** *(enum; bases: StrEnum)* - `precedes` or `verbatim-containment`.
+  - members: `PRECEDES`, `VERBATIM_CONTAINMENT`
+- **class `OriginKind`** *(enum; bases: StrEnum)* - `artifact-write`, `external-input`, `agent-message` (the defect began in the answer of another agent run) or `none`.
+  - members: `ARTIFACT_WRITE`, `EXTERNAL_INPUT`, `AGENT_MESSAGE`, `NONE`
+- **class `InputRef`** *(pydantic model; bases: StrictModel)* - One retrieval a run made, as the journal recorded it: kind, basis (always observed), position, handle, tool, call id, the source (a template name, a URL, a query or a handle), the SHA-256 of the canonical output, for a stored result the handle, tool and call it was derived from, for another agent's answer the run that gave it, whether the result check rejected it, and `in_arguments`: the arguments of the same call already fail the check, so the result may only echo them. · *Instantiated by:* `developer_tools/lineage_records.py::_classify`
+  - fields: `kind`, `basis`, `position`, `handle_id`, `tool`, `tool_call_id`, `source`, `content_sha256`, `derived_from_handle`, `derived_from_tool`, `derived_from_call_id`, `derived_from_run_id`, `defective`, `in_arguments`
+- **class `FlowRelation`** *(pydantic model; bases: StrictModel)* - How an input and a later write of the same run relate: kind, basis, `causal` (false in every relation the module makes), the input and write call ids, the path and a sentence on the evidence. · *Instantiated by:* `developer_tools/lineage_records.py::_relations`
+  - fields: `kind`, `basis`, `causal`, `input_call_id`, `write_call_id`, `write_path`, `detail`
+- **class `LineageRead`** *(pydantic model; bases: StrictModel)* - One journaled read of an artifact and every version that could have served it as `DefectWriter` candidates, whether it was defective and why no version matched. · *Instantiated by:* `developer_tools/lineage_records.py::_reads`
+  - fields: `position`, `handle_id`, `tool`, `tool_call_id`, `path`, `artifact_id`, `candidates`, `defective`, `unmatched_reason`
+  - `LineageRead.unique() -> bool` *(property)* - Property: true when exactly one version could have served the read.
+- **class `LineageHop`** *(pydantic model; bases: StrictModel)* - A run on the path, how many reads and retrievals it made, the defective artifact read or defective input that led out of it, and whether that read was ambiguous. · *Instantiated by:* `developer_tools/lineage_walk.py::LineageTracer`
+  - fields: `run_id`, `reads`, `defective_read`, `defective_input`, `ambiguous`
+- **class `_Index`** *(dataclass)* - The store with its versions indexed by artifact id and by path. · *Instantiated by:* `developer_tools/lineage_records.py::_index`
+- **class `_Entry`** *(dataclass)* - One journaled call of a run: position, handle, tool, call id, arguments and result.
+  - `_Entry.output() -> dict[str, Any]` *(property)* - Property: the result's `output` when it is an object, else an empty one.
+  - `_Entry.succeeded() -> bool` *(property)* - Property: whether the call's status was `succeeded`.
+- `_entries(journal: FileToolResultJournal, run_id: str) -> list[_Entry]` - The journal records of a run as entries, skipping any without a call and a result. · *Called by:* `developer_tools/lineage_walk.py::LineageTracer`
+- `_inputs(journal: FileToolResultJournal, entries: list[_Entry], check: ResultCheck | None, unmatched_reads: Mapping[int, str | None] | None=None) -> list[InputRef]` - Every successful result that brought data into the run, each checked when a check is given; `unmatched_reads` are the file reads no recorded version explains, which become `unregistered-file` inputs. · *Called by:* `developer_tools/lineage_walk.py::LineageTracer._read_all`
+- `_classify(journal: FileToolResultJournal, entry: _Entry) -> InputRef | None` - Names the kind of input a call was. A tool with no kind of its own is a `tool-result`; `None` is returned only for a call that writes or that is covered as an artifact read.
+- `_original(journal: FileToolResultJournal, handle: str | None) -> dict[str, Any] | None` - The journal record behind a handle, or `None` when it cannot be read.
+- `_checked_subject(journal: FileToolResultJournal, entry: _Entry, ref: InputRef) -> tuple[str, dict[str, Any], dict[str, Any]]` - What the result check is given: the call itself, or for a stored result the original call and result it re-fetched.
+- `_text(value: object) -> str | None` - A non-empty string or `None`.
+- `_index(store: ArtifactStore) -> _Index` - Indexes every version of every path by artifact id and by path. · *Called by:* `developer_tools/lineage_walk.py::LineageTracer`
+- `_reads(entries: list[_Entry], index: _Index, check: ContentCheck) -> list[LineageRead]` - The successful artifact reads in a run's journal with their candidate versions and verdicts. · *Called by:* `developer_tools/lineage_walk.py::LineageTracer`
+- `_served(tool: str, arguments: dict[str, Any], output: dict[str, Any], index: _Index) -> list[tuple[str | None, str | None, list[ArtifactVersion], str | None]]` - The (path, artifact id, versions, reason) each read call could have been served from. · *Called by:* `developer_tools/lineage_records.py::_reads`
+- `_by_artifact(artifact_id: object, index: _Index) -> tuple[str | None, str | None, list[ArtifactVersion], str | None]` - The versions that wrote one artifact id, or the reason there are none. · *Called by:* `developer_tools/lineage_records.py::_served`
+- `_window(store: ArtifactStore, version: ArtifactVersion, offset: int, count: int) -> list[str]` - The lines of a version that a `read_file` window would have returned. · *Called by:* `developer_tools/lineage_records.py::_served`
+- `text_fails(check: ResultCheck, tool: str, value: dict[str, Any] | str) -> bool` - Whether arguments, a task text or an answer fail the caller's result check. The same check is run on an empty value first: a check that rejects even that (it demands something be present) says nothing about the text, and the answer is False. · *Called by:* `developer_tools/lineage_walk.py::LineageTracer._given`, `developer_tools/attribute_root_cause.py::_result_candidates`
+- `_base(entry: _Entry) -> dict[str, Any]` - The fields every `InputRef` of an entry shares: position, handle, tool, call id and content digest.
+
+---
+
+### `developer_tools/lineage_walk.py` - follow every defective input of a run to the origin its records support
+
+*506 lines · depends on: `developer_tools/agent_handoffs.py`, `developer_tools/attribute_defect.py`, `developer_tools/lineage_records.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py` · used by: `developer_tools/attribute_lineage.py` · not re-exported at the package root*
+
+**Role in the workflow.** `LineageTracer.trace` walks from a run to one origin: at each run it takes the first defective input that arrived before the write being explained. `LineageTracer.others` then follows every defective input those paths left aside, at most `MAX_PATHS` (200) of them. An input whose own arguments already fail the check is not taken for a source. An origin that came after other defective data of the same run carries `may_repeat_call`, because it may only pass that data on.
+
+**Contents**
+
+- **class `LineageOrigin`** *(pydantic model; bases: StrictModel)* - Another place a defect entered: kind, run, writer or input, the run and call it was reached from, how many hops away, whether it is ambiguous, the earlier call it may repeat and the reason.
+  - fields: `kind`, `run_id`, `writer`, `input`, `reached_from_run`, `reached_from_call`, `hops`, `ambiguous`, `may_repeat_call`, `reason`
+- **class `TracedPath`** *(dataclass)* - One path upstream: its hops, where and why it ended, whether everything at its end was checked and whether it returned to a run already on it.
+- **class `_Branch`** *(dataclass)* - One defective artifact read or input of a run, with its position.
+  - `_Branch.call_id(self) -> str` *(property)* - The call that brought it in.
+  - `_Branch.source(self) -> tuple[object, ...]` *(property)* - What it came from, so two reads of the same version are followed once.
+- **class `_Received`** *(dataclass)* - What a run received: its entries, the defective branches in order, the echoed inputs, how many inputs were not checked and notes on the task text.
+- **class `_Visit`** *(dataclass)* - A run a path passed and the branch it took there, kept so the others can be followed.
+- **class `HandoffLinks`** - Which run another agent's answer came from.
+  - `HandoffLinks.__init__(self, run_root: Path) -> None` - Loads the recorded handoffs once.
+  - `HandoffLinks.received(self, run_id: str) -> AgentHandoff | None` - The handoff that started a run.
+  - `HandoffLinks.answering(self, run_id: str, entry: _Entry) -> list[str]` - The runs whose answers a tool result may carry: those started by that call, or named by its `agent_run_id`.
+- **class `LineageTracer`** - The walk over one run root, with each run's records read once.
+  - `LineageTracer.__init__(self, journal: FileToolResultJournal, index: _Index, is_defective: ContentCheck, is_defective_result: ResultCheck | None, links: HandoffLinks, max_depth: int) -> None` - Keeps the stores, checks and depth limit.
+  - `LineageTracer.entries(self, run_id: str) -> list[_Entry]` - A run's journal entries, cached.
+  - `LineageTracer.trace(self, run_id: str, *, start: _Branch | None=None, before: int | None=None, path: frozenset[str]=frozenset(), depth: int=0) -> TracedPath` - One path upstream from a run, or from one of its branches.
+  - `LineageTracer.others(self, main: TracedPath) -> list[LineageOrigin]` - Every further origin, each once; sets `truncated` at the path limit.
+  - `LineageTracer._other(self, visit: _Visit, branch: _Branch, traced: TracedPath) -> LineageOrigin` - A finished path as a `LineageOrigin`.
+  - `LineageTracer._may_repeat(self, traced: TracedPath) -> str | None` - The first defective input the origin's run received before it, if any.
+  - `LineageTracer._receive(self, run_id: str, before: int | None) -> _Received` - What the run had received before a position.
+  - `LineageTracer._read_all(self, run_id: str) -> _Received` - Reads, types and checks everything a run received.
+  - `LineageTracer._given(self, run_id: str) -> tuple[list[InputRef], list[str], int]` - The earlier answers a run was started with that fail the check, a note when the task text fails it, and how many answers could not be read.
+  - `LineageTracer._answers(self, run_id: str, ref: InputRef) -> list[InputRef]` - Turns a defective result that carries other agents' answers into one input per answer that fails the check.
+  - `LineageTracer._end_at_run(self, traced: TracedPath, run_id: str, received: _Received) -> None` - Ends a path at a run with no defective input and says what was not checked.
+  - `LineageTracer._follow_read(self, traced: TracedPath, run_id: str, received: _Received, read: LineageRead, path: frozenset[str]) -> tuple[str, int | None] | None` - Moves to the run that wrote the version read, or ends the path.
+  - `LineageTracer._follow_input(self, traced: TracedPath, run_id: str, received: _Received, ref: InputRef | None, path: frozenset[str]) -> tuple[str, int | None] | None` - Moves to the answering run or the run that stored the result, or ends at the call.
+  - `LineageTracer._position(self, run_id: str, call_id: str | None) -> int | None` - The position of a call in its run.
+- `_unchecked(count: int) -> list[str]` - The sentence on inputs nothing checked, or nothing.
+- `_origin_key(traced: TracedPath) -> tuple[object, ...]` - Identifies an origin so it is listed once.
 
 ---
 
