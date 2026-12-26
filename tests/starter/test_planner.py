@@ -271,6 +271,30 @@ def test_when_a_task_fails_the_tasks_that_need_it_are_skipped_not_run(tmp_path):
     assert "brief" not in factory.created
 
 
+def test_answers_no_check_examined_are_named_and_a_failed_check_stops_the_chain(tmp_path):
+    proposal = proposal_for(tmp_path, task("one", produces=["p"]), task("two", needs=["p"]))
+
+    def factory(check):
+        def build(role, item):
+            return Agent(
+                model=setup(*[answer("BAD")] * 3),
+                instructions="work",
+                workspace=tmp_path / item.id,
+                name=item.id,
+                max_steps=3,
+                check=check if item.id == "one" else None,
+            )
+
+        return build
+
+    unchecked = asyncio.run(proposal.run_team(factory(None)))
+    assert unchecked.ok and unchecked.unchecked == ("one", "two")
+    passed = asyncio.run(proposal.run_team(factory(lambda output: True)))
+    assert passed.ok and passed.unchecked == ("two",)
+    stopped = asyncio.run(proposal.run_team(factory(lambda output: "BAD" not in str(output))))
+    assert [item.status for item in stopped.outcomes.values()] == ["failed", "skipped"]
+
+
 def test_several_final_tasks_are_all_reported_under_their_names(tmp_path):
     proposal = proposal_for(tmp_path, task("one"), task("two"))
     factory = worker_factory(tmp_path, {"one": ["first result"], "two": ["second result"]})

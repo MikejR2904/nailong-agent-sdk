@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import threading
 import time
+from typing import Any
 
 from nailong_agent_sdk.starter import Answer, CancelToken, ModelSetup
 from nailong_agent_sdk.tools.supervisor import listening_to_command_output
@@ -180,11 +181,13 @@ def small_setup(state: ReplState) -> ModelSetup:
     return state.setup
 
 
-def ask_read_only(state: ReplState, prompt: str, *, small: bool = False) -> Answer:
+def ask_read_only(
+    state: ReplState, prompt: str, *, small: bool = False, input: dict[str, Any] | None = None
+) -> Answer:
     agent = state.builder.build(small_setup(state) if small else state.setup, "plan")
     try:
         state.parts.renderer.start_turn()
-        return state.runner.run(agent.run(prompt))
+        return state.runner.run(agent.run(prompt, input=input))
     finally:
         agent.close()
 

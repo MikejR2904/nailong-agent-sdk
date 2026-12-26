@@ -15,12 +15,14 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/catalog.py`](#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
 | [`developer_tools/cli.py`](#developer_toolsclipy---the-nailong-agent-sdk-dev-command-line) | 839 | the `nailong-agent-sdk-dev` command line |
 | [`developer_tools/decision_links.py`](#developer_toolsdecision_linkspy---which-model-turn-a-failing-finding-traces-back-to) | 355 | which model turn a failing finding traces back to |
+| [`developer_tools/decision_origin.py`](#developer_toolsdecision_originpy---where-the-values-of-one-tool-call-were-first-stated) | 247 | where the values of one tool call were first stated |
 | [`developer_tools/decision_sampling.py`](#developer_toolsdecision_samplingpy---ask-a-model-the-same-question-again-and-see-which-of-its-choices-were-not-forced) | 184 | ask a model the same question again, and see which of its choices were not forced |
 | [`developer_tools/diagnose.py`](#developer_toolsdiagnosepy---where-a-run-first-went-wrong-what-ended-it-and-what-it-held-up) | 711 | where a run first went wrong, what ended it and what it held up |
 | [`developer_tools/inspect.py`](#developer_toolsinspectpy---read-only-run-evidence-inspection) | 226 | read-only run evidence inspection |
 | [`developer_tools/lineage_records.py`](#developer_toolslineage_recordspy---the-inputs-and-artifact-reads-a-runs-journal-holds-typed) | 375 | the inputs and artifact reads a run's journal holds, typed |
 | [`developer_tools/lineage_walk.py`](#developer_toolslineage_walkpy---follow-every-defective-input-of-a-run-to-the-origin-its-records-support) | 506 | follow every defective input of a run to the origin its records support |
 | [`developer_tools/quality.py`](#developer_toolsqualitypy---closed-ruff-quality-check) | 92 | closed Ruff quality check |
+| [`developer_tools/trace_impact.py`](#developer_toolstrace_impactpy---every-run-that-received-something-a-bad-run-produced) | 325 | every run that received something a bad run produced |
 | [`developer_tools/trail.py`](#developer_toolstrailpy---read-trail-traces-judge-spans-with-a-model-and-score-the-judgements) | 355 | read TRAIL traces, judge spans with a model and score the judgements |
 | [`developer_tools/typed_values.py`](#developer_toolstyped_valuespy---read-values-as-typed-normalised-values-and-say-whether-a-number-follows-from-the-given-ones) | 323 | read values as typed, normalised values and say whether a number follows from the given ones |
 | [`developer_tools/validate.py`](#developer_toolsvalidatepy---contract-file-validation) | 97 | contract-file validation |
@@ -291,7 +293,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_written_text(entry: _Entry) -> str` - The text a write call carried (`content`, `new_text`, `source`).
 - `_input_lines(entries: list[_Entry], ref: InputRef, min_chars: int) -> list[str]` - The distinct stripped lines of at least `min_chars` characters among the strings of the retrieved output.
 - `_collect_strings(value: Any, into: list[str]) -> None` - Every string leaf of a nested value.
-- `_call_decision(run_root: Path, run_id: str | None, call_id: str | None, tool: str | None) -> DecisionRef | None` - Links a call to the model turn that issued it, or `None` when the call recorded no run or call id.
+- `call_decision(run_root: Path, run_id: str | None, call_id: str | None, tool: str | None) -> DecisionRef | None` - Links a call to the model turn that issued it, or `None` when the call recorded no run or call id.
 - `_summary(run_id: str, ok: bool, hops: list[LineageHop], origin_kind: OriginKind, origin: DefectWriter | None, origin_input: InputRef | None, decision: DecisionRef | None, reason: str) -> str` - One sentence naming the first defective input, the hops and where the trace ended.
 
 ---
@@ -336,7 +338,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - **class `DelegationRef`** *(pydantic model; bases: StrictModel)* - The delegation behind a worker: the orchestration, the delegator's role, the worker's profile, the capabilities and paths it was given beyond the delegator's grant and who authorized them.
   - fields: `orchestration_id`, `delegator_role`, `profile_id`, `expanded_capability_ids`, `expanded_paths`, `authorized_by`
 - **class `RootCauseCandidate`** *(pydantic model; bases: StrictModel)* - One place a failure may have begun: its `rank`, `kind`, `basis`, `subject`, the `run_id` that owns it, one summary sentence, the graph `responsibility` of a node, the `DecisionRef` of the model turn, the `writer` of a write, the retrieved `input` of an external origin, `evidence` lines saying what was examined, and `position`, its 1-based place among that run's journaled calls (set for results, record inconsistencies and writes found in the journal; it orders a retrieval against the write that followed it), its `fault_class` and, when approvals were included, the `authorization` that governed its tool call and, when orchestrations were named, the `delegation` behind the worker that wrote it. · *Instantiated by:* `developer_tools/attribute_root_cause.py::_candidate` For a defective write found with a state gate it also holds `counterfactual` (whether restoring that write alone makes the gate pass), `sufficient_alternatives` (other writes of the same path whose restoration alone does) and `repair_sets` (the minimal sets of paths that pass the gate when restored together).
-  - fields: `rank`, `kind`, `basis`, `subject`, `run_id`, `summary`, `responsibility`, `decision`, `writer`, `input`, `evidence`, `position`
+  - fields: `rank`, `kind`, `basis`, `subject`, `run_id`, `summary`, `responsibility`, `decision`, `decision_origin`, `writer`, `input`, `evidence`, `position`
 - **class `RootCauseAnalysis`** *(pydantic model; bases: StrictModel)* - The answer: the run id, the verdict, `ok`, whether the ledgers are `evidence_intact`, the `primary` candidate (or None), `primary_reason` (why it was chosen, or why none was), `causal_confirmed` (always False here: nothing replays a run, so an ordering of recorded facts is never a confirmation), the ranked `candidates` (at most 50, the rest counted in `candidates_omitted`), `not_examined` (every check or source that was not used, with the reason) and one summary sentence. · *Instantiated by:* `developer_tools/attribute_root_cause.py::attribute_root_cause` With a state gate it also carries the `repair_report` and sets `causal_confirmed` only when the primary candidate's own restoration made the gate pass.
   - fields: `schema_version`, `run_id`, `verdict`, `ok`, `evidence_intact`, `primary`, `primary_reason`, `candidates`, `candidates_omitted`, `not_examined`, `summary`
 - `attribute_root_cause(run_root: Path, run_id: str, *, workspace: Path | None=None, artifact_checks: Mapping[str, DefectCheck] | None=None, content_check: ContentCheck | None=None, result_check: ResultCheck | None=None, strategy: SuffixStrategy | str=SuffixStrategy.CONFIRMED, max_runs: int=5, assume_fault: bool=False, verify_records: bool=False, related_runs: Sequence[str]=(), trace_unchecked: bool=False, include_verdicts: bool=False, include_approvals: bool=False, requirement_report: RequirementReport | None=None, orchestration_ids: Sequence[str]=()) -> RootCauseAnalysis` - Runs `attribute_failure` first; a completed run with intact ledgers returns `ok` with no candidates unless `assume_fault` says the caller's own check rejected it. The recorded stop becomes candidates (the top `max_runs` graph roots, or the terminal and first-error findings of a single run). `content_check` (with `workspace`) traces bad data upstream from each investigated run, and the runs the trace passes through are added to the runs scanned; `result_check` scans every scanned run's journaled results; each path of `artifact_checks` has its write history searched with `strategy`. `verify_records` (needs `workspace`) compares every journaled `read_artifact` result and `write_draft` call of the scanned runs with the artifact store and names a tool that returned or stored something else, with no defect check; `related_runs` adds runs of the same pipeline to the scan. `trace_unchecked` (needs `workspace`, used when no `content_check` is given) lists the writers of the artifacts the investigated run read, upstream through the runs, as `unchecked` candidates ordered earliest write first; they are never the primary and say that nothing checked the file. A source that cannot be read is listed in `not_examined` with the error. Artifact checks without `workspace` raise `ValueError` naming the argument, and `max_runs` below 1 raises naming the value. · *Called by:* `developer_tools/cli.py::_attribute_root_cause`
@@ -380,6 +382,8 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 **Algorithms & invariants.** A record inconsistency is ranked above everything, because it is a recorded fact that a tool did not do what it reported, whichever artifact shows the symptom; it needs no definition of a defect and is not a judgement about a model's reasoning. The ranking is a fixed rule, not a score: candidates the evidence supports firmly (recorded, exactly checked, traced) come before the others, then the more upstream kind comes first, so a traced origin outranks the write that introduced the defect, which outranks the first bad result, which outranks the node or event that merely stopped the run. The rule orders facts. It does not prove that the origin caused the stop, because a check the caller supplies says a file is bad, not that the bad file produced this failure, and the analysis says so in `primary_reason`. Nothing is inferred from text similarity; an exact repeat is an inferred hint in the evidence at most. A run whose ledgers fail their integrity check is still analysed and says so.
 - `_co_origins(ordered: list[RootCauseCandidate]) -> list[RootCauseCandidate]` - The candidates that tie the top one on evidence but have a different origin, one per origin, when the top candidate rests on a primary basis; an empty list when there is no tie or the top candidate is not primary. The result is what makes an answer say several origins are equally supported rather than naming one.
 - `_earliest(ordered: list[RootCauseCandidate]) -> RootCauseCandidate | None` - Among the candidates on a primary basis that have a recorded writer, the one written first (lowest write sequence, then position); None when none has a writer.
+- `_linked(run_root: Path, item: RootCauseCandidate, links: dict[tuple[str, str], DecisionRef]) -> RootCauseCandidate` - Adds the model turn that issued a candidate's write when nothing tied one to it.
+- `_with_origin(run_root: Path, item: RootCauseCandidate) -> RootCauseCandidate` - Adds where the values of the candidate's call were first stated.
 - `_cited(lookup: ReasoningLookup | None, item: RootCauseCandidate) -> RootCauseCandidate` - The candidate with the reasoning recorded for the model turn its decision names, excerpted around the candidate's subject; unchanged when there is no lookup, no decision or run, or the decision already carries it. It runs after the ranking, so the reasoning cannot change it.
 
 ---
@@ -426,6 +430,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_inspect_run(arguments: argparse.Namespace) -> object` - Handler for `inspect-run`. · *Called by:* `developer_tools/cli.py::main`
 - `_diagnose_run(arguments: argparse.Namespace) -> object` - Handler for `diagnose-run <run_root> <run_id>`: the `RunDiagnosis` of a telemetry or graph run id; exit status 1 when `ok` is false, 3 for an unknown id or an unreadable root. · *Called by:* `developer_tools/cli.py::main`
 - `_attribute_failure(arguments: argparse.Namespace) -> object` - Handler for `attribute-failure <run_root> <run_id> [--node ID]`: the `FailureAttribution` of a telemetry or graph run id; exit status 1 when `ok` is false, 3 for an unknown id, an unreadable root or a `--node` that is not a dependency-blocked node of the run. · *Called by:* `developer_tools/cli.py::main`
+- `_decision_origin(arguments: argparse.Namespace) -> object` - Handler for `decision-origin <run_root> <run_id> <tool_call_id>`; a call no recorded turn issued is an error.
 - `_attribute_defect(arguments: argparse.Namespace) -> object` - Handler for `attribute-defect <directory> <relative_path> (--contains T | --lacks T | --matches RE | --sha256 H) [--strategy gallop|scan|confirmed]`: builds the check with `content_check` and returns the `DefectAttribution`; exit status 1 when the newest version is defective, 3 for a directory without artifacts, a path never written or an invalid pattern. · *Called by:* `developer_tools/cli.py::main`
 - `_attribute_root_cause(arguments: argparse.Namespace) -> object` - Handler for `attribute-root-cause <run_root> <run_id> [--workspace DIR] [--artifact PATH]... [--artifact-contains|-lacks|-matches|-sha256 T] [--result-contains|-lacks|-matches T] [--strategy S] [--max-runs N]`: builds the artifact check and the result check from the text options, refuses `--artifact` without an artifact check (`--artifact names a path to search but no artifact check was given: ...`) and returns the `RootCauseAnalysis`. · *Called by:* `developer_tools/cli.py::main`
 - `_attribute_root_cause.state_gate(state: Mapping[str, bytes]) -> bool` - With `--assess-repairs`: passes when the artifact check finds no artifact of the state defective.
@@ -586,6 +591,31 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_with_reasoning(report: DecisionReport, run_root: Path, run_id: str) -> DecisionReport` - The report with the reasoning of the turn that issued each problem's call, and of the turns that declared and carried out each decision, failing items first and at most `MAX_REFS_PER_REPORT` in all; a note says it enters no verdict.
 
 ---
+
+### `developer_tools/decision_origin.py` - where the values of one tool call were first stated
+
+*247 lines · depends on: `agent/model_recording.py`, `agent/model_replay.py`, `developer_tools/reasoning_trace.py`, `foundations/contracts.py` · used by: `developer_tools/attribute_root_cause.py`, `developer_tools/cli.py` · not re-exported at the package root*
+
+**Role in the workflow.** The turn that issued a bad call is often later than the turn that settled its values. `decision_origin` takes the values in the call's arguments (tokens that hold a digit or an underscore) and finds the first recorded turn that holds each, in what the model was shown, reasoned or answered. `attribute_root_cause` attaches it to the primary cause and the co-origins; `nailong-agent-sdk-dev decision-origin <run_root> <run_id> <tool_call_id>` prints it.
+
+**Algorithms & invariants.** It judges no value: a value stated early is a place to look. `not-in-reasoning` says that every turn up to the call has readable reasoning and none mentions the value, so the stated reasoning does not explain it. `unknown` says a turn has no readable reasoning. Reasoning is the provider's report and is not proof of what made the model act; only a replay with a change (`assess-replay-repair`) tests that. A call that is wrong in plain words or by omission has no value to follow.
+
+**Contents**
+
+- **class `ValueBasis`** *(bases: StrEnum)* - `given` (shown to the model first), `stated-earlier`, `stated-at-call`, `not-in-reasoning` or `unknown`.
+- **class `ValueOrigin`** *(bases: StrictModel)* - One value with its basis, the first turn that holds it and where in that turn.
+  - fields: `value`, `basis`, `turn`, `venue`
+- **class `DecisionOrigin`** *(bases: StrictModel)* - The call's turn, the earliest turn that stated a value the model had not been shown, whether every turn's reasoning was readable, the values, and the reasoning excerpt.
+  - fields: `run_id`, `tool_call_id`, `call_turn`, `turn`, `settled`, `values`, `values_omitted`, `turns_without_reasoning`, `reasoning`, `summary`
+- `decision_origin(run_root: Path, run_id: str, tool_call_id: str) -> DecisionOrigin | None` - The origin of a call's values, or None when no recorded turn issued it.
+- `_origin(run_id: str, call_id: str, call_turn: int, wanted: set[str], first: dict[str, tuple[int, TextVenue]], unreasoned: list[int], texts: dict[int, tuple[str, str | None]]) -> DecisionOrigin` - Builds the report once the turn of the call is reached.
+- `_basis(turn: int, venue: TextVenue, call_turn: int, gaps: bool) -> ValueBasis` - The basis of a value from where it was first seen.
+- `_summary(call_id: str, call_turn: int, values: list[ValueOrigin], own: list[ValueOrigin], unreasoned: list[int]) -> str` - One or two sentences for the report.
+- `_note(first: dict[str, tuple[int, TextVenue]], found: Iterable[str], turn: int, venue: TextVenue) -> None` - Keeps the first place of each value.
+- `_tokens(value: Any) -> set[str]` - The values in a string or a nested structure.
+- `_request(store: ModelTurnStore, envelope: ModelTurnEnvelope) -> Any` - A turn's request, or None when it cannot be read.
+- `_response(store: ModelTurnStore, envelope: ModelTurnEnvelope) -> Any` - A turn's answer, or None when it cannot be read.
+- `_arguments(turn: Any, call_id: str) -> Any` - The arguments of the named call in a turn, or None.
 
 ### `developer_tools/decision_sampling.py` - ask a model the same question again, and see which of its choices were not forced
 
@@ -1177,6 +1207,38 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `shown_by_turn(run_root: Path, run_id: str) -> dict[int, frozenset[str]] | None` - For each recorded model turn of a run, the tool calls whose results its request showed; None when the run's model turns were not recorded or a request body is gone.
 
 ---
+
+### `developer_tools/trace_impact.py` - every run that received something a bad run produced
+
+*325 lines · depends on: `developer_tools/agent_handoffs.py`, `developer_tools/attribute_defect.py`, `developer_tools/lineage_records.py`, `foundations/contracts.py`, `memory/context_projection.py`, `tools/artifacts.py` · used by: `developer_tools/cli.py` · not re-exported at the package root*
+
+**Role in the workflow.** `attribute_lineage` walks backwards to an origin; `trace_impact` walks forwards from one, so that a problem found late can be contained. It follows reads of the artifact versions a run wrote, the tasks it gave other agents, and the answers it gave back or that were passed on. `nailong-agent-sdk-dev trace-impact <run_root> <workspace> <run_id> [--from-call ID]` prints it.
+
+**Algorithms & invariants.** Breadth first. Each run keeps the position from which it was exposed, and only what it produced from then on counts; a run reached again at an earlier position is walked again. Being reached is exposure, not damage. A caller's check marks which affected versions fail but does not stop the walk. Files read by shell commands, session history and memory are not followed, and the report says so.
+
+**Contents**
+
+- **class `ExposureKind`** *(bases: StrEnum)* - `artifact-read`, `task-text`, `agent-answer` or `given-answer`.
+- **class `Exposure`** *(bases: StrictModel)* - One link: its kind, the run it came from, the call, the path and version, and whether the version is certain.
+  - fields: `kind`, `from_run_id`, `tool_call_id`, `path`, `sequence`, `certain`
+- **class `ExposedRun`** *(bases: StrictModel)* - A run that was reached, how many steps away and from which position.
+  - fields: `run_id`, `depth`, `from_position`, `exposures`
+- **class `AffectedArtifact`** *(bases: StrictModel)* - A version an affected run wrote after its exposure, whether it is the current one and what the check says.
+  - fields: `path`, `sequence`, `writer`, `latest`, `defective`
+- **class `ImpactReport`** *(bases: StrictModel)* - The runs reached, the versions written, whether the run limit cut the walk, and what was not examined.
+  - fields: `schema_version`, `run_id`, `tool_call_id`, `exposed`, `artifacts`, `truncated`, `not_examined`, `summary`
+- **class `_Reach`** - The position, depth and links of each run reached.
+  - `_Reach.__init__(self) -> None` - Starts empty.
+- `trace_impact(run_root: Path, workspace: Path, run_id: str, *, tool_call_id: str | None=None, is_defective: ContentCheck | None=None, max_runs: int=DEFAULT_MAX_RUNS) -> ImpactReport` - The report for a run, or for what it produced from one call on; an unknown run or call raises `ValueError`.
+- `_readers(calls: dict[str, list[_Entry]], index: _Index) -> _Readers` - The reads of each artifact version, by its write.
+- `_walk(start_run: str, start: int, calls: dict[str, list[_Entry]], index: _Index | None, handoffs: list[AgentHandoff], readers: _Readers, max_runs: int) -> tuple[_Reach, bool]` - The breadth-first walk and whether the limit cut it.
+- `_written(run: str, position: int, calls: dict[str, list[_Entry]], index: _Index | None) -> list[ArtifactVersion]` - The versions a run wrote at or after a position.
+- `_reads(run: str, position: int, calls: dict[str, list[_Entry]], index: _Index | None, readers: _Readers) -> list[tuple[str, int, Exposure]]` - The runs that read those versions.
+- `_handed(run: str, position: int, calls: dict[str, list[_Entry]], handoffs: list[AgentHandoff]) -> list[tuple[str, int, Exposure]]` - The runs a run handed a task or an answer to.
+- `_collected(entries: list[_Entry], helper: str, call: str | None) -> int` - The position at which the asking run got a helper's answer.
+- `_position(entries: list[_Entry], call_id: str | None) -> int | None` - The position of a call in a run.
+- `_affected(reach: _Reach, calls: dict[str, list[_Entry]], index: _Index | None, check: ContentCheck | None) -> list[AffectedArtifact]` - The versions affected runs wrote, checked when a check is given.
+- `_summary(run_id: str, exposed: list[ExposedRun], artifacts: list[AffectedArtifact], checked: bool, truncated: bool) -> str` - One sentence for the report.
 
 ### `developer_tools/trail.py` - read TRAIL traces, judge spans with a model and score the judgements
 

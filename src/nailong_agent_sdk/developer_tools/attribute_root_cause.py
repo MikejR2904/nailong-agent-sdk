@@ -25,9 +25,11 @@ from .attribute_lineage import (
     OriginKind,
     ResultCheck,
     attribute_lineage,
+    call_decision,
 )
 from .attribute_result import attribute_result_defect
 from .decision_links import DecisionRef, attach_reasoning
+from .decision_origin import DecisionOrigin, decision_origin
 from .decision_records import (
     VERIFICATION_EVENT,
     ApprovalRecord,
@@ -166,6 +168,7 @@ class RootCauseCandidate(StrictModel):
     summary: str
     responsibility: float | None = None
     decision: DecisionRef | None = None
+    decision_origin: DecisionOrigin | None = None
     writer: DefectWriter | None = None
     input: InputRef | None = None
     evidence: list[str] = Field(default_factory=list)
@@ -331,11 +334,15 @@ def attribute_root_cause(
             f"puts below because a {earliest.kind.value} ranks after a {primary.kind.value}."
         )
     lookup = ReasoningLookup(run_root) if with_reasoning else None
-    ordered = [_cited(lookup, item) for item in ordered]
-    primary = _cited(lookup, primary) if primary is not None else None
-    co_origins = [_cited(lookup, item) for item in co_origins]
-    earliest = _cited(lookup, earliest) if earliest is not None else None
-    listed = ordered[:MAX_CANDIDATES]
+    total = len(ordered)
+    links: dict[tuple[str, str], DecisionRef] = {}
+    ordered = [_cited(lookup, _linked(run_root, item, links)) for item in ordered[:MAX_CANDIDATES]]
+    primary = _cited(lookup, _linked(run_root, primary, links)) if primary is not None else None
+    co_origins = [_cited(lookup, _linked(run_root, item, links)) for item in co_origins]
+    earliest = _cited(lookup, _linked(run_root, earliest, links)) if earliest is not None else None
+    if with_reasoning:
+        primary = _with_origin(run_root, primary) if primary is not None else None
+        co_origins = [_with_origin(run_root, item) for item in co_origins]
     return RootCauseAnalysis(
         run_id=run_id,
         verdict=failure.verdict,
@@ -347,11 +354,36 @@ def attribute_root_cause(
         earliest=earliest,
         causal_confirmed=primary is not None and primary.counterfactual is RepairStatus.SUFFICIENT,
         repair_report=repair_report,
-        candidates=listed,
-        candidates_omitted=len(ordered) - len(listed),
+        candidates=ordered,
+        candidates_omitted=total - len(ordered),
         not_examined=not_examined,
-        summary=_summary(run_id, failure.verdict, primary, reason, len(ordered)),
+        summary=_summary(run_id, failure.verdict, primary, reason, total),
     )
+
+
+def _linked(
+    run_root: Path, item: RootCauseCandidate, links: dict[tuple[str, str], DecisionRef]
+) -> RootCauseCandidate:
+    """The candidate with the model turn that issued its write, when nothing tied one to it."""
+    writer = item.writer
+    if item.decision is not None or writer is None:
+        return item
+    if writer.agent_run_id is None or writer.tool_call_id is None:
+        return item
+    key = (writer.agent_run_id, writer.tool_call_id)
+    if key not in links:
+        found = call_decision(run_root, *key, writer.tool)
+        if found is None:
+            return item
+        links[key] = found
+    return item.model_copy(update={"decision": links[key]})
+
+
+def _with_origin(run_root: Path, item: RootCauseCandidate) -> RootCauseCandidate:
+    call = _call_of(item)
+    if call is None:
+        return item
+    return item.model_copy(update={"decision_origin": decision_origin(run_root, *call)})
 
 
 def _cited(lookup: ReasoningLookup | None, item: RootCauseCandidate) -> RootCauseCandidate:

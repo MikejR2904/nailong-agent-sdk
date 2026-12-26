@@ -265,6 +265,10 @@ Suggested: a team - 2 roles are involved (explorer, worker); pricing and securit
   is tried again up to `task_attempts` times (default 2) with the failure in its prompt; if it still
   fails, the tasks that need it skip and you are told what needs you. Everything goes through your
   normal approvals, budget and `/rewind`.
+- **Nothing checks a task's answer yet.** "Done when" is an instruction to the worker, not a test. A
+  worker that finishes with a wrong answer counts as completed and later tasks build on it, so the end
+  of a run names the tasks whose answers were accepted on the worker's own word. To see what a bad
+  answer reached, run `nailong-agent-sdk-dev trace-impact`.
 - **Plans survive the process.** Every team run is journaled under `.nailong/tasks/`: the plan, each
   attempt, each committed result. If the process is killed, the next session says
   `1 unfinished plan(s)`; `/plan list` shows them, `/plan show ID` the tasks, `/plan resume [ID]`
@@ -404,7 +408,9 @@ steps. A run that retention removed (it leaves a tombstone) is counted, not flag
 (default `.nailong/exports/ID.md`).
 
 **Long sessions.** The model is sent a bounded digest of earlier turns, not the transcript.
-`/compact [focus]` has the model write a summary that replaces older turns in what is sent;
+`/compact [focus]` has the model write a summary that replaces older turns in what is sent. The model gets each
+message as a separate entry labelled `user` or `assistant`, so an answer that quotes a fake user message or approval
+stays labelled as the assistant's, and the saved summary names the run that wrote it;
 Old turns are now summarised automatically once they no longer fit (set `autocompact = false` to stop that). `/context` shows what is sent.
 
 **What the agent keeps, and how to keep the one sentence that matters.** Only some things are in

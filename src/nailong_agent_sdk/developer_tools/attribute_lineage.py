@@ -160,11 +160,11 @@ def attribute_lineage(
         )
     decision = None
     if main.kind is OriginKind.ARTIFACT_WRITE and main.writer is not None:
-        decision = _call_decision(
+        decision = call_decision(
             run_root, main.writer.agent_run_id, main.writer.tool_call_id, main.writer.tool
         )
     elif main.kind is OriginKind.EXTERNAL_INPUT and main.input is not None:
-        decision = _call_decision(run_root, main.run_id, main.input.tool_call_id, main.input.tool)
+        decision = call_decision(run_root, main.run_id, main.input.tool_call_id, main.input.tool)
     ok = not main.hops
     return LineageAttribution(
         run_id=run_id,
@@ -273,7 +273,7 @@ def _collect_strings(value: Any, into: list[str]) -> None:
             _collect_strings(item, into)
 
 
-def _call_decision(
+def call_decision(
     run_root: Path, run_id: str | None, call_id: str | None, tool: str | None
 ) -> DecisionRef | None:
     if run_id is None or call_id is None:

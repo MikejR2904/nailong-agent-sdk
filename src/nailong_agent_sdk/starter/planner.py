@@ -102,6 +102,7 @@ class TaskOutcome:
     text: str = ""
     reason: str | None = None
     run_id: str | None = None
+    checked: bool = False
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,15 @@ class TeamResult:
     text: str
     outcomes: dict[str, TaskOutcome]
     order: tuple[str, ...]
+
+    @property
+    def unchecked(self) -> tuple[str, ...]:
+        """The completed tasks whose answers no output check examined before others used them."""
+        return tuple(
+            name
+            for name, item in self.outcomes.items()
+            if item.status == "completed" and not item.checked
+        )
 
 
 WorkerFactory = Callable[[Role, PlannedTask], Agent]
@@ -401,6 +411,7 @@ class PlanProposal:
         if unknown:
             raise PlannerError(f"completed names tasks that are not in the plan: {unknown}.")
         outcomes: dict[str, TaskOutcome] = {}
+        checked: set[str] = set()
         started: list[str] = []
         gate = asyncio.Semaphore(max_parallel)
         notify = on_task or (lambda event, task, answer: None)
@@ -409,6 +420,8 @@ class PlanProposal:
             agent = None
             try:
                 agent = factory(by_role[task.role], task)
+                has_check = getattr(agent, "has_check", False)
+                (checked.add if has_check else checked.discard)(task.id)
                 prompt = self._worker_prompt(task, outcomes, by_id)
                 given = [
                     AnswerSource(parent, outcomes[parent].run_id, outcomes[parent].text)
@@ -435,7 +448,10 @@ class PlanProposal:
                     answer, error = await attempt_once(task, extra)
                     if answer is not None and answer.ok:
                         outcomes[task.id] = TaskOutcome(
-                            "completed", answer.text, run_id=answer.result.task_id
+                            "completed",
+                            answer.text,
+                            run_id=answer.result.task_id,
+                            checked=task.id in checked,
                         )
                         notify("done", task, answer)
                         return

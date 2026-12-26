@@ -49,6 +49,7 @@ def test_a_team_plan_asks_and_then_runs_each_task_in_order(project, home):
     assert "Run as a [t]eam, keep it in one [a]gent, or [c]ancel?" in out
     assert out.index("▸ research [explorer]") < out.index("▸ write-up [worker]")
     assert "Team finished: 2 of 2 task(s) completed." in out
+    assert "No output check examined the answers of research, write-up" in out
     assert "## research\nfound two vendors" in calls[2].task.instructions
 
 

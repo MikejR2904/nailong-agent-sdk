@@ -271,6 +271,11 @@ class Agent:
     def delete_session(self, session_id: str) -> None:
         self._sessions.delete(session_id)
 
+    @property
+    def has_check(self) -> bool:
+        """Whether an output check must accept an answer before a run completes."""
+        return self._gate_id is not None
+
     async def run(
         self,
         prompt: str,

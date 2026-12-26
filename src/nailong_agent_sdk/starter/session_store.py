@@ -83,7 +83,9 @@ class SessionStore:
             number = sum(1 for record in log.read() if record["kind"] == "turn") + 1
             return log.append({"kind": "turn", "number": number, "at": _now(), **turn})
 
-    def add_summary(self, session_id: str, text: str, upto: int) -> dict[str, Any]:
+    def add_summary(
+        self, session_id: str, text: str, upto: int, run_id: str | None = None
+    ) -> dict[str, Any]:
         with self._lock:
             log = self._existing(session_id)
             turns = sum(1 for record in log.read() if record["kind"] == "turn")
@@ -94,7 +96,8 @@ class SessionStore:
                     f'Session "{session_id}" has {turns} turn(s), so a summary cannot cover '
                     f"turn {upto}."
                 )
-            return log.append({"kind": "summary", "upto": upto, "text": text, "at": _now()})
+            record = {"kind": "summary", "upto": upto, "text": text, "at": _now()}
+            return log.append(record if run_id is None else {**record, "written_by": run_id})
 
     def records(self, session_id: str) -> list[dict[str, Any]]:
         with self._lock:

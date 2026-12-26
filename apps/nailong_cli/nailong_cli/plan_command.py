@@ -84,6 +84,7 @@ def _plan(state: ReplState, request: str) -> PlanProposal | None:
 class _Tracked:
     def __init__(self, agent, token: CancelToken, state: ReplState, task_id: str) -> None:
         self._agent = agent
+        self.has_check = agent.has_check
         self._token = token
         self._state = state
         self._task_id = task_id
@@ -285,6 +286,15 @@ def _run_tasks(
     if halted.is_set():
         console.line(console.style("Interrupted (Esc).", "yellow"))
     console.line(console.style(f"Team finished: {finished} of {total} task(s) completed.", "bold"))
+    unchecked = [name for name in result.unchecked if name not in completed]
+    if unchecked:
+        console.line(
+            console.style(
+                f"  No output check examined the answers of {', '.join(unchecked)}; they were "
+                "accepted on the workers' own word.",
+                "yellow",
+            )
+        )
     problems = []
     for task_id, outcome in result.outcomes.items():
         if outcome.status == "failed":

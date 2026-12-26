@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **298 files, 1005 classes and 3,888 functions** (methods and nested closures included).
+covers **300 files, 1014 classes and 3,913 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -574,6 +574,8 @@ the run options. Everything else is a parameter too:
 | change how responsibility or a repair is computed | `developer_tools/attribute_failure.py` (`_tally`, `attribute_graph`) over the relation in `state/graph.py` (`root_cause_sets`, `released_by`, `blocking_path`) |
 | change which failures are tied to a model decision | `developer_tools/decision_links.py` (`_CALL_CODES`, `_OUTPUT_CODES`, `_BLOCKED_CODES`, `_decision`) |
 | find which tool result first went wrong | `nailong-agent-sdk-dev attribute-result <root> <run-id> --contains TEXT [--tool NAME]`, or `attribute_result_defect` with your own check; the results come from the journal under `.agent-tool-results/` |
+| find the turn where a wrong value began | `nailong-agent-sdk-dev decision-origin <run_root> <run_id> <tool_call_id>`, or `decision_origin`; `attribute_root_cause` attaches it to the primary cause |
+| find which later runs received a bad result | `nailong-agent-sdk-dev trace-impact <run_root> <workspace> <run_id> [--from-call ID]`, or `trace_impact` with your own check |
 | find who wrote a defect into a file | `nailong-agent-sdk-dev attribute-defect <dir> <path> --contains TEXT`, or `attribute_defect` with your own check; the history behind it is `ArtifactStore.history` |
 | change what a write records about its writer | `tools/registry.py` (`HarnessToolExecutor.execute` builds the writer fields) and `tools/core/services.py` (`CoreToolDispatcher._manifest`) |
 
@@ -668,6 +670,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/decision_links.py`](developer_tools.md#developer_toolsdecision_linkspy---which-model-turn-a-failing-finding-traces-back-to) | 355 | which model turn a failing finding traces back to |
 | [`developer_tools/decision_records.py`](developer_tools.md#developer_toolsdecision_recordspy---the-verdicts-and-approvals-a-run-recorded) | 220 | the verdicts and approvals a run recorded |
 | [`developer_tools/decision_trace.py`](developer_tools.md#developer_toolsdecision_tracepy---check-that-what-an-agent-declared-before-each-call-agrees-with-the-record) | 530 | check that what an agent declared before each call agrees with the record |
+| [`developer_tools/decision_origin.py`](developer_tools.md#developer_toolsdecision_originpy---where-the-values-of-one-tool-call-were-first-stated) | 247 | where the values of one tool call were first stated |
 | [`developer_tools/decision_sampling.py`](developer_tools.md#developer_toolsdecision_samplingpy---ask-a-model-the-same-question-again-and-see-which-of-its-choices-were-not-forced) | 184 | ask a model the same question again, and see which of its choices were not forced |
 | [`developer_tools/diagnose.py`](developer_tools.md#developer_toolsdiagnosepy---where-a-run-first-went-wrong-what-ended-it-and-what-it-held-up) | 734 | where a run first went wrong, what ended it and what it held up |
 | [`developer_tools/inspect.py`](developer_tools.md#developer_toolsinspectpy---read-only-run-evidence-inspection) | 226 | read-only run evidence inspection |
@@ -683,6 +686,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/requirement_trace.py`](developer_tools.md#developer_toolsrequirement_tracepy---check-that-what-a-run-wrote-serves-a-requirement-or-a-declared-assumption) | 794 | check that what a run wrote serves a requirement or a declared assumption |
 | [`developer_tools/state_repair.py`](developer_tools.md#developer_toolsstate_repairpy---would-restoring-an-earlier-version-have-made-the-final-state-pass) | 424 | would restoring an earlier version have made the final state pass |
 | [`developer_tools/trace_artifacts.py`](developer_tools.md#developer_toolstrace_artifactspy---trace-any-artifact-to-its-sources-and-check-a-runs-records-for-gaps) | 638 | trace any artifact to its sources and check a run's records for gaps |
+| [`developer_tools/trace_impact.py`](developer_tools.md#developer_toolstrace_impactpy---every-run-that-received-something-a-bad-run-produced) | 325 | every run that received something a bad run produced |
 | [`developer_tools/trail.py`](developer_tools.md#developer_toolstrailpy---read-trail-traces-judge-spans-with-a-model-and-score-the-judgements) | 355 | read TRAIL traces, judge spans with a model and score the judgements |
 | [`developer_tools/typed_values.py`](developer_tools.md#developer_toolstyped_valuespy---read-values-as-typed-normalised-values-and-say-whether-a-number-follows-from-the-given-ones) | 323 | read values as typed, normalised values and say whether a number follows from the given ones |
 | [`developer_tools/validate.py`](developer_tools.md#developer_toolsvalidatepy---contract-file-validation) | 97 | contract-file validation |
@@ -899,7 +903,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 298 files, 1005 classes and 3888 functions (including methods and nested closures), each with a written description.*
+*Coverage: 300 files, 1014 classes and 3913 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

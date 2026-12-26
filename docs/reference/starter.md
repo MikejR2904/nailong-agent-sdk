@@ -64,6 +64,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Agent.sessions(self) -> list[str]` - The ids of the sessions saved in this workspace.
   - `Agent.latest_session(self) -> str | None` - The id of the session written most recently, or none when there are no sessions.
   - `Agent.delete_session(self, session_id: str) -> None` - Deletes a saved session's log for good; raises `SESSION_NOT_FOUND` naming the saved sessions when there is none by that id. The caller decides whether to ask first and which session is in use.
+  - `Agent.has_check(self) -> bool` *(property)* - Whether an output check must accept an answer before a run completes.
   - `Agent.run(self, prompt: str, *, input: dict[str, Any] | None=None, criteria: Sequence[str]=(), skills: Sequence[SkillContext]=(), session: str | None=None, resume_from: Answer | None=None, cancellation: CancellationToken | None=None) -> Answer` - Runs one prompt as a `ScopedAgentTask` with a new id on a new `BaseAgent` from the runtime services; `input`, `criteria`, `skills`, `session`, `resume_from` and `cancellation` pass through. Raises only what `BaseAgent.run` raises.
   - `Agent.stream(self, prompt: str, *, input: dict[str, Any] | None=None, criteria: Sequence[str]=(), skills: Sequence[SkillContext]=(), session: str | None=None, resume_from: Answer | None=None, cancellation: CancellationToken | None=None) -> AsyncIterator[ModelStreamEvent | Answer]` - Runs like `run` but yields each model stream event (`ModelTextDelta`, `ModelToolCallDelta`, `ModelStreamCompleted`) as it arrives and the `Answer` last. A model that cannot stream yields only the `Answer`. Leaving the loop early cancels the run.
   - `Agent.stream.listener(event: ModelStreamEvent) -> None` - Passes each event to the `on_stream` callback, then to the queue the generator reads.
@@ -346,8 +347,9 @@ A wrapper over the existing parts for a caller who wants a working agent without
 - **class `PlannedTask`** - A task after compiling: its dependencies, and the results it produces and needs including the ordering results added for writers.
 - **class `ArchitectureChoice`** - Whether the plan should run as a team, with the reasons that were found.
   - `ArchitectureChoice.architecture(self) -> str` - Property: `team` or `single`.
-- **class `TaskOutcome`** - How one task ended: `completed`, `failed` or `skipped`, its text, the reason and the id of the run that did it.
+- **class `TaskOutcome`** - How one task ended: `completed`, `failed` or `skipped`, its text, the reason, the id of the run that did it and whether an output check examined its answer (`checked`).
 - **class `TeamResult`** - The result of a team run: whether every task completed, the final text, each outcome and the order tasks started.
+  - `TeamResult.unchecked(self) -> tuple[str, ...]` *(property)* - The completed tasks whose answers no output check examined. A task's `done_when` is prompt text and is not a check.
 - `_slug(text: str, joiner: str) -> str` - Lowercases text and joins its letters and digits with the given character, so `Read_And Summarize` becomes `read-and-summarize`.
 - `_normalised(draft: PlanDraft, roles: Sequence[Role]) -> PlanDraft` - Fixes harmless naming slips in a draft: task ids to kebab-case, result names to snake_case, role names to the offered spelling.
 - `compile_draft(draft: PlanDraft, request: str, roles: Sequence[Role], max_tasks: int=DEFAULT_MAX_TASKS) -> tuple[Plan, tuple[PlannedTask, ...]]` - Turns a draft into a core `Plan` and its planned tasks, refusing a draft with an unknown role, a duplicate id or producer, a need nobody produces or tasks that wait on each other, then runs `PlanValidator`. The request text stands in for a specification: each signal cites its first 60 characters.
@@ -405,7 +407,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `SessionStore._log(self, session_id: str) -> ChainedLog` - The chained log for a validated id.
   - `SessionStore._existing(self, session_id: str) -> ChainedLog` - The log for a session that must exist.
   - `SessionStore._copy(self, session_id: str, kind: str, fields: dict[str, Any]) -> None` - Copies a session's turns and the summaries they cover into a new session.
-  - `SessionStore.add_summary(self, session_id: str, text: str, upto: int) -> dict[str, Any]` - Appends a summary record covering turns up to a number, on the same hash chain.
+  - `SessionStore.add_summary(self, session_id: str, text: str, upto: int, *, run_id: str | None=None) -> dict[str, Any]` - Appends a summary record covering turns up to a number, on the same hash chain, with the run that wrote it (`written_by`) when given.
 - `_now() -> str` - The current UTC time as ISO text.
 
 ---
@@ -425,7 +427,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Session.run_sync(self, prompt: str, *, input: dict[str, Any] | None=None, criteria: Sequence[str]=(), skills: Sequence[SkillContext]=()) -> Answer` - `asyncio.run` of `run`; inside a running loop it raises an error that says to await it.
   - `Session.fork(self, name: str | None=None, at_turn: int | None=None) -> Session` - A new session holding the turns up to `at_turn`, under the given name or a generated one.
   - `Session.verify(self) -> int` - Verifies the chain and returns the turn count.
-  - `Session.compact(self, summary: str, upto: int | None=None) -> int` - Records a summary of the turns not yet covered and returns how many turns it covers.
+  - `Session.compact(self, summary: str, upto: int | None=None, *, run_id: str | None=None) -> int` - Records a summary of the turns not yet covered and returns how many turns it covers.
   - `Session.summary(self) -> dict[str, Any] | None` - Property: the latest summary record, or none.
   - `Session.uncompacted_turns(self) -> list[dict[str, Any]]` - The recorded turns after the last summary.
 - `_turn_record(prompt: str, answer: Answer) -> dict[str, Any]` - The stored fields of a finished turn, with the answer clipped to 4,000 characters.

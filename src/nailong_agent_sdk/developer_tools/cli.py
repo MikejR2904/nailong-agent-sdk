@@ -92,6 +92,7 @@ from .attribute_failure import attribute_failure
 from .attribute_result import attribute_result_defect, result_check
 from .attribute_root_cause import attribute_root_cause, text_checks
 from .catalog import build_public_api_catalog, write_public_api_catalog
+from .decision_origin import decision_origin
 from .decision_sampling import sample_decision
 from .decision_trace import verify_decisions
 from .diagnose import diagnose_run
@@ -112,6 +113,7 @@ from .requirement_trace import ApprovedAssumption, verify_requirements
 from .state_repair import StateGate, assess_state_repairs
 from .trace_artifacts import DEFAULT_MAX_DEPTH as DEFAULT_TRACE_DEPTH
 from .trace_artifacts import trace_artifact, verify_traceability
+from .trace_impact import DEFAULT_MAX_RUNS, trace_impact
 from .trail import TrailPrediction, judge_trace, load_annotation, load_trace, run_trace, score_trail
 from .validate import supported_contract_types, validate_contract_file
 
@@ -176,6 +178,14 @@ def main(argv: list[str] | None = None) -> int:
         "verify-delegation": lambda: _verify_delegation(arguments),
         "plan-view": lambda: _plan_view(arguments),
         "locate-text": lambda: locate_text(arguments.run_root, arguments.run_id, arguments.needle),
+        "decision-origin": lambda: _decision_origin(arguments),
+        "trace-impact": lambda: trace_impact(
+            arguments.run_root,
+            arguments.workspace,
+            arguments.run_id,
+            tool_call_id=arguments.from_call,
+            max_runs=arguments.max_runs,
+        ),
         "verify-evidence": lambda: _verify_evidence(arguments),
         "quality": lambda: _quality(arguments),
         "prune-runs": lambda: _prune_runs(arguments),
@@ -574,6 +584,26 @@ def _parser() -> argparse.ArgumentParser:
     locate.add_argument("run_root", type=Path)
     locate.add_argument("run_id")
     locate.add_argument("needle")
+
+    origin = subparsers.add_parser(
+        "decision-origin",
+        help="Find the turn in which the values of one tool call were first stated: shown to the "
+        "model, in its reasoning, or only in the call; reads only.",
+    )
+    origin.add_argument("run_root", type=Path)
+    origin.add_argument("run_id")
+    origin.add_argument("tool_call_id")
+
+    impact = subparsers.add_parser(
+        "trace-impact",
+        help="List every run that received a file or an answer from a bad run, directly or through "
+        "other runs, and the files those runs wrote; reads only.",
+    )
+    impact.add_argument("run_root", type=Path)
+    impact.add_argument("workspace", type=Path)
+    impact.add_argument("run_id")
+    impact.add_argument("--from-call", help="Follow only what the run produced from this call on.")
+    impact.add_argument("--max-runs", type=int, default=DEFAULT_MAX_RUNS)
 
     replay = subparsers.add_parser(
         "assess-replay-repair",
@@ -1190,6 +1220,16 @@ def _diagnose_run(arguments: argparse.Namespace) -> object:
 
 def _attribute_failure(arguments: argparse.Namespace) -> object:
     return attribute_failure(arguments.run_root, arguments.run_id, node_id=arguments.node)
+
+
+def _decision_origin(arguments: argparse.Namespace) -> object:
+    found = decision_origin(arguments.run_root, arguments.run_id, arguments.tool_call_id)
+    if found is None:
+        raise ValueError(
+            f'Run "{arguments.run_id}" has no recorded model turn that issued call '
+            f'"{arguments.tool_call_id}".'
+        )
+    return found
 
 
 def _attribute_defect(arguments: argparse.Namespace) -> object:

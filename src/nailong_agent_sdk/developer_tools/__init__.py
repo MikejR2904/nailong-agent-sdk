@@ -58,6 +58,7 @@ from .catalog import (
     write_public_api_catalog,
 )
 from .decision_links import DecisionRef
+from .decision_origin import DecisionOrigin, ValueBasis, ValueOrigin, decision_origin
 from .decision_sampling import DecisionSamples, sample_decision
 from .decision_trace import (
     DecisionProblem,
@@ -146,6 +147,14 @@ from .trace_artifacts import (
     TraceProblem,
     trace_artifact,
     verify_traceability,
+)
+from .trace_impact import (
+    AffectedArtifact,
+    ExposedRun,
+    Exposure,
+    ExposureKind,
+    ImpactReport,
+    trace_impact,
 )
 from .trail import (
     TrailAnnotation,
@@ -254,6 +263,16 @@ __all__ = [
     "content_check",
     "diagnose_run",
     "discover_open_questions",
+    "decision_origin",
+    "DecisionOrigin",
+    "ValueBasis",
+    "ValueOrigin",
+    "AffectedArtifact",
+    "ExposedRun",
+    "Exposure",
+    "ExposureKind",
+    "ImpactReport",
+    "trace_impact",
     "inspect_run",
     "audit_assumptions",
     "audit_run",

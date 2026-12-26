@@ -192,3 +192,15 @@ def test_a_fork_keeps_a_summary_only_when_the_fork_point_includes_what_it_covers
         late = main.fork("late", at_turn=3)
         assert early.summary is None and late.summary["text"] == "first two"
         assert late.verify() == 3 and main.verify() == 3
+
+
+def test_a_summary_can_name_the_run_that_wrote_it_and_a_fork_keeps_the_name(tmp_path):
+    with agent_in(tmp_path, setup_with("a", "b")) as agent:
+        session = agent.session("main")
+        writer = session.run_sync("One.").result.task_id
+        session.compact("covered one", run_id=writer)
+        assert session.summary["written_by"] == writer
+        assert session.fork("copy").summary["written_by"] == writer
+        session.run_sync("Two.")
+        session.compact("no writer given")
+        assert "written_by" not in session.summary

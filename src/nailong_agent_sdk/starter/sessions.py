@@ -89,10 +89,11 @@ class Session:
         covered = summary["upto"] if summary else 0
         return [record for record in self.turns if record["number"] > covered]
 
-    def compact(self, summary: str, upto: int | None = None) -> int:
+    def compact(self, summary: str, upto: int | None = None, *, run_id: str | None = None) -> int:
+        """Store a summary of the earlier turns; ``run_id`` names the agent run that wrote it."""
         turns = self.turns
         covers = len(turns) if upto is None else upto
-        self._store.add_summary(self.id, summary, covers)
+        self._store.add_summary(self.id, summary, covers, run_id)
         return covers
 
     async def run(
