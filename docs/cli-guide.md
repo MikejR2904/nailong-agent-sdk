@@ -707,7 +707,7 @@ You search the code and answer with file:line references. You change nothing.
 
 The main agent calls `agent_code_scout`. Read-only subagents may run side by side: the agent can
 call several in one step. It can also start one with `agent_start` and keep working, then collect
-the answer with `agent_result`; the run shows in `/ps` and can be stopped (`/stop agent-1`),
+the answer with `agent_result`, which also names the helper's run (`agent_run_id`); the run shows in `/ps` and can be stopped (`/stop agent-1`),
 paused or told something (`/broadcast`). Read-only subagents run in the background freely. One that
 writes or runs commands may too, but only if its user-level agent file (not a project file) has an
 `allow:` list: a background run never asks anyone, so it may do exactly what that list pre-approves
@@ -1090,11 +1090,12 @@ in between is never overwritten. A page can list the project files it came from 
 reads as stale when one changes. `/wiki history PAGE` shows revisions; `/wiki repair` restores the
 pages, index and log from the history after a crash. Plan mode can read but not write.
 `/wiki packs` lists page sets that ship with the CLI and `/wiki install PACK` writes one into the
-project wiki without overwriting a page someone edited; the `ic-design` pack (63 pages on the
-Synopsys and Cadence flow, with the `ic-design-help` skill) is described in `docs/ic-design-wiki.md`.
+project wiki without overwriting a page someone edited; the `ic-design` pack (70 pages on the
+Synopsys and Cadence flow, with the `ic-design-help` skill and four review skills) is described in `docs/ic-design-wiki.md`.
 
-**Built-in skills.** `/skills` lists nine skills that ship with the CLI: `paper-summary`,
-`wiki-ingest`, `kb-answer`, `ic-design-help`, `code-review`, `release-notes`,
+**Built-in skills.** `/skills` lists 13 skills that ship with the CLI: `paper-summary`,
+`wiki-ingest`, `kb-answer`, `ic-design-help`, `rtl-review`, `sdc-review`, `timing-debug`, `check-the-checks`,
+`code-review`, `release-notes`,
 `analyze-spreadsheet`, `incident-notes` and `server-health-check` (typed by you only). A skill of the same name in your
 project or home folder replaces the built-in one. Design notes: `docs/documents-and-knowledge.md`.
 

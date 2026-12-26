@@ -1,6 +1,6 @@
 # IC design wiki
 
-A built-in wiki pack of 63 linked pages that an agent consults while doing digital IC design with
+A built-in wiki pack of 70 linked pages that an agent consults while doing digital IC design with
 Synopsys and Cadence tools: the RTL-to-GDSII flow, how to write and verify RTL, how to run each tool,
 what its messages mean and how to debug, and how to optimize timing, area and power. It ships in
 `apps/nailong_cli/nailong_cli/builtin_wiki/ic-design/` and is installed into a project's wiki on request.
@@ -11,6 +11,10 @@ what its messages mean and how to debug, and how to optimize timing, area and po
 /wiki packs                  list the packs that ship with the CLI
 /wiki install ic-design      write the pages into .nailong/wiki
 /ic-design-help <message or question>
+/rtl-review <file or folder>          find bugs in RTL, each with a failing case
+/sdc-review <sdc file>                check constraints against the RTL
+/timing-debug <report>                find the dominant cause of violations
+/check-the-checks <test or claim>     prove with planted faults that a check can fail
 ```
 
 `/wiki install` creates pages that are missing, leaves matching pages alone, updates a page this pack
@@ -25,14 +29,14 @@ each fact and name the pages used. Page names follow the wiki's rules (lowercase
 | Folder | Pages |
 |---|---|
 | `start-here`, `flow/` | entry page, flow overview with handoffs, agent playbook, stage checklists |
-| `rtl/` | coding guidelines, FSM and datapath, clocks/resets/CDC, lint, low-power RTL, RTL optimization for PPA |
-| `verification/` | strategy, testbench coding, UVM, SVA, coverage closure, formal, gate-level simulation |
+| `rtl/` | coding guidelines, FSM and datapath, clocks/resets/CDC, lint, low-power RTL, RTL optimization for PPA, handshakes and interfaces, memories and SRAM, RISC-V cores, systolic arrays |
+| `verification/` | strategy, testbench coding, UVM, SVA, coverage closure, formal, gate-level simulation, proving that checks can fail |
 | `debug/` | simulation, synthesis, timing and physical debug playbooks |
 | `synopsys/` | VCS, Verdi, Design Compiler, PrimeTime, Formality, ICC2/Fusion Compiler, SpyGlass; an errors page for VCS, DC, PrimeTime and ICC2 |
 | `cadence/` | Xcelium, Genus, Innovus, Conformal, JasperGold, Tempus/Voltus/Quantus; an errors page for Xcelium, Genus and Innovus |
 | `synthesis/`, `dft/` | SDC, synthesis guide, netlist verification, optimization playbook, scan and ATPG |
-| `physical/` | floorplanning, placement, CTS, routing and SI, timing closure, power integrity and signoff, low-power implementation |
-| `reference/` | symptom index, command map across vendors and open source, file formats, rules of thumb, glossary, open-source flow |
+| `physical/` | floorplanning, placement, CTS, routing and SI, timing closure, power integrity and signoff, low-power implementation, hierarchical and tiled design |
+| `reference/` | symptom index, command map across vendors and open source, file formats, rules of thumb, glossary, open-source flow, OpenROAD flow guide |
 
 ## How sure each fact is
 

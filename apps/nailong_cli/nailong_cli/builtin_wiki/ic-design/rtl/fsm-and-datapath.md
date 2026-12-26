@@ -117,7 +117,7 @@ end
 
 ## Related pages
 
-[[rtl/arithmetic-architectures]], [[rtl/coding-guidelines]], [[rtl/optimization-for-ppa]], [[synthesis/optimization-playbook]],
+[[rtl/handshakes-and-interfaces]], [[rtl/arithmetic-architectures]], [[rtl/coding-guidelines]], [[rtl/optimization-for-ppa]], [[synthesis/optimization-playbook]],
 [[debug/timing-debug]].
 
 Source tags `[S:key]` name entries in [[reference/bibliography]]; they are explained in [[start-here]].

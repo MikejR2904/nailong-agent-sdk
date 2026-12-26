@@ -42,6 +42,26 @@ with exit code 0 and a useless result.
 | Quality of results | negative slack, congestion, area over budget, power over budget | read [[synthesis/optimization-playbook]], [[physical/timing-closure]] |
 | Tool crash or internal error | segmentation fault, `internal error`, exception | save the log and a minimal repro; try the previous tool version if available; report |
 
+## Where agents failed in published studies
+
+- Commands that do not fit the tool version, mode or loaded design were the largest group of
+  physical-design errors in a commercial RTL-to-GDS study: 31.7 percent of the events
+  [S:deng2026rtl2gds]. Before the first use of a command in a session, read the version banner and the
+  tool's help for that command. Check that the design state it needs exists.
+- In the same study all six failed physical runs had incomplete I/O placement
+  [S:deng2026rtl2gds]. After floorplan, count unplaced pins before you continue.
+- Late engineering changes (ECO) failed most often [S:deng2026rtl2gds]. Save the database before the
+  change, and check timing, DRC and equivalence after it.
+- Written guidance helped some models and made others worse [S:deng2026rtl2gds]. A page of this wiki is
+  no proof that a command works in your tool: run it and read the result.
+- In a study of 130 RTL bugs, agents named the right module with an F1 score of 83 percent and the right
+  statements with 54 percent. Tracing where a signal goes was the hardest part [S:li2026triptych].
+  So do not trust the first line you suspect. Trace the signal in the waveform back to the first
+  wrong value, list every place that reads or drives it (search, do not recall), and confirm with
+  a one-line change that the failure moves or disappears.
+- Giving agents a correct assertion improved their tests more than telling them the faulty line
+  [S:li2026triptych]. Write the violated property first, then the test that violates it.
+
 ## Fix discipline
 
 - One change per run when you are diagnosing. Two simultaneous changes hide which one helped.
@@ -92,4 +112,5 @@ what is still open or uncertain, and what you did not check. Never claim a check
 
 [[start-here]], [[flow/overview]], [[flow/checklists]], [[debug/simulation-debug]],
 [[debug/synthesis-debug]], [[debug/timing-debug]], [[debug/physical-debug]],
-[[reference/symptom-index]].
+[[reference/symptom-index]], [[verification/proving-checks-can-fail]],
+[[reference/openroad-flow-guide]].

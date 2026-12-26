@@ -78,6 +78,36 @@ claim record is in [[reference/verification-log]].
   Digital, Memory and Mixed-Signal VLSI Circuits", Springer, 2000. Scan design is chapter 14 of 19.
   Table of contents only. Level: catalog.
 
+## Added in December 2026
+
+Papers posted in 2026 are preprints: treat their numbers as results of one study.
+
+- `riscvisa`: RISC-V International, "The RISC-V Instruction Set Manual, Volume I: Unprivileged
+  Architecture", chapters RV32I and M, source text in the public repository riscv/riscv-isa-manual,
+  read December 2026. Only the rules cited were read. Level: excerpt.
+- `riscvformal`: YosysHQ, "RISC-V Formal Verification Framework", project README and the page
+  "Verification procedure". Level: excerpt.
+- `gisselquist2021axi`: Dan Gisselquist, "AXI Handshaking Rules", ZipCPU blog, 28 August 2021. The AXI
+  specification itself was not read. Level: excerpt.
+- `yosysmem`: YosysHQ, Yosys documentation, "Memory handling". Level: excerpt.
+- `mcydocs`: YosysHQ, "Mutation Cover with Yosys (MCY)", documentation start page. Level: excerpt.
+- `orfsdocs`: The OpenROAD Project, OpenROAD-flow-scripts documentation: flow variables, tutorial and
+  AutoTuner pages, read December 2026. Level: excerpt.
+- `genc2021gemmini`: Hasan Genc et al., "Gemmini: Enabling Systematic Deep-Learning Architecture
+  Evaluation via Full-Stack Integration", DAC 2021 (arXiv 1911.09925). Architecture and evaluation
+  sections. Level: excerpt.
+- `deng2026rtl2gds`: Jinyuan Deng et al., "Can AI Agents Really Complete RTL-to-GDS? Lessons from
+  Benchmarking Tool-Interactive EDA Workflows", arXiv 2607.17528, 2026. One design (PicoRV32), one
+  technology. The authors compare with their own system. Level: excerpt.
+- `li2026triptych`: Yinshuai Li et al., "TRIPTYCH: Benchmarking LLM Agents on RTL Bugs with Linked Root
+  Causes, Assertions, and Stimuli", arXiv 2612.26821, 2026. Level: excerpt.
+- `park2026fips`: Jungmin Park et al., "From FIPS to FPGA with LLM Agents: Measuring What Tests and
+  Reviews Miss in Post-Quantum Cryptographic Hardware", arXiv 2611.25339, 2026. Level: excerpt.
+- `zhang2026veriscope`: Wei Zhang et al., "VeriScope: Measuring Verification-Ready Verilog Artifacts",
+  arXiv 2612.01356, 2026. Level: excerpt.
+- `arnold2026beyond`: Felix Arnold et al., "Beyond Equivalence: Task-Level Verification Unlocks
+  Architectural Optimizations by LLM Agents", arXiv 2612.01783, 2026. Abstract. Level: excerpt.
+
 ## Foundations recommended but not read for this wiki
 
 These are the standard references for topics the wiki covers. Nothing in the wiki is attributed to

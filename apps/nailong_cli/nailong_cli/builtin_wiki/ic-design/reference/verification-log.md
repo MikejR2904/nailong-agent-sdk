@@ -57,6 +57,28 @@ experience, and carry the tags described in [[start-here]].
 | DREAMPlace speeds global placement about 40 times with a GPU | `dreamplace2019` | abstract-level pages |
 | Reinforcement-learning macro placement is contested | `cheng2023macro` | the authors' slide deck; the other side's paper was not read |
 
+## December 2026 additions
+
+| Claim | Source | What was seen |
+|---|---|---|
+| Rules for `x0`, `JALR`, `SLTIU`, shifts, misaligned targets, division and remainder | `riscvisa` | the normative sentences in the manual's source |
+| The list of formal checks and what each one tests | `riscvformal` | procedure page |
+| The handshake rules and the two lost-beat bugs | `gisselquist2021axi` | the article; not compared with the AXI specification |
+| Yosys keeps simulated read-during-write behaviour by adding logic | `yosysmem` | documentation page |
+| Mutation with Yosys, equivalent mutants removed by formal methods | `mcydocs` | start page only |
+| Flow variables, defaults and output files | `orfsdocs` | documentation; the flow was not run |
+| Area shares and the comparison of array styles with 256 PEs | `genc2021gemmini` | paper sections III and IV |
+| Agent failure shares in RTL to GDS | `deng2026rtl2gds` | results and lessons sections; one design only |
+| Bug localisation by module and by statement | `li2026triptych` | abstract and results section |
+| Faults missed by accepted checks | `park2026fips` | abstract and measurement section |
+| Share of passing designs that need more evidence | `zhang2026veriscope` | abstract and results; a model made the judgement |
+| Task-level contract instead of equivalence | `arnold2026beyond` | abstract only |
+
+Checked by calculation: the skid buffer logic in [[rtl/handshakes-and-interfaces]] (3,000 random stall
+patterns), and the cycle count and accumulator width in [[rtl/systolic-arrays]] (300 random shapes).
+These were Python models. No RTL on the new pages was simulated or synthesized, because no EDA tool
+was installed on the machine where they were written.
+
 ## Found by the design test and not yet confirmed
 
 - A live model that used this wiki wrote an SDC with `set_clock_groups -asynchronous` and a

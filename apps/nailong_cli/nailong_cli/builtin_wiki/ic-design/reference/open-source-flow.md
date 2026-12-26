@@ -55,4 +55,5 @@ prototyping. Concepts transfer; scripts and PDK details do not. Commands are com
 
 ## Related pages
 
-[[reference/command-map]], [[start-here]].
+[[reference/openroad-flow-guide]], [[rtl/riscv-core-design]],
+[[verification/proving-checks-can-fail]], [[reference/command-map]], [[start-here]].

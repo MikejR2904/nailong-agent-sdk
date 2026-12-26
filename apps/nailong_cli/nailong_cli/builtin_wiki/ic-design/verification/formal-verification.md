@@ -85,5 +85,5 @@ with large state, software-driven scenarios.
 
 ## Related pages
 
-[[cadence/jaspergold-guide]], [[verification/assertions-sva]], [[synthesis/netlist-verification]],
+[[verification/proving-checks-can-fail]], [[cadence/jaspergold-guide]], [[verification/assertions-sva]], [[synthesis/netlist-verification]],
 [[synopsys/formality-guide]], [[cadence/conformal-guide]].

@@ -15,6 +15,11 @@ those confirmed in public sources unless stated in the linked page.
 | coverage plateau, holes | [[verification/coverage-closure]] |
 | assertion never fires, vacuous pass | [[verification/assertions-sva]] |
 | formal proof undetermined, over-constrained | [[verification/formal-verification]] |
+| everything passes but nobody knows what was tested | [[verification/proving-checks-can-fail]] |
+| stream drops, repeats or reorders a beat; hang between two blocks | [[rtl/handshakes-and-interfaces]] |
+| memory returns old data or X after a write | [[rtl/memories-and-sram]] |
+| processor runs simple tests and fails with stalls or back-to-back dependencies | [[rtl/riscv-core-design]] |
+| matrix result wrong or shifted, accumulator overflow | [[rtl/systolic-arrays]] |
 
 ## RTL quality
 
@@ -36,6 +41,7 @@ those confirmed in public sources unless stated in the linked page.
 | `LBR-436`, library warnings | [[cadence/genus-errors]] |
 | negative slack after synthesis | [[synthesis/optimization-playbook]], [[debug/timing-debug]] |
 | unconstrained endpoints, no clocks | [[synthesis/constraints-sdc]] |
+| memory became thousands of flops | [[rtl/memories-and-sram]] |
 | netlist has `assign`, bad names | [[synthesis/synthesis-guide]] |
 | equivalence check fails | [[synthesis/netlist-verification]], [[synopsys/formality-guide]], [[cadence/conformal-guide]] |
 | scan chain DRC, low test coverage | [[dft/scan-and-atpg]] |

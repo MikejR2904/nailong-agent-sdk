@@ -86,6 +86,19 @@ each source is in the bibliography; treat `excerpt` sources as leads to confirm.
 Kogge-Stone, Sklansky and Brent-Kung adders, carry-save trees and prescaled counters are
 textbook structures that tools select by constraint ([[rtl/arithmetic-architectures]]).
 
+## Freedom to change the schedule
+
+Equivalence checking fixes the cycle-by-cycle behaviour, so it also forbids a better schedule or
+memory order. A 2026 study lets an agent change both and checks only that the output data of a task
+are right for its inputs, on six benchmarks from matrix products to a RISC-V ALU
+[S:arnold2026beyond].
+
+- Use: decide first which contract holds. Same cycles: prove it with equivalence checking. Same
+  results only: equivalence checking will fail by design, and you need a strong task-level check
+  with stalls, back-to-back tasks and extreme values ([[verification/proving-checks-can-fail]]).
+- Record latency and throughput with the area: the baseline and the new design no longer take the same
+  number of cycles.
+
 ## How to evaluate a new optimization claim
 
 1. Find the benchmark and metric: HPWL, routed wirelength, timing (WNS and TNS after routing),

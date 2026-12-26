@@ -91,5 +91,5 @@ not closed even at 100 percent coverage.
 
 ## Related pages
 
-[[verification/testbench-coding]], [[verification/uvm-guide]], [[verification/assertions-sva]],
+[[verification/proving-checks-can-fail]], [[verification/testbench-coding]], [[verification/uvm-guide]], [[verification/assertions-sva]],
 [[verification/coverage-closure]], [[verification/formal-verification]], [[debug/simulation-debug]].

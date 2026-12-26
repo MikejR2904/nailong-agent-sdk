@@ -51,10 +51,12 @@ Always run the tool's help for the command and read the version banner in the lo
    should work: [[flow/agent-playbook]].
 2. Writing RTL: [[rtl/coding-guidelines]], [[rtl/fsm-and-datapath]], [[rtl/clock-reset-cdc]],
    [[rtl/lint-and-static-checks]], [[rtl/low-power-rtl]], [[rtl/optimization-for-ppa]],
-   [[rtl/arithmetic-architectures]].
+   [[rtl/arithmetic-architectures]]. By block type: [[rtl/handshakes-and-interfaces]] (valid/ready,
+   skid buffers, AXI), [[rtl/memories-and-sram]], [[rtl/riscv-core-design]], [[rtl/systolic-arrays]].
 3. Functional verification: [[verification/strategy]], [[verification/testbench-coding]],
    [[verification/uvm-guide]], [[verification/assertions-sva]], [[verification/coverage-closure]],
-   [[verification/formal-verification]], [[verification/gate-level-simulation]].
+   [[verification/formal-verification]], [[verification/gate-level-simulation]]. Before you
+   report a pass: [[verification/proving-checks-can-fail]].
 4. Debugging: [[debug/simulation-debug]], [[debug/synthesis-debug]], [[debug/timing-debug]],
    [[debug/physical-debug]].
 5. Synopsys tools: [[synopsys/vcs-guide]], [[synopsys/vcs-errors]], [[synopsys/verdi-guide]],
@@ -69,9 +71,11 @@ Always run the tool's help for the command and read the version banner in the lo
    [[synthesis/netlist-verification]], [[synthesis/optimization-playbook]], [[dft/scan-and-atpg]].
 8. Physical design: [[physical/floorplanning]], [[physical/placement]],
    [[physical/clock-tree-synthesis]], [[physical/routing-and-si]], [[physical/timing-closure]],
-   [[physical/power-integrity-and-signoff]], [[physical/low-power-implementation]].
+   [[physical/power-integrity-and-signoff]], [[physical/low-power-implementation]],
+   [[physical/hierarchical-and-tiled-design]] (hard blocks, budgets, abutted tiles).
 9. Reference: [[reference/symptom-index]], [[reference/command-map]], [[reference/file-formats]],
-   [[reference/rules-of-thumb]], [[reference/glossary]], [[reference/open-source-flow]].
+   [[reference/rules-of-thumb]], [[reference/glossary]], [[reference/open-source-flow]],
+   [[reference/openroad-flow-guide]] (OpenROAD-flow-scripts settings, outputs, failures).
 10. Sources and research: [[reference/bibliography]] (the books and papers and how much of each was
     read), [[reference/verification-log]] (what was checked against them), and
     [[reference/research-optimizations]] (methods from papers and how to judge new claims).

@@ -83,7 +83,7 @@ target utilization and aspect ratio, power numbers and grid rules.
 
 ## Related pages
 
-[[physical/placement]], [[physical/power-integrity-and-signoff]], [[synopsys/icc2-fusion-guide]],
+[[physical/hierarchical-and-tiled-design]], [[physical/placement]], [[physical/power-integrity-and-signoff]], [[synopsys/icc2-fusion-guide]],
 [[cadence/innovus-guide]], [[debug/physical-debug]].
 
 Confidence tags `[V]` (confirmed in a public source) and `[R]` (recalled, confirm with the tool) are explained in [[start-here]].

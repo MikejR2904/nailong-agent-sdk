@@ -9,13 +9,17 @@ from tests.conftest import final, run_cli, tool_names
 
 EXPECTED = {
     "analyze-spreadsheet",
+    "check-the-checks",
     "code-review",
     "ic-design-help",
     "incident-notes",
     "kb-answer",
     "paper-summary",
     "release-notes",
+    "rtl-review",
+    "sdc-review",
     "server-health-check",
+    "timing-debug",
     "wiki-ingest",
 }
 
