@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **315 files, 1056 classes and 4,099 functions** (methods and nested closures included).
+covers **333 files, 1091 classes and 4,280 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -49,6 +49,7 @@ tools            foundations, observability, memory, state      tool definitions
 state            foundations, observability, tools              plan validator, graph, stores
 agent            all of the above and integrations              BaseAgent, models, orchestrator
 integrations     foundations, observability, tools, state, agent    Jev, LangChain, LangGraph
+  adaptation     also developer_tools and starter; used by nothing  adapters for other agent SDKs
 mcp              everything except integrations                 MCP server and client
 developer_tools  foundations, observability, specifications, memory, tools, state, agent
                                                     catalogue, validate, inspect, diagnose, attribute
@@ -657,7 +658,7 @@ the run options. Everything else is a parameter too:
 | [`agent/verifier_calibration.py`](agent.md#agentverifier_calibrationpy---a-signed-record-of-how-far-a-verifier-can-be-trusted-and-a-gate-that-refuses-one-without-it) | 596 | a signed record of how far a verifier can be trusted, and a gate that refuses one without it |
 | [`agent/wire_log.py`](agent.md#agentwire_logpy---what-an-adapter-really-sent-and-received-during-one-model-turn) | 77 | what an adapter really sent and received during one model turn |
 | [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 350 | public surface of the developer utilities |
-| [`developer_tools/agent_handoffs.py`](developer_tools.md#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 200 | the handoffs between agent runs, with both sides compared |
+| [`developer_tools/agent_handoffs.py`](developer_tools.md#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 205 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](developer_tools.md#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](developer_tools.md#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
 | [`developer_tools/assumption_extractors.py`](developer_tools.md#developer_toolsassumption_extractorspy---two-more-extractors-for-the-assumption-audit-the-shape-of-the-output-and-the-agents-own-reasoning) | 145 | two more extractors for the assumption audit: the shape of the output and the agent's own reasoning |
@@ -666,7 +667,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/attribute_failure.py`](developer_tools.md#developer_toolsattribute_failurepy---which-failure-and-which-model-decision-stopped-a-run) | 390 | which failure, and which model decision, stopped a run |
 | [`developer_tools/attribute_lineage.py`](developer_tools.md#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 329 | trace a failing run back through what it read to the write or the retrieval that began it |
 | [`developer_tools/attribute_result.py`](developer_tools.md#developer_toolsattribute_resultpy---which-tool-result-of-an-agent-run-first-failed-the-callers-check-and-which-model-turn-asked-for-it) | 207 | which tool result of an agent run first failed the caller's check, and which model turn asked for it |
-| [`developer_tools/attribute_root_cause.py`](developer_tools.md#developer_toolsattribute_root_causepy---one-ranked-answer-to-where-a-failed-run-began) | 1247 | one ranked answer to where a failed run began |
+| [`developer_tools/attribute_root_cause.py`](developer_tools.md#developer_toolsattribute_root_causepy---one-ranked-answer-to-where-a-failed-run-began) | 1312 | one ranked answer to where a failed run began |
 | [`developer_tools/catalog.py`](developer_tools.md#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
 | [`developer_tools/cli.py`](developer_tools.md#developer_toolsclipy---the-nailong-agent-sdk-dev-command-line) | 1135 | the `nailong-agent-sdk-dev` command line |
 | [`developer_tools/decision_links.py`](developer_tools.md#developer_toolsdecision_linkspy---which-model-turn-a-failing-finding-traces-back-to) | 355 | which model turn a failing finding traces back to |
@@ -694,6 +695,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/typed_values.py`](developer_tools.md#developer_toolstyped_valuespy---read-values-as-typed-normalised-values-and-say-whether-a-number-follows-from-the-given-ones) | 323 | read values as typed, normalised values and say whether a number follows from the given ones |
 | [`developer_tools/validate.py`](developer_tools.md#developer_toolsvalidatepy---contract-file-validation) | 97 | contract-file validation |
 | [`developer_tools/redo_report.py`](developer_tools.md#developer_toolsredo_reportpy---find-where-a-wrong-text-came-from-for-a-live-team) | 43 | find where a wrong text came from, for a live team |
+| [`developer_tools/recorded_coverage.py`](developer_tools.md#developer_toolsrecorded_coveragepy---what-the-recorder-of-a-run-could-not-see) | 33 | what the recorder of a run could not see |
 | [`foundations/__init__.py`](foundations.md#foundations__init__py---package-marker-for-the-dependency-free-layer) | 4 | package marker for the dependency-free layer |
 | [`foundations/agreement.py`](foundations.md#foundationsagreementpy---agreement-between-raters-what-each-rater-gets-right-and-calibration-of-scores) | 386 | agreement between raters, what each rater gets right, and calibration of scores |
 | [`foundations/atomic_io.py`](foundations.md#foundationsatomic_iopy---crash-safe-file-publication-exclusive-claims-and-cross-process-locks) | 174 | crash-safe file publication, exclusive claims and cross-process locks |
@@ -731,6 +733,23 @@ the run options. Everything else is a parameter too:
 | [`integrations/langgraph.py`](integrations.md#integrationslanggraphpy---optional-langgraph-adapters) | 317 | optional LangGraph adapters |
 | [`integrations/observer.py`](integrations.md#integrationsobserverpy---record-a-langchain-or-langgraph-run-in-the-ledger-and-as-opentelemetry-spans) | 601 | record a LangChain or LangGraph run in the ledger and as OpenTelemetry spans |
 | [`integrations/receipts.py`](integrations.md#integrationsreceiptspy---receipt-sinks-for-external-operations) | 65 | receipt sinks for external operations |
+| [`integrations/adaptation/__init__.py`](integrations.md#integrationsadaptation__init__py---public-surface-of-the-adaptation-package) | 39 | public surface of the adaptation package |
+| [`integrations/adaptation/agent_hooks.py`](integrations.md#integrationsadaptationagent_hookspy---record-and-gate-hosts-that-follow-the-agent-hooks-contract) | 92 | record and gate hosts that follow the Agent Hooks contract |
+| [`integrations/adaptation/claude_agent.py`](integrations.md#integrationsadaptationclaude_agentpy---record-and-gate-a-claude-agent-sdk-program) | 300 | record and gate a Claude Agent SDK program |
+| [`integrations/adaptation/coverage.py`](integrations.md#integrationsadaptationcoveragepy---what-an-adapter-can-and-cannot-show) | 97 | what an adapter can and cannot show |
+| [`integrations/adaptation/files.py`](integrations.md#integrationsadaptationfilespy---say-which-calls-of-another-sdk-read-or-write-a-file) | 81 | say which calls of another SDK read or write a file |
+| [`integrations/adaptation/gate.py`](integrations.md#integrationsadaptationgatepy---ask-a-rule-before-a-call-runs) | 68 | ask a rule before a call runs |
+| [`integrations/adaptation/gateway_check.py`](integrations.md#integrationsadaptationgateway_checkpy---compare-recorded-replies-with-those-the-gateway-saw) | 150 | compare recorded replies with those the gateway saw |
+| [`integrations/adaptation/intake.py`](integrations.md#integrationsadaptationintakepy---write-another-sdks-agents-as-ordinary-runs) | 571 | write another SDK's agents as ordinary runs |
+| [`integrations/adaptation/kit.py`](integrations.md#integrationsadaptationkitpy---the-checks-every-adapter-must-pass) | 212 | the checks every adapter must pass |
+| [`integrations/adaptation/langgraph.py`](integrations.md#integrationsadaptationlanggraphpy---record-and-gate-a-langgraph-or-langchain-program) | 388 | record and gate a LangGraph or LangChain program |
+| [`integrations/adaptation/openai_agents.py`](integrations.md#integrationsadaptationopenai_agentspy---record-and-gate-an-openai-agents-sdk-program) | 295 | record and gate an OpenAI Agents SDK program |
+| [`integrations/adaptation/otel_traces.py`](integrations.md#integrationsadaptationotel_tracespy---rebuild-runs-from-saved-opentelemetry-traces) | 276 | rebuild runs from saved OpenTelemetry traces |
+| [`integrations/adaptation/plain.py`](integrations.md#integrationsadaptationplainpy---values-of-another-sdk-as-json-and-text) | 59 | values of another SDK as JSON and text |
+| [`integrations/adaptation/replies.py`](integrations.md#integrationsadaptationrepliespy---read-a-providers-reply) | 126 | read a provider's reply |
+| [`integrations/adaptation/results.py`](integrations.md#integrationsadaptationresultspy---a-signed-status-for-any-agents-result) | 163 | a signed status for any agent's result |
+| [`integrations/adaptation/rules.py`](integrations.md#integrationsadaptationrulespy---ready-made-rules-for-the-gate) | 63 | ready-made rules for the gate |
+| [`integrations/adaptation/versions.py`](integrations.md#integrationsadaptationversionspy---the-installed-version-of-an-sdk) | 12 | the installed version of an SDK |
 | [`mcp/__init__.py`](mcp.md#mcp__init__py---package-marker-for-the-mcp-surface) | 3 | package marker for the MCP surface |
 | [`mcp/_shared.py`](mcp.md#mcp_sharedpy---shared-context-and-error-formatting-for-every-tool-group) | 156 | shared context and error formatting for every tool group |
 | [`mcp/agent_tools.py`](mcp.md#mcpagent_toolspy---mcp-tools-for-agent-contract-validation-context-assembly-and-scripted-runs) | 261 | MCP tools for agent contract validation, context assembly and scripted runs |
@@ -920,7 +939,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 315 files, 1056 classes and 4099 functions (including methods and nested closures), each with a written description.*
+*Coverage: 333 files, 1091 classes and 4280 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

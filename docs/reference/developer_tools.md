@@ -5,7 +5,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | File | Lines | Role |
 |---|---:|---|
 | [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 350 | public surface of the developer utilities |
-| [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 200 | the handoffs between agent runs, with both sides compared |
+| [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 205 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
 | [`developer_tools/attribute_defect.py`](#developer_toolsattribute_defectpy---which-write-of-an-artifact-introduced-a-defect-and-which-agent-made-it) | 286 | which write of an artifact introduced a defect, and which agent made it |
@@ -28,6 +28,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/typed_values.py`](#developer_toolstyped_valuespy---read-values-as-typed-normalised-values-and-say-whether-a-number-follows-from-the-given-ones) | 323 | read values as typed, normalised values and say whether a number follows from the given ones |
 | [`developer_tools/validate.py`](#developer_toolsvalidatepy---contract-file-validation) | 97 | contract-file validation |
 | [`developer_tools/redo_report.py`](#developer_toolsredo_reportpy---find-where-a-wrong-text-came-from-for-a-live-team) | 43 | find where a wrong text came from, for a live team |
+| [`developer_tools/recorded_coverage.py`](#developer_toolsrecorded_coveragepy---what-the-recorder-of-a-run-could-not-see) | 31 | what the recorder of a run could not see |
 
 ---
 
@@ -41,16 +42,16 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/agent_handoffs.py` - the handoffs between agent runs, with both sides compared
 
-*200 lines · depends on: `agent/verification.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `observability/audit_log.py`, `observability/telemetry_store.py` · used by: `developer_tools/lineage_walk.py` · not re-exported at the package root*
+*205 lines · depends on: `agent/verification.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `observability/audit_log.py`, `observability/telemetry_store.py` · used by: `developer_tools/lineage_walk.py` · not re-exported at the package root*
 
 **Role in the workflow.** Answers "who gave this agent its work, whose answers was it shown, and what came back?" The receiving run records digests of the message and of its answer (`starter/handoffs.py`); the sending run's journal holds the call and the result. `agent_handoffs(run_root)` reads both and compares them. A check is `pass` when they agree, `fail` when they differ and `unknown` when one side holds nothing to compare: a planner has no sending call, a background start returns before the answer exists, and a helper with its own workspace keeps its records in another run root.
 
 **Contents**
 
 - **class `AnswerSourceRef`** *(pydantic model; bases: StrictModel)* - An earlier run whose answer was put into the message: its label, run id, the digest of the answer as given, and whether that run's ledger holds the same answer.
-  - fields: `label`, `run_id`, `answer_sha256`, `answer_check`
+  - fields: `label`, `run_id`, `answer_sha256`, `answer_check`, `inferred`
 - **class `AgentHandoff`** *(pydantic model; bases: StrictModel)* - One piece of work given to a run: receiver, sender, the tool and call that carried it, digests of message and answer, the sources and the checks.
-  - fields: `receiver_agent`, `receiver_run_id`, `sender_agent`, `sender_run_id`, `sender_tool`, `sender_tool_call_id`, `message_sha256`, `message_chars`, `answer_sha256`, `answer_status`, `sources`, `message_check`, `answer_check`
+  - fields: `receiver_agent`, `receiver_run_id`, `sender_agent`, `sender_run_id`, `sender_tool`, `sender_tool_call_id`, `message_sha256`, `message_chars`, `answer_sha256`, `answer_status`, `sources`, `message_check`, `answer_check`, `sender_argument`
 - **class `RunText`** - The task text and the final answer of runs, read once per run from the audit ledger.
   - `RunText.__init__(self, run_root: Path) -> None` - Keeps the root and an empty cache.
   - `RunText.task(self, run_id: str) -> str | None` - The task text the run received, or None when no ledger holds it.
@@ -325,7 +326,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/attribute_root_cause.py` - one ranked answer to where a failed run began
 
-*1247 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_lineage.py`, `developer_tools/attribute_result.py`, `developer_tools/decision_links.py`, `developer_tools/decision_records.py`, `developer_tools/requirement_trace.py`, `foundations/contracts.py`, `foundations/suffix_search.py`, `tools/artifacts.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · not re-exported at the package root*
+*1312 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_lineage.py`, `developer_tools/attribute_result.py`, `developer_tools/decision_links.py`, `developer_tools/decision_records.py`, `developer_tools/requirement_trace.py`, `foundations/contracts.py`, `foundations/suffix_search.py`, `tools/artifacts.py` · used by: `developer_tools/__init__.py`, `developer_tools/cli.py` · not re-exported at the package root*
 
 **Role in the workflow.** `attribute_failure`, `attribute_result_defect`, `attribute_defect` and `attribute_lineage` each answer one question about a failed run. `attribute_root_cause(run_root, run_id, ...)` runs the ones the caller supplies checks for and returns one list of candidates, ranked, with the earliest supported origin as `primary` or the statement that none can be named. It reads only; nothing is replayed.
 
@@ -336,13 +337,13 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - **class `FaultClass`** *(StrEnum; bases: StrEnum)* - What kind of thing went wrong, where the records settle it: `tool-result` (a tool reported or stored something other than what it was given), `agent-decision` (a write the record check compared and found stored exactly as the agent sent it), `reference` (an input differing from its approved version) or `unclassified`. A stop, a first error or a write nobody compared is `unclassified`.
   - members: `TOOL_RESULT`, `AGENT_DECISION`, `REFERENCE`, `UNCLASSIFIED`
 - **class `AuthorizationRef`** *(pydantic model; bases: StrictModel)* - The approval that governed a tool call: its `outcome` (`authorized` or the refusal kind), the approval id, who decided it and in what authority class, whether it was bound to the call's arguments, the `binding` level, `side_effect` and `rule_id` it recorded, whether it was single-use and `unscoped` (a destructive or process call authorized by an approval that was not bound to its exact arguments, which also adds an evidence line to the candidate).
-  - fields: `outcome`, `approval_id`, `decided_by`, `decision_authority`, `arguments_bound`, `single_use`
+  - fields: `outcome`, `approval_id`, `decided_by`, `decision_authority`, `arguments_bound`, `single_use`, `binding`, `side_effect`, `rule_id`, `required_class`, `required_rule`, `unscoped`
 - **class `DelegationRef`** *(pydantic model; bases: StrictModel)* - The delegation behind a worker: the orchestration, the delegator's role, the worker's profile, the capabilities and paths it was given beyond the delegator's grant and who authorized them.
   - fields: `orchestration_id`, `delegator_role`, `profile_id`, `expanded_capability_ids`, `expanded_paths`, `authorized_by`
 - **class `RootCauseCandidate`** *(pydantic model; bases: StrictModel)* - One place a failure may have begun: its `rank`, `kind`, `basis`, `subject`, the `run_id` that owns it, one summary sentence, the graph `responsibility` of a node, the `DecisionRef` of the model turn, the `writer` of a write, the retrieved `input` of an external origin, `evidence` lines saying what was examined, and `position`, its 1-based place among that run's journaled calls (set for results, record inconsistencies and writes found in the journal; it orders a retrieval against the write that followed it), its `fault_class` and, when approvals were included, the `authorization` that governed its tool call and, when orchestrations were named, the `delegation` behind the worker that wrote it. · *Instantiated by:* `developer_tools/attribute_root_cause.py::_candidate` For a defective write found with a state gate it also holds `counterfactual` (whether restoring that write alone makes the gate pass), `sufficient_alternatives` (other writes of the same path whose restoration alone does) and `repair_sets` (the minimal sets of paths that pass the gate when restored together).
-  - fields: `rank`, `kind`, `basis`, `subject`, `run_id`, `summary`, `responsibility`, `decision`, `decision_origin`, `reasoning_layout`, `writer`, `input`, `evidence`, `position`
+  - fields: `rank`, `kind`, `basis`, `subject`, `run_id`, `summary`, `responsibility`, `decision`, `decision_origin`, `reasoning_layout`, `writer`, `input`, `evidence`, `position`, `fault_class`, `authorization`, `delegation`, `counterfactual`, `sufficient_alternatives`, `repair_sets`
 - **class `RootCauseAnalysis`** *(pydantic model; bases: StrictModel)* - The answer: the run id, the verdict, `ok`, whether the ledgers are `evidence_intact`, the `primary` candidate (or None), `primary_reason` (why it was chosen, or why none was), `causal_confirmed` (always False here: nothing replays a run, so an ordering of recorded facts is never a confirmation), the ranked `candidates` (at most 50, the rest counted in `candidates_omitted`), `not_examined` (every check or source that was not used, with the reason) and one summary sentence. · *Instantiated by:* `developer_tools/attribute_root_cause.py::attribute_root_cause` With a state gate it also carries the `repair_report` and sets `causal_confirmed` only when the primary candidate's own restoration made the gate pass.
-  - fields: `schema_version`, `run_id`, `verdict`, `ok`, `evidence_intact`, `primary`, `primary_reason`, `candidates`, `candidates_omitted`, `not_examined`, `summary`
+  - fields: `schema_version`, `run_id`, `verdict`, `ok`, `evidence_intact`, `primary`, `primary_reason`, `candidates`, `candidates_omitted`, `not_examined`, `summary`, `co_origins`, `earliest`, `causal_confirmed`, `repair_report`
 - `attribute_root_cause(run_root: Path, run_id: str, *, workspace: Path | None=None, artifact_checks: Mapping[str, DefectCheck] | None=None, content_check: ContentCheck | None=None, result_check: ResultCheck | None=None, strategy: SuffixStrategy | str=SuffixStrategy.CONFIRMED, max_runs: int=5, assume_fault: bool=False, verify_records: bool=False, related_runs: Sequence[str]=(), trace_unchecked: bool=False, include_verdicts: bool=False, include_approvals: bool=False, requirement_report: RequirementReport | None=None, orchestration_ids: Sequence[str]=()) -> RootCauseAnalysis` - Runs `attribute_failure` first; a completed run with intact ledgers returns `ok` with no candidates unless `assume_fault` says the caller's own check rejected it. The recorded stop becomes candidates (the top `max_runs` graph roots, or the terminal and first-error findings of a single run). `content_check` (with `workspace`) traces bad data upstream from each investigated run, and the runs the trace passes through are added to the runs scanned; `result_check` scans every scanned run's journaled results; each path of `artifact_checks` has its write history searched with `strategy`. `verify_records` (needs `workspace`) compares every journaled `read_artifact` result and `write_draft` call of the scanned runs with the artifact store and names a tool that returned or stored something else, with no defect check; `related_runs` adds runs of the same pipeline to the scan. `trace_unchecked` (needs `workspace`, used when no `content_check` is given) lists the writers of the artifacts the investigated run read, upstream through the runs, as `unchecked` candidates ordered earliest write first; they are never the primary and say that nothing checked the file. A source that cannot be read is listed in `not_examined` with the error. Artifact checks without `workspace` raise `ValueError` naming the argument, and `max_runs` below 1 raises naming the value. · *Called by:* `developer_tools/cli.py::_attribute_root_cause`
 - `_record_candidates(run_root: Path, workspace: Path, run_id: str) -> tuple[list[RootCauseCandidate], set[tuple[str, str]]]` - The `record-inconsistency` candidates of one run (basis `recorded`): a `read_artifact` result whose content differs from every stored version of the artifact it names, and a `write_draft` call whose stored file differs from the content in its arguments (the writer is the stored version's). It also returns the calls it compared, so a write can be called an agent decision only when its content was actually checked. Nothing is raised for a run with no journal or no store. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
 - `_assess(run_root: Path, workspace: Path, run_id: str, gate: StateGate, repairs: list[StateRepair], not_examined: list[str]) -> StateRepairReport | None` - Replays the restorations found while searching write histories with `assess_state_repairs`; none to try, or a replay that cannot run, is noted under what was not examined. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
@@ -387,6 +388,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_linked(run_root: Path, item: RootCauseCandidate, links: dict[tuple[str, str], DecisionRef]) -> RootCauseCandidate` - Adds the model turn that issued a candidate's write when nothing tied one to it.
 - `_with_origin(run_root: Path, item: RootCauseCandidate) -> RootCauseCandidate` - Adds where the values of the candidate's call were first stated, and the turns up to it side by side.
 - `_cited(lookup: ReasoningLookup | None, item: RootCauseCandidate) -> RootCauseCandidate` - The candidate with the reasoning recorded for the model turn its decision names, excerpted around the candidate's subject; unchanged when there is no lookup, no decision or run, or the decision already carries it. It runs after the ranking, so the reasoning cannot change it.
+- `_own_answer(run_root: Path, run_id: str, check: ResultCheck, not_examined: list[str]) -> list[RootCauseCandidate]` - A candidate for the run's own answer when that fails the check and nothing it received does. Used only when nothing else was named.
 
 ---
 
@@ -1263,6 +1265,18 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
   - `runs_behind.behind.holds(text: str) -> bool` - Whether a text contains one of the wrong texts, whatever the case and spacing.
   - `runs_behind.behind.wrong_file(path: str, content: bytes) -> bool` - The same for a file version.
   - `runs_behind.behind.wrong_result(tool: str, arguments: dict[str, Any], result: dict[str, Any]) -> bool` - The same for a tool result.
+
+---
+
+### `developer_tools/recorded_coverage.py` - what the recorder of a run could not see
+
+*31 lines · depends on: `observability/telemetry_store.py` · used by: `developer_tools/attribute_root_cause.py`, `integrations/adaptation/coverage.py` · not re-exported at the package root*
+
+**Role in the workflow.** Puts the limits of another SDK's records next to the root cause found in them. It reads an event and imports no adapter.
+
+**Contents**
+
+- `coverage_notes(run_root: Path, run_ids: Iterable[str]) -> list[str]` - One note for each different declaration found in the runs.
 
 ---
 

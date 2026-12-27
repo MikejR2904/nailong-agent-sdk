@@ -23,6 +23,7 @@ benchmarks/*
 !benchmarks/trust/
 !benchmarks/dfl/
 !benchmarks/containment/
+!benchmarks/cross_sdk/
 benchmarks/dfl/results/**/synthetic_results.json
 benchmarks/dfl/*.log
 benchmarks/dfl/results/**/outcomes-*.jsonl

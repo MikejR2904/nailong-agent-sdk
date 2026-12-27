@@ -32,6 +32,7 @@ class AnswerSourceRef(StrictModel):
     label: str
     run_id: str | None = None
     answer_sha256: str
+    inferred: bool = False
     answer_check: VerificationStatus = VerificationStatus.UNKNOWN
 
 
@@ -44,6 +45,7 @@ class AgentHandoff(StrictModel):
     sender_run_id: str | None = None
     sender_tool: str | None = None
     sender_tool_call_id: str | None = None
+    sender_argument: str = "task"
     message_sha256: str
     message_chars: int = Field(ge=0)
     answer_sha256: str | None = None
@@ -86,6 +88,8 @@ class RunText:
                     turn = entry.payload.get("turn")
                     if isinstance(turn, dict) and turn.get("type") == "final":
                         answer = _answer_text(turn.get("output"))
+                elif entry.event_type == "agent-answer":
+                    answer = _answer_text(entry.payload)
         except (OSError, ValueError):
             return task, answer
         finally:
@@ -144,6 +148,7 @@ def _handoff(run_id: str, events: Iterable[Any]) -> AgentHandoff | None:
         sender_run_id=received.get("sender_run_id"),
         sender_tool=received.get("sender_tool"),
         sender_tool_call_id=received.get("sender_tool_call_id"),
+        sender_argument=received.get("sender_argument", "task"),
         message_sha256=received["message_sha256"],
         message_chars=received["message_chars"],
         answer_sha256=returned[1]["answer_sha256"] if returned is not None else None,
@@ -158,7 +163,7 @@ def _checked(root: Path, texts: RunText, item: AgentHandoff) -> AgentHandoff:
     if record is not None:
         call, result = record
         arguments = call.get("arguments")
-        task = arguments.get("task") if isinstance(arguments, dict) else None
+        task = arguments.get(item.sender_argument) if isinstance(arguments, dict) else None
         if isinstance(task, str):
             message = _compare(task, item.message_sha256)
         output = result.get("output")

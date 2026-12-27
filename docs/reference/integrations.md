@@ -18,6 +18,23 @@ Nothing in this package is imported by the core runtime. Each adapter loads its 
 | [`integrations/langgraph.py`](#integrationslanggraphpy---optional-langgraph-adapters) | 317 | optional LangGraph adapters |
 | [`integrations/observer.py`](#integrationsobserverpy---record-a-langchain-or-langgraph-run-in-the-ledger-and-as-opentelemetry-spans) | 601 | record a LangChain or LangGraph run in the ledger and as OpenTelemetry spans |
 | [`integrations/receipts.py`](#integrationsreceiptspy---receipt-sinks-for-external-operations) | 65 | receipt sinks for external operations |
+| [`integrations/adaptation/__init__.py`](#integrationsadaptation__init__py---public-surface-of-the-adaptation-package) | 39 | public surface of the adaptation package |
+| [`integrations/adaptation/agent_hooks.py`](#integrationsadaptationagent_hookspy---record-and-gate-hosts-that-follow-the-agent-hooks-contract) | 92 | record and gate hosts that follow the Agent Hooks contract |
+| [`integrations/adaptation/claude_agent.py`](#integrationsadaptationclaude_agentpy---record-and-gate-a-claude-agent-sdk-program) | 300 | record and gate a Claude Agent SDK program |
+| [`integrations/adaptation/coverage.py`](#integrationsadaptationcoveragepy---what-an-adapter-can-and-cannot-show) | 97 | what an adapter can and cannot show |
+| [`integrations/adaptation/files.py`](#integrationsadaptationfilespy---say-which-calls-of-another-sdk-read-or-write-a-file) | 81 | say which calls of another SDK read or write a file |
+| [`integrations/adaptation/gate.py`](#integrationsadaptationgatepy---ask-a-rule-before-a-call-runs) | 68 | ask a rule before a call runs |
+| [`integrations/adaptation/gateway_check.py`](#integrationsadaptationgateway_checkpy---compare-recorded-replies-with-those-the-gateway-saw) | 150 | compare recorded replies with those the gateway saw |
+| [`integrations/adaptation/intake.py`](#integrationsadaptationintakepy---write-another-sdks-agents-as-ordinary-runs) | 571 | write another SDK's agents as ordinary runs |
+| [`integrations/adaptation/kit.py`](#integrationsadaptationkitpy---the-checks-every-adapter-must-pass) | 212 | the checks every adapter must pass |
+| [`integrations/adaptation/langgraph.py`](#integrationsadaptationlanggraphpy---record-and-gate-a-langgraph-or-langchain-program) | 388 | record and gate a LangGraph or LangChain program |
+| [`integrations/adaptation/openai_agents.py`](#integrationsadaptationopenai_agentspy---record-and-gate-an-openai-agents-sdk-program) | 295 | record and gate an OpenAI Agents SDK program |
+| [`integrations/adaptation/otel_traces.py`](#integrationsadaptationotel_tracespy---rebuild-runs-from-saved-opentelemetry-traces) | 276 | rebuild runs from saved OpenTelemetry traces |
+| [`integrations/adaptation/plain.py`](#integrationsadaptationplainpy---values-of-another-sdk-as-json-and-text) | 59 | values of another SDK as JSON and text |
+| [`integrations/adaptation/replies.py`](#integrationsadaptationrepliespy---read-a-providers-reply) | 126 | read a provider's reply |
+| [`integrations/adaptation/results.py`](#integrationsadaptationresultspy---a-signed-status-for-any-agents-result) | 163 | a signed status for any agent's result |
+| [`integrations/adaptation/rules.py`](#integrationsadaptationrulespy---ready-made-rules-for-the-gate) | 63 | ready-made rules for the gate |
+| [`integrations/adaptation/versions.py`](#integrationsadaptationversionspy---the-installed-version-of-an-sdk) | 12 | the installed version of an SDK |
 
 ---
 
@@ -45,6 +62,426 @@ Nothing in this package is imported by the core runtime. Each adapter loads its 
 - `require_optional_module(module_name: str, extra_name: str) -> Any` - Imports an optional dependency or raises `OptionalDependencyError` naming the module and the install hint `nailong-agent-sdk[<extra>]`. · *Called by:* `jev/decision.py::TypeSafeJevDecisionEvaluator._request_once`, `integrations/langchain.py::LangChainSdkRunnable.as_runnable`, `integrations/langchain.py::LangChainSdkToolFacade.as_tool`, `integrations/langgraph.py::build_langgraph_state_graph`
 
 *Module-level names:* `_FORBIDDEN_KEYS`, `_FORBIDDEN_COLLAPSED_KEYS`, `_MAX_INTEROP_DEPTH`, `_MAX_INTEROP_LIST_ITEMS`, `_MAX_INTEROP_MAPPING_ENTRIES`, `_MAX_INTEROP_STRING_CHARS`
+
+---
+
+### `integrations/adaptation/__init__.py` - public surface of the adaptation package
+
+*39 lines · used by: callers · not re-exported at the package root*
+
+**Role in the workflow.** Names what callers need for any SDK. The adapters are imported from their own modules, so none of the SDKs they adapt is needed here.
+
+---
+
+### `integrations/adaptation/agent_hooks.py` - record and gate hosts that follow the Agent Hooks contract
+
+*92 lines · depends on: `integrations/adaptation/intake.py`, `integrations/adaptation/coverage.py` · used by: callers · not re-exported at the package root*
+
+**Role in the workflow.** One control for every host of that contract, at the level the contract allows.
+
+**Contents**
+
+- `agent_hooks_coverage() -> Coverage` - Level 1, recorded: the contract does not say which agent gave another its work.
+- **class `AgentHooksControl`** - The interceptor to register with a host that follows the contract.
+  - `AgentHooksControl.__init__(self, intake: RunIntake) -> None` - Keeps the intake and loads the optional `agent_hooks` package.
+  - `AgentHooksControl.intercept(self, context: Mapping[str, Any]) -> Any` - Records what each point reports and answers `pre_tool_call` with allow or deny.
+  - `AgentHooksControl._run(self, session: str, context: Mapping[str, Any]) -> str` - The run of a session, started when it is first seen.
+
+---
+
+### `integrations/adaptation/claude_agent.py` - record and gate a Claude Agent SDK program
+
+*300 lines · depends on: `integrations/adaptation/intake.py`, `integrations/adaptation/coverage.py`, `integrations/adaptation/files.py` · used by: callers · not re-exported at the package root*
+
+**Role in the workflow.** The adapter for that SDK, through its hooks and messages.
+
+**Contents**
+
+- `claude_agent_coverage() -> Coverage` - Level 2, traceable, with what the hooks do not show.
+- `claude_files(tool: str, arguments: Mapping[str, Any], output: Any) -> FileUse | None` - The file rule for the SDK's own Read, Write, Edit and NotebookEdit tools.
+- **class `_Spawn`** - A call that started a subagent and has not been tied to one yet.
+  - fields: `run_id`, `call_id`, `tool`, `kind`, `prompt`
+- **class `_Child`** - A subagent: its run, its type, the call that started it and its answer.
+  - fields: `run_id`, `kind`, `spawned_by`, `answer`, `ended`
+- **class `_Session`** - One client session: its current run, waiting spawns and subagents.
+  - fields: `run_id`, `turns`, `spawns`, `children`
+- **class `ClaudeAgentRecorder`** - Turns the hooks and messages of the Claude Agent SDK into runs.
+  - `ClaudeAgentRecorder.__init__(self, intake: RunIntake, *, agent: str='main') -> None` - Keeps the intake and the name the main agent gets.
+  - `ClaudeAgentRecorder.hooks(self) -> dict[str, list[Any]]` - The `hooks` option for `ClaudeAgentOptions`; with a gate, a hook that fails blocks the call.
+  - `ClaudeAgentRecorder.handle(self, given: Any, tool_use_id: str | None, context: Any) -> dict[str, Any]` *(async)* - The one hook function: passes each event on by its name.
+  - `ClaudeAgentRecorder.message(self, message: Any) -> None` - Take one message the client yielded; everything but the model's own is ignored.
+  - `ClaudeAgentRecorder._prompted(self, session: _Session, prompt: str) -> None` - Starts a run for a new prompt and ends the one before it.
+  - `ClaudeAgentRecorder._run_of(self, session: _Session, given: Mapping[str, Any]) -> str` - The run an event belongs to: the subagent's, or the session's.
+  - `ClaudeAgentRecorder._before(self, session: _Session, given: Mapping[str, Any]) -> dict[str, Any]` - Asks the gate and remembers a call that will start a subagent.
+  - `ClaudeAgentRecorder._child_started(self, session: _Session, given: Mapping[str, Any]) -> _Child` - Starts the run of a subagent, tied to its call when only one call fits.
+  - `ClaudeAgentRecorder._link(self, session: _Session, child: _Child, spawn: _Spawn) -> None` - Records the handoff from the call to the subagent.
+  - `ClaudeAgentRecorder._child_stopped(self, session: _Session, given: Mapping[str, Any]) -> None` - Keeps the answer and ends the run once its call is known.
+  - `ClaudeAgentRecorder._end(self, child: _Child) -> None` - Ends a subagent's run with its answer.
+  - `ClaudeAgentRecorder._after(self, session: _Session, given: Mapping[str, Any]) -> None` - Records what a call returned or how it failed.
+  - `ClaudeAgentRecorder._returned(self, session: _Session, call_id: str, output: Any) -> Any` - The answer of the subagent as text, after tying the call to the subagent it names.
+  - `ClaudeAgentRecorder._stopped(self, session: _Session, answer: Any) -> None` - Ends the session's run and any subagent still waiting to be tied.
+- `_denied(reason: str) -> dict[str, Any]` - The hook answer that refuses a call with its reason.
+- `_answer_text(output: Any) -> Any` - The text of a subagent's answer out of the call's structured result.
+- `_can_block(sdk: Any) -> bool` - Whether the installed version can block a call when a hook fails.
+
+---
+
+### `integrations/adaptation/coverage.py` - what an adapter can and cannot show
+
+*97 lines · depends on: `observability/telemetry_store.py` · used by: every adapter · not re-exported at the package root*
+
+**Role in the workflow.** Every adapted run begins with this declaration, so a report can say what was not visible.
+
+**Contents**
+
+- **class `Basis`** *(bases: StrEnum)* - Whether the other SDK said a fact itself or the adapter worked it out.
+- **class `SupportLevel`** *(bases: IntEnum)* - Recorded, traceable or controlled. Our own agent loop is above all three and declares nothing.
+- **class `Sight`** *(bases: StrEnum)* - The kinds of fact an adapter can pass on.
+- **class `Coverage`** *(bases: StrictModel)* - The framework, its version, the level, what is seen and the known gaps.
+  - fields: `framework`, `version`, `level`, `sees`, `gaps`
+  - `Coverage.level_is_backed_by_what_it_sees(self) -> Coverage` - Rejects a level whose needed facts are not all seen.
+  - `Coverage.controlled(self) -> Coverage` - The same adapter with a gate that is asked before each call runs.
+  - `Coverage.payload(self) -> dict[str, Any]` - The declaration as the event stores it.
+- `declared_coverage(run_root: Path, run_id: str) -> Coverage | None` - What the adapter that recorded a run said it can see; None for a run of our own SDK.
+
+---
+
+### `integrations/adaptation/files.py` - say which calls of another SDK read or write a file
+
+*81 lines · depends on: `foundations/` · used by: `integrations/adaptation/intake.py` · not re-exported at the package root*
+
+**Role in the workflow.** The caller's rule turns file tools of another SDK into the reads and writes the tracing follows.
+
+**Contents**
+
+- **class `FileRead`** - `text` as the call returned it, starting at line `first_line` counted from 0.
+  - fields: `path`, `text`, `first_line`
+- **class `FileWrite`** - A call that left a file at this path.
+  - fields: `path`
+- `file_rule(*, reads: Mapping[str, str] | None=None, writes: Mapping[str, str] | None=None) -> FileRule` - A rule for tools that name the file in one argument: `reads` and `writes` map a tool name to that argument. A read must return the file's text and nothing else.
+  - `file_rule.rule(tool: str, arguments: Mapping[str, Any], output: Any) -> FileUse | None` - Looks the tool up and returns the read or write it stands for.
+- `inside(workspace: Path, path: str) -> str | None` - The path relative to the workspace, or None when it lies outside.
+- `read_output(use: FileRead) -> dict[str, Any]` - The result shape in which our own file tool returns a window of lines.
+
+---
+
+### `integrations/adaptation/gate.py` - ask a rule before a call runs
+
+*68 lines · used by: `integrations/adaptation/intake.py`, every adapter · not re-exported at the package root*
+
+**Role in the workflow.** The one shape every rule has, whichever SDK is about to run the call.
+
+**Contents**
+
+- **class `ProposedCall`** - A call another SDK is about to run. `arguments` are what the tool will receive.
+  - fields: `run_id`, `agent`, `tool`, `call_id`, `arguments`
+- **class `CallRefused`** *(bases: Exception)* - Raised into the other SDK where raising is its only way to stop a call.
+  - `CallRefused.__init__(self, call: ProposedCall, reason: str) -> None` - Keeps the call and the reason.
+- `refusal_in(error: BaseException) -> CallRefused | None` - The refusal behind an error another SDK raised, which may have wrapped it.
+- `every(*gates: Gate) -> Gate` - Refuse a call when any of the gates does, with the reason of the first that did.
+  - `every.gate(call: ProposedCall) -> str | None` - Asks the gates in order.
+- `verdict_of(gate: Gate, call: ProposedCall) -> str | None` - Asks a gate; an exception or an answer of the wrong type refuses the call.
+
+---
+
+### `integrations/adaptation/gateway_check.py` - compare recorded replies with those the gateway saw
+
+*150 lines · depends on: `integrations/adaptation/replies.py`, `observability/model_gateway/` · used by: callers · not re-exported at the package root*
+
+**Role in the workflow.** Finds model calls that the other SDK did not report to its hooks.
+
+**Contents**
+
+- **class `GatewayMatch`** *(bases: StrictModel)* - `hidden` replies passed the gateway and are in no record, `partial` ones are recorded in part, and `unseen` ones are recorded although the gateway never saw them.
+  - fields: `received`, `matched`, `hidden`, `partial`, `unseen`, `unanswered`, `unreadable`
+  - `GatewayMatch.ok(self) -> bool` *(property)* - Nothing hidden, partial or unseen.
+  - `GatewayMatch.complete(self) -> bool` *(property)* - `ok`, and every reply could be read.
+- `gateway_headers(origin: str) -> dict[str, str]` - The header another SDK's client must send so that the gateway files its calls together.
+- `compare_with_gateway(run_root: Path, run_ids: Sequence[str], entries: Sequence[GatewayEntry], body: Body) -> GatewayMatch` - `entries` are the gateway's for the origin the runs were labelled with. Check them with `entries_problem` first: this compares what they say and does not verify them.
+- `_recorded(run_root: Path, run_ids: Sequence[str]) -> list[tuple[str, str]]` - The replies in the audit logs of the runs, each with a label for the report.
+- `_items(reply: Said) -> list[str]` - What a reply is matched by: each of its calls, or its text when it has none.
+- `_texts(reply: Said) -> list[str]` - The hash of a reply's text, whatever its spacing.
+- `_short(reply: Said) -> str` - A few words on a reply that do not repeat its text.
+
+---
+
+### `integrations/adaptation/intake.py` - write another SDK's agents as ordinary runs
+
+*571 lines · depends on: `agent/runtime.py`, `tools/artifacts.py`, `integrations/adaptation/coverage.py`, `integrations/adaptation/gate.py` · used by: every adapter · not re-exported at the package root*
+
+**Role in the workflow.** The one place that writes. The records are those of our own agent loop, so attribution, impact and status work on them unchanged.
+
+**Contents**
+
+- **class `Given`** - An earlier run whose answer is part of what an agent received.
+  - fields: `run_id`, `label`, `basis`
+- **class `SentBy`** - The call that handed an agent its work, and the argument that held the message.
+  - fields: `run_id`, `call_id`, `tool`, `argument`
+- **class `_Run`** - A run in progress: its turn, the calls asked for and settled, and whether its handoff is recorded.
+  - fields: `agent`, `context`, `turn`, `issued`, `named`, `asked`, `settled`, `handed`
+- **class `RunIntake`** - The one door through which adapters write. Safe to use from several threads.
+  - `RunIntake.__init__(self, services: AgentRuntimeServices, coverage: Coverage, *, workspace: Path | None=None, file_rule: FileRule | None=None, gate: Gate | None=None) -> None` - Keeps the services, the coverage, the gate and the file rule; a gate raises the level.
+  - `RunIntake.gated(self) -> bool` *(property)* - Whether a gate is set.
+  - `RunIntake.open_runs(self) -> list[str]` *(property)* - The runs started and not ended.
+  - `RunIntake.new_run_id(self, agent: str) -> str` - The agent's name with a random part.
+  - `RunIntake.started(self, agent: str, *, run_id: str | None=None, task: str='', sent_by: SentBy | None=None, given: Sequence[Given]=(), parent_run_id: str | None=None) -> str` - Starts a run: declares the coverage, then records the start, the task and any handoff.
+  - `RunIntake.handed(self, run_id: str, message: str, *, sent_by: SentBy | None=None, given: Sequence[Given]=()) -> None` - Record who gave a run its message. An adapter that learns it late may call this after `started`, once.
+  - `RunIntake.turn(self, run_id: str, *, calls: Sequence[tuple[str, str, Any]]=(), text: str | None=None) -> None` - One reply of the model: the calls it asked for as (id, tool, arguments), or its text.
+  - `RunIntake.ask(self, run_id: str, call_id: str, tool: str, arguments: Any) -> str | None` - The reason the gate refuses a call, or None when it may run. A refusal is recorded.
+  - `RunIntake.proposed(self, run_id: str, call_id: str, tool: str, arguments: Any) -> ProposedCall` - The call as the gate is shown it.
+  - `RunIntake.waiting(self, run_id: str) -> dict[str, str]` - The calls the model of a run asked for that have no result yet, id to tool.
+  - `RunIntake.result(self, run_id: str, call_id: str, tool: str, arguments: Any, *, output: Any=None, error: str | None=None) -> None` - What a call gave back. A call the gate refused is already recorded and is skipped.
+  - `RunIntake.finished(self, run_id: str, answer: Any=None, *, status: Ending='completed', error: str='') -> None` - End a run. `answer` is what other agents or the caller receive from it.
+  - `RunIntake.abandon(self, reason: str) -> list[str]` - End every run still open as cancelled, for a program that stopped without saying so.
+  - `RunIntake.answers_in(self, text: str, *, among: Sequence[str] | None=None) -> list[Given]` - Earlier runs whose whole answer appears in `text`. Answers shorter than `MIN_MATCHED_CHARS` are left out, since they can appear by chance.
+  - `RunIntake._known(self, run_id: str) -> _Run` - The open run with this id, or an error that says whether it ended or never began.
+  - `RunIntake._settle(self, run: _Run, call: ToolCall, result: ToolExecutionResult) -> None` - Records a call and its result in the events, the journal and the audit log.
+  - `RunIntake._file_use(self, tool: str, arguments: Mapping[str, Any], output: Any) -> tuple[str, FileUse] | None` - What the file rule says of a call, when the path is inside the workspace.
+  - `RunIntake._record_write(self, run: _Run, call: ToolCall, path: str) -> None` - Records the file version a call left.
+  - `RunIntake._lifecycle(self, run: _Run, kind: str, *, iteration: int | None=None, severity: TelemetrySeverity=TelemetrySeverity.INFO, **details: Any) -> None` - Writes one lifecycle event of the agent.
+  - `RunIntake._emit(self, run: _Run, event_type: str, status: str, payload: dict[str, Any], *, severity: TelemetrySeverity=TelemetrySeverity.INFO, audited: bool=True) -> Any` - Writes an event and, unless told otherwise, its audit entry.
+
+---
+
+### `integrations/adaptation/kit.py` - the checks every adapter must pass
+
+*212 lines · depends on: `integrations/adaptation/intake.py`, `developer_tools/attribute_root_cause.py`, `developer_tools/trace_impact.py` · used by: the tests of the adapters, and authors of new ones · not re-exported at the package root*
+
+**Role in the workflow.** An adapter's level is believed after its team passes these checks.
+
+**Contents**
+
+- **class `KitTask`** - What the adapter's team needs: the intake to record into and the tool to call.
+  - fields: `intake`, `directory`, `calls`
+  - `KitTask.look_up(self, item: str) -> str` - The tool the team must call; it counts its calls and returns the planted value.
+- **class `KitReport`** *(bases: StrictModel)* - The declared coverage and what was not delivered.
+  - fields: `coverage`, `problems`
+  - `KitReport.ok(self) -> bool` *(property)* - Whether no problem was found.
+- **class `_Findings`** - The problems found so far.
+  - fields: `problems`
+  - `_Findings.need(self, held: bool, problem: str) -> None` - Notes a problem when a condition does not hold.
+- `run_kit(coverage: Coverage, team: Team, directory: Path, *, gated: bool=False) -> KitReport` - Run the team once and check the records; with `gated` run it again with a rule that refuses the tool. A team whose SDK stops with an error on a refusal must catch it.
+- `_open_run(coverage: Coverage, team: Team, directory: Path, found: _Findings) -> Coverage` - Runs the team without a gate and checks everything its coverage declares.
+- `_gated_run(coverage: Coverage, team: Team, directory: Path, found: _Findings) -> Coverage` - Runs the team with a rule that refuses the tool and checks that it did not run.
+- `_refuse() -> Gate` - The rule that refuses the kit's tool.
+  - `_refuse.gate(call: ProposedCall) -> str | None` - Asks the gate about the call; `None` lets it run.
+- `_check_result(services: AgentRuntimeServices, finder: str, found: _Findings) -> None` - The call is recorded once, with its arguments and what came back.
+- `_check_handoff(directory: Path, finder: str, writer: str, found: _Findings) -> None` - The writer's handoff names the finder and both sides agree.
+- `_check_tracing(directory: Path, finder: str, writer: str, found: _Findings) -> None` - The planted value is traced to its call, and forward to the writer.
+- `_runs(telemetry: TelemetryStore) -> dict[str, list[str]]` - The runs of each agent by name.
+
+---
+
+### `integrations/adaptation/langgraph.py` - record and gate a LangGraph or LangChain program
+
+*388 lines · depends on: `integrations/adaptation/intake.py`, `integrations/adaptation/coverage.py` · used by: callers · not re-exported at the package root*
+
+**Role in the workflow.** The adapter for that SDK, through its callbacks. `integrations/langgraph.py` is the other direction: our SDK driving a graph.
+
+**Contents**
+
+- `langgraph_coverage() -> Coverage` - Level 2, traceable, with what the callbacks do not show.
+- **class `_Node`** - The run a callback belongs to and the state it shares.
+  - fields: `run_id`, `scope`, `whole`
+- **class `_Call`** - A tool call in progress.
+  - fields: `node`, `call_id`, `tool`, `arguments`
+- **class `_Scope`** - Which run last wrote each state key, by the hash of what it wrote.
+  - fields: `writers`
+- **class `LangGraphRecorder`** - Turns the callbacks of a LangGraph or LangChain program into runs.
+  - `LangGraphRecorder.__init__(self, intake: RunIntake) -> None` - Keeps the intake and builds the callback handler.
+  - `LangGraphRecorder.tool_wrapper(self) -> Callable[[Any, Callable[[Any], Any]], Any]` - `wrap_tool_call` for a `ToolNode`: a refused call comes back to the model as a message, where the callback alone could only stop the program.
+  - `LangGraphRecorder.tool_wrapper.wrap(request: Any, handler: Callable[[Any], Any]) -> Any` - Asks the gate, then runs the call or returns the refusal.
+  - `LangGraphRecorder.async_tool_wrapper(self) -> Callable[[Any, Callable[[Any], Awaitable[Any]]], Any]` - The same for async tools.
+  - `LangGraphRecorder.async_tool_wrapper.wrap(request: Any, handler: Callable[[Any], Awaitable[Any]]) -> Any` *(async)* - Asks the gate, then runs the call or returns the refusal.
+  - `LangGraphRecorder.middleware(self) -> Any` - The same as middleware for `create_agent`.
+  - **class `LangGraphRecorder.middleware.Gate`** *(bases: base)* - The middleware class, made when it is asked for so that LangChain stays optional.
+  - `LangGraphRecorder.middleware.Gate.wrap_tool_call(self, request: Any, handler: Any) -> Any` - Uses the wrapper.
+  - `LangGraphRecorder.middleware.Gate.awrap_tool_call(self, request: Any, handler: Any) -> Any` *(async)* - Uses the async wrapper.
+  - `LangGraphRecorder._refusal(self, request: Any) -> Any | None` - The message that tells the model a call was refused, or None.
+  - `LangGraphRecorder._node_of(self, config: Mapping[str, Any] | None) -> _Node | None` - The run a tool request belongs to, from its callback config.
+  - `LangGraphRecorder._chain_started(self, name: str, inputs: Any, uid: Any, parent: Any, metadata: Mapping[str, Any]) -> None` - Decides whether a chain is an agent of its own or part of one, and starts its run.
+  - `LangGraphRecorder._start(self, uid: Any, agent: str, inputs: Any, scope: str, sender: SentBy | None=None, *, whole: bool=False) -> _Node` - Starts a run with the earlier runs its input came from.
+  - `LangGraphRecorder._sources(self, inputs: Any, scope: str) -> list[Given]` - The runs that wrote the state values a node received.
+  - `LangGraphRecorder._chain_ended(self, uid: Any, outputs: Any) -> None` - Remembers which run wrote which state value and ends the run.
+  - `LangGraphRecorder._chain_failed(self, uid: Any, error: BaseException) -> None` - Ends the run as failed, as cancelled when it paused for input, or as done when it passed a command to its parent graph.
+  - `LangGraphRecorder._model_ended(self, parent: Any, response: Any) -> None` - Records the model's reply.
+  - `LangGraphRecorder._tool_started(self, name: str, inputs: Any, uid: Any, parent: Any, call_id: Any) -> None` - Asks the gate and stops the program when it refuses.
+  - `LangGraphRecorder._tool_ended(self, uid: Any, output: Any, error: BaseException | None=None) -> None` - Records what a tool returned or how it failed.
+- `said(value: Any) -> str` - The text of a state, a message or a value, without the identifiers messages carry.
+- `_last(outputs: Any) -> str` - What an agent made with `create_agent` answers: its structured response or last message.
+- `_pieces(value: Any) -> list[str]` - The hashes of a state value, one for each item of a list.
+- `_update(outputs: Any) -> Any` - The state update in what a node returned, also inside a `Command`.
+- `_argument(call: _Call) -> str` - The argument that held the message for a subagent: the only text one, or `task`.
+- `_callback(recorder: LangGraphRecorder) -> Any` - The callback handler, made when it is asked for so that LangChain stays optional.
+  - **class `_callback.Callback`** *(bases: base)* - Passes each callback to the recorder. Errors are raised, so a refusal stops the call.
+  - `_callback.Callback.on_chain_start(self, serialized: Any, inputs: Any, *, run_id: Any, parent_run_id: Any=None, metadata: Any=None, **extra: Any) -> None` - A node or graph begins.
+  - `_callback.Callback.on_chain_end(self, outputs: Any, *, run_id: Any, **extra: Any) -> None` - A node or graph ends.
+  - `_callback.Callback.on_chain_error(self, error: BaseException, *, run_id: Any, **extra: Any) -> None` - A node or graph raises.
+  - `_callback.Callback.on_chat_model_start(self, serialized: Any, messages: Any, **extra: Any) -> None` - Does nothing; without it LangChain would fall back to another callback.
+  - `_callback.Callback.on_llm_end(self, response: Any, *, parent_run_id: Any=None, **extra: Any) -> None` - A model reply arrives.
+  - `_callback.Callback.on_tool_start(self, serialized: Any, input_str: str, *, run_id: Any, parent_run_id: Any=None, inputs: Any=None, tool_call_id: Any=None, **extra: Any) -> None` - A tool is about to run.
+  - `_callback.Callback.on_tool_end(self, output: Any, *, run_id: Any, **extra: Any) -> None` - A tool returned.
+  - `_callback.Callback.on_tool_error(self, error: BaseException, *, run_id: Any, **extra: Any) -> None` - A tool raised.
+
+---
+
+### `integrations/adaptation/openai_agents.py` - record and gate an OpenAI Agents SDK program
+
+*295 lines · depends on: `integrations/adaptation/intake.py`, `integrations/adaptation/coverage.py` · used by: callers · not re-exported at the package root*
+
+**Role in the workflow.** The adapter for that SDK, through its run hooks and tool guardrails.
+
+**Contents**
+
+- `openai_agents_coverage() -> Coverage` - Level 2, traceable, with what the hooks do not show.
+- **class `_Open`** - One Runner.run in progress. `anchor` is kept so its id is not reused.
+  - fields: `anchor`, `run_id`, `agent`, `leaving`, `local`
+- **class `OpenAIAgentsRecorder`** - Turns the run hooks of the OpenAI Agents SDK into runs.
+  - `OpenAIAgentsRecorder.__init__(self, intake: RunIntake) -> None` - Keeps the intake and builds the hooks.
+  - `OpenAIAgentsRecorder.guarded(self, agent: Any) -> Any` - A copy of the agent whose function tools ask the gate first, so the model is told why a call was refused. Without it the hooks still stop the call, by ending the run.
+  - `OpenAIAgentsRecorder.guarded.check(data: Any) -> Any` - The guardrail: allows the call or returns the reason to the model.
+  - `OpenAIAgentsRecorder.failed(self, error: BaseException) -> list[str]` - End the runs left open after `Runner.run` raised; the hooks do not report that.
+  - `OpenAIAgentsRecorder._ask(self, call_id: str, tool: str, arguments: Any) -> str | None` - Asks the gate for the run that issued a call.
+  - `OpenAIAgentsRecorder._model_started(self, context: Any, agent: Any, items: Any) -> None` - Starts a run at its first model call, or the next agent's after a handoff.
+  - `OpenAIAgentsRecorder._sender(self, context: Any) -> SentBy | None` - The call that uses this agent as a tool, if one does.
+  - `OpenAIAgentsRecorder._model_ended(self, context: Any, response: Any) -> None` - Records the reply, and the calls the provider ran itself.
+  - `OpenAIAgentsRecorder._handed_over(self, context: Any, source: Any, target: Any) -> None` - Asks the gate about a handoff and records it as a call.
+  - `OpenAIAgentsRecorder._tool_started(self, context: Any, tool: Any) -> None` - Asks the gate and ends the run when it refuses.
+  - `OpenAIAgentsRecorder._local(self, context: Any, *, take: bool=False) -> tuple[str, str, Any] | None` - The next waiting shell, computer or patch call, whose hooks carry no call id.
+  - `OpenAIAgentsRecorder._tool_ended(self, context: Any, result: Any) -> None` - Records what a tool returned.
+  - `OpenAIAgentsRecorder._agent_ended(self, context: Any, agent: Any, output: Any) -> None` - Ends the run with its output.
+- `_anchor(context: Any) -> Any` - What all hook contexts of one run share: the SDK gives each hook its own context object.
+- `_key(context: Any) -> int` - The identity of that shared object.
+- `_said(value: Any) -> str` - The text of an input, a message or an output.
+- `_hooks(recorder: OpenAIAgentsRecorder) -> Any` - The hooks object, made when it is asked for so that the SDK stays optional.
+  - **class `_hooks.Hooks`** *(bases: base)* - Passes each hook to the recorder.
+  - `_hooks.Hooks.on_llm_start(self, context: Any, agent: Any, system_prompt: Any, input_items: Any) -> None` *(async)* - A model is about to be called.
+  - `_hooks.Hooks.on_llm_end(self, context: Any, agent: Any, response: Any) -> None` *(async)* - A model reply arrives.
+  - `_hooks.Hooks.on_handoff(self, context: Any, from_agent: Any, to_agent: Any) -> None` *(async)* - One agent passes the conversation to another.
+  - `_hooks.Hooks.on_tool_start(self, context: Any, agent: Any, tool: Any) -> None` *(async)* - A tool is about to run.
+  - `_hooks.Hooks.on_tool_end(self, context: Any, agent: Any, tool: Any, result: Any) -> None` *(async)* - A tool returned.
+  - `_hooks.Hooks.on_agent_end(self, context: Any, agent: Any, output: Any) -> None` *(async)* - An agent gave its final output.
+
+---
+
+### `integrations/adaptation/otel_traces.py` - rebuild runs from saved OpenTelemetry traces
+
+*276 lines · depends on: `integrations/adaptation/intake.py`, `integrations/adaptation/coverage.py` · used by: callers · not re-exported at the package root*
+
+**Role in the workflow.** For a program that already exports GenAI traces and has no adapter.
+
+**Contents**
+
+- **class `Span`** - One span: its place in the tree, its times, its attributes and its error.
+  - fields: `span_id`, `parent_id`, `name`, `start`, `end`, `attributes`, `failed`
+  - `Span.operation(self) -> str | None` *(property)* - The GenAI operation name, or None.
+  - `Span.json_value(self, name: str) -> Any` - An attribute that holds JSON, which exporters also write as a string.
+- **class `ImportedTrace`** - The coverage the trace supports, the run of each agent span, and how many spans were left out.
+  - fields: `coverage`, `runs`, `skipped`
+- `read_spans(path: Path) -> list[Span]` - The spans of a file that holds one OTLP JSON object, or one on every line.
+- `spans_of(document: Mapping[str, Any]) -> Iterable[Span]` - The spans of one OTLP JSON object.
+- `import_trace(services: AgentRuntimeServices, spans: Iterable[Span], *, workspace: Path | None=None, file_rule: FileRule | None=None) -> ImportedTrace` - Replays the spans in time order into runs.
+- `_coverage(spans: list[Span]) -> Coverage` - The level the contents of the trace support, with counts of what is missing.
+- `_start(intake: RunIntake, known: dict[str, Span], runs: dict[str, str], span: Span) -> None` - Starts the run of an agent span, tied to the tool span around it.
+- `_finish(intake: RunIntake, run_id: str, span: Span) -> None` - Ends that run with its answer or its error.
+- `_tool(intake: RunIntake, run_id: str, span: Span) -> None` - Records a tool span as a call and its result.
+- `_chat(intake: RunIntake, run_id: str, span: Span) -> None` - Records a chat span as a model reply.
+- `_call(span: Span) -> tuple[str, str]` - The call id and tool name of a tool span.
+- `_parts(messages: Any) -> list[Mapping[str, Any]]` - The parts of all messages.
+- `_messages(messages: Any) -> str` - The text of the messages.
+- `_owner(span: Span, known: dict[str, Span]) -> Span | None` - The nearest agent span above.
+- `_depth(span: Span, known: dict[str, Span]) -> int` - How deep a span lies; a loop is an error.
+- `_span(item: Mapping[str, Any]) -> Span` - A span out of its JSON form.
+- `_value(value: Any) -> Any` - An attribute value out of its typed form.
+
+---
+
+### `integrations/adaptation/plain.py` - values of another SDK as JSON and text
+
+*59 lines · depends on: `foundations/hashing.py` · used by: every adapter · not re-exported at the package root*
+
+**Role in the workflow.** Keeps objects of another SDK out of the ledgers.
+
+**Contents**
+
+- `plain(value: Any, *, depth: int=0) -> Any` - The value as JSON data; anything with no JSON form becomes its text.
+- `as_text(value: Any) -> str` - The value itself when it is text, else its canonical JSON.
+- `as_arguments(value: Any) -> dict[str, Any]` - Call arguments as a mapping. Text that is not a JSON object is kept under `input`.
+
+---
+
+### `integrations/adaptation/replies.py` - read a provider's reply
+
+*126 lines · depends on: `integrations/adaptation/plain.py` · used by: `integrations/adaptation/gateway_check.py` · not re-exported at the package root*
+
+**Role in the workflow.** Lets the gateway comparison read the three common reply shapes, streamed or not.
+
+**Contents**
+
+- **class `Said`** - The text of a reply and its calls.
+  - fields: `text`, `calls`
+- `said_by(reply: Any) -> Said | None` - The text and the calls of a reply, or None when its shape is not known.
+- `_chat(messages: Iterable[Any]) -> Said | None` - Records a chat span as a model reply.
+- `_responses(output: list[Any]) -> Said` - A reply of the Responses API.
+- `_blocks(content: Iterable[Mapping[str, Any]]) -> Said` - A reply of the Messages API.
+- `_responses_events(events: list[dict[str, Any]]) -> Said | None` - The completed reply in a stream of the Responses API.
+- `_messages_events(events: list[dict[str, Any]]) -> Said | None` - A Messages API reply put together from its stream.
+- `_chat_events(events: list[dict[str, Any]]) -> Said | None` - A Chat Completions reply put together from its stream.
+
+---
+
+### `integrations/adaptation/results.py` - a signed status for any agent's result
+
+*163 lines · depends on: `starter/status_record.py`, `developer_tools/trace_impact.py`, `observability/item_status.py` · used by: callers · not re-exported at the package root*
+
+**Role in the workflow.** The accepted, unknown and withdrawn states of our task runner, for agents it did not start.
+
+**Contents**
+
+- **class `ResultStatus`** - The status record, the board that reads it and the reach of a result, for any recorded run.
+  - `ResultStatus.__init__(self, services: AgentRuntimeServices, *, name: str | None=None) -> None` - Opens a new status record.
+  - `ResultStatus.record_id(self) -> str` *(property)* - The run id of the status record.
+  - `ResultStatus.__enter__(self) -> ResultStatus` - Returns itself.
+  - `ResultStatus.__exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None` - Closes the record.
+  - `ResultStatus.close(self, problem: str | None=None) -> None` - Closes the record, with the problem if one ended it.
+  - `ResultStatus.of(self, run_id: str) -> ItemStatus | None` - The current status of a result, or None.
+  - `ResultStatus.why_not(self, run_id: str) -> str | None` - Why a result must not be used now, or None when nothing says so.
+  - `ResultStatus.accept(self, run_id: str, *, by: str, reason: str | None=None, checks: Sequence[CheckSupport]=()) -> None` - Accept a result. Refused while it rests on one that is withdrawn or unverified.
+  - `ResultStatus.leave_unknown(self, run_id: str, *, by: str, reason: str, checks: Sequence[CheckSupport]=()) -> None` - Records that a result was looked at and could not be decided.
+  - `ResultStatus.withdraw(self, run_id: str, *, by: str, reason: str, checks: Sequence[CheckSupport]=()) -> list[str]` - Withdraw a result and mark the runs it reached; their ids are returned.
+  - `ResultStatus.gate(self) -> Gate` - Refuse the calls of a run that is withdrawn or unverified, or was given such a result.
+  - `ResultStatus.gate.stop(call: ProposedCall) -> str | None` - Looks up the run and what it was given.
+  - `ResultStatus._rests_on(self, run_id: str) -> dict[str, str]` - The runs whose answers a run was given.
+  - `ResultStatus._note(self, run_id: str, state: ItemState, action: StatusAction, by: str, reason: str | None, rests_on: dict[str, str], checks: Sequence[CheckSupport]) -> None` - Writes one status entry with the answer that was judged.
+
+---
+
+### `integrations/adaptation/rules.py` - ready-made rules for the gate
+
+*63 lines · depends on: `tools/policy.py`, `integrations/adaptation/gate.py` · used by: callers · not re-exported at the package root*
+
+**Role in the workflow.** Lets the caller use a list of tools or our capability policy on another SDK's tools.
+
+**Contents**
+
+- **class `ToolCapability`** - What a tool of another SDK does, in the terms of a `CapabilityPolicy`. `path_arguments` names the arguments that hold a path.
+  - fields: `capability`, `side_effect`, `path_arguments`
+- `only_tools(allowed: Mapping[str, Collection[str]]) -> Gate` - Allow each agent the tools listed under its name and those listed under `*`.
+  - `only_tools.gate(call: ProposedCall) -> str | None` - Asks the gate about the call; `None` lets it run.
+- `capability_gate(policy: CapabilityPolicy, tools: Mapping[str, ToolCapability], workspace: Path) -> Gate` - Ask the policy with the agent's name as role. A tool the mapping does not describe is refused, and so is a call the policy would need an approval for.
+  - `capability_gate.gate(call: ProposedCall) -> str | None` - Asks the gate about the call; `None` lets it run.
+
+---
+
+### `integrations/adaptation/versions.py` - the installed version of an SDK
+
+*12 lines · used by: every adapter · not re-exported at the package root*
+
+**Role in the workflow.** Part of the coverage each adapter declares.
+
+**Contents**
+
+- `version_of(package: str) -> str | None` - The installed version of a package, or None.
 
 ---
 

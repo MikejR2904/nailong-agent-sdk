@@ -91,9 +91,62 @@ report nothing, or fail if you require them.
 
 ## What this does not give you
 
-* **No enforcement.** The SDK did not decide what ran and cannot stop it.
+* **No enforcement.** `FrameworkObserver` did not decide what ran and cannot stop it. The adapters below can.
 * **No proof the framework reported everything.** A call the callback never saw is not in the ledger;
   the callback is part of the program it watches.
 * **No live provider or OpenTelemetry exporter test.** The tests run real LangChain and LangGraph
   with a fake chat model and a fake tracer. Run your own once against your provider and exporter
   before relying on the fields.
+
+## Tracing and stopping agents on another SDK
+
+`FrameworkObserver` keeps digests, which is enough to show that a log was not changed and too little to
+find where a wrong answer came from. The adapters in `integrations/adaptation/` keep the full tool
+results, the answers and the handoffs, so `attribute_root_cause`, `trace_impact`, `attribute_failure` and
+the result status work on another SDK's agents as they do on ours. The folder is an add-on: nothing in
+the rest of the SDK imports it, and the SDKs it adapts are optional extras.
+
+```python
+from nailong_agent_sdk.agent.runtime import AgentRuntimeServices
+from nailong_agent_sdk.integrations.adaptation import RunIntake, only_tools
+from nailong_agent_sdk.integrations.adaptation.langgraph import LangGraphRecorder, langgraph_coverage
+
+services = AgentRuntimeServices.open(run_root)
+rule = only_tools({"finder": ["search"], "writer": []})             # optional
+recorder = LangGraphRecorder(RunIntake(services, langgraph_coverage(), gate=rule))
+graph.invoke(state, config={"callbacks": [recorder.callback]})
+```
+
+| SDK (extra) | How to connect it | How a refused call is stopped | What it cannot show or stop |
+|---|---|---|---|
+| LangGraph, LangChain (`langgraph`) | `recorder.callback` in the config of the outermost call | With `recorder.tool_wrapper()` on a `ToolNode` or `recorder.middleware()` on `create_agent`, the model is told why. Without them the program stops with an error | A plain function called inside a node. Handoffs are inferred from the state keys both nodes used |
+| OpenAI Agents SDK (`openai-agents`) | `hooks=recorder.hooks` on `Runner.run` and on every `as_tool`; call `recorder.failed(error)` when a run raised | With `recorder.guarded(agent)` the model is told why. Without it the run stops with an error | Tools hosted by the provider are recorded and cannot be stopped |
+| Claude Agent SDK (`claude-agent`) | `hooks=recorder.hooks()` in the options; pass each message to `recorder.message` | The hook denies the call and the model is told why | Files used by shell commands. Model replies when messages are not passed on |
+| Any host of the Agent Hooks contract (`agent-hooks`) | Register `AgentHooksControl(intake)` as an interceptor | The contract's `deny` verdict | Which agent gave another its work, so it stays at level 1 |
+
+**Levels.** Each adapter declares one, it is written at the start of every run, and the root-cause report
+lists what that SDK cannot show. Level 1, recorded: start, end and what the SDK reported. Level 2,
+traceable: full tool results and handoffs. Level 3, controlled: level 2 with a rule asked before each
+call, which passing `gate` gives. Our own agent loop declares nothing and can do more, such as redoing
+work from the cause. `kit.run_kit` checks an adapter against its declaration; run it on your own
+adapter, and again when the SDK it adapts changes version.
+
+**Files.** Pass `workspace` and a `file_rule` that says which tools read or write which file, and wrong
+values are followed through files too. `claude_files` is that rule for the Claude tools.
+
+**Rules.** A gate is a function from a proposed call to a reason or `None`. `only_tools` is a list per
+agent, `capability_gate` asks our `CapabilityPolicy`, and `every` combines gates. A rule that raises
+refuses the call.
+
+**Results.** `ResultStatus(services)` signs a result as accepted, unknown or withdrawn. Withdrawing one
+marks every recorded run it reached, and `status.gate()` stops further calls of a run that was given it.
+
+**A check from outside.** An adapter runs inside the program it watches. Send the program's model calls
+through our model gateway with `gateway_headers(origin)` and `compare_with_gateway` lists replies the
+adapter never recorded. Calls that do not go through the gateway stay unseen.
+
+**Saved traces.** `import_trace(services, read_spans(path))` rebuilds runs from OpenTelemetry GenAI traces
+in OTLP JSON. Most exporters leave out tool results by default, and the level then falls to 1.
+
+Full tool results and answers can hold private data. An adapter stores them under the run root, so
+choose that place with care.

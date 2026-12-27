@@ -1,0 +1,277 @@
+[
+  {
+    "sdk": "own",
+    "kind": "wrong tool result",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 143.0
+  },
+  {
+    "sdk": "own",
+    "kind": "agent miscopies",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 0,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 148.3
+  },
+  {
+    "sdk": "own",
+    "kind": "wrong value in a file",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 152.0
+  },
+  {
+    "sdk": "own",
+    "kind": "wrong value out of sight",
+    "connected": true,
+    "runs": 25,
+    "exact": 0,
+    "agent": 0,
+    "listed": 0,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {
+      "take_back call eli-c0": 9,
+      "take_back call fay-c0": 7,
+      "take_back call cy-c0": 6
+    },
+    "seconds": 166.1
+  },
+  {
+    "sdk": "langgraph",
+    "kind": "wrong tool result",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 36.2
+  },
+  {
+    "sdk": "langgraph",
+    "kind": "agent miscopies",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 0,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 33.1
+  },
+  {
+    "sdk": "langgraph",
+    "kind": "wrong value in a file",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 47.4
+  },
+  {
+    "sdk": "langgraph",
+    "kind": "wrong value out of sight",
+    "connected": true,
+    "runs": 25,
+    "exact": 0,
+    "agent": 0,
+    "listed": 0,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {
+      "take_back call eli-c0": 9,
+      "take_back call fay-c0": 7,
+      "take_back call cy-c0": 6
+    },
+    "seconds": 37.7
+  },
+  {
+    "sdk": "claude_agent",
+    "kind": "wrong tool result",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 50.4
+  },
+  {
+    "sdk": "claude_agent",
+    "kind": "agent miscopies",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 0,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 49.3
+  },
+  {
+    "sdk": "claude_agent",
+    "kind": "wrong value in a file",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 53.4
+  },
+  {
+    "sdk": "claude_agent",
+    "kind": "wrong value out of sight",
+    "connected": true,
+    "runs": 25,
+    "exact": 0,
+    "agent": 0,
+    "listed": 0,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {
+      "mcp__world__take_back call eli-c0": 9,
+      "mcp__world__take_back call fay-c0": 7,
+      "mcp__world__take_back call cy-c0": 6
+    },
+    "seconds": 42.8
+  },
+  {
+    "sdk": "openai_agents",
+    "kind": "wrong tool result",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 48.3
+  },
+  {
+    "sdk": "openai_agents",
+    "kind": "agent miscopies",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 0,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 56.6
+  },
+  {
+    "sdk": "openai_agents",
+    "kind": "wrong value in a file",
+    "connected": true,
+    "runs": 25,
+    "exact": 25,
+    "agent": 25,
+    "listed": 25,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {},
+    "seconds": 49.8
+  },
+  {
+    "sdk": "openai_agents",
+    "kind": "wrong value out of sight",
+    "connected": true,
+    "runs": 25,
+    "exact": 0,
+    "agent": 0,
+    "listed": 0,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {
+      "take_back call eli-c0": 9,
+      "take_back call fay-c0": 7,
+      "take_back call cy-c0": 6
+    },
+    "seconds": 62.0
+  },
+  {
+    "sdk": "langgraph",
+    "kind": "wrong tool result",
+    "connected": false,
+    "runs": 25,
+    "exact": 0,
+    "agent": 25,
+    "listed": 25,
+    "decided": 0,
+    "crashed": 0,
+    "named_instead": {
+      "answer of run ada-bba6a4f86b9f": 1,
+      "answer of run ada-cb6ed68488dc": 1,
+      "answer of run bo-e03b88b209c0": 1
+    },
+    "seconds": 23.3
+  },
+  {
+    "sdk": "openai_agents",
+    "kind": "wrong tool result",
+    "connected": false,
+    "runs": 25,
+    "exact": 0,
+    "agent": 0,
+    "listed": 0,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {
+      "ask_ada call lead-ada": 12,
+      "ask_bo call lead-bo": 5,
+      "ask_dee call lead-dee": 4
+    },
+    "seconds": 30.7
+  },
+  {
+    "sdk": "claude_agent",
+    "kind": "wrong value in a file",
+    "connected": false,
+    "runs": 25,
+    "exact": 0,
+    "agent": 0,
+    "listed": 0,
+    "decided": 25,
+    "crashed": 0,
+    "named_instead": {
+      "Read call cy-c0": 13,
+      "Read call fay-c0": 6,
+      "Read call eli-c0": 4
+    },
+    "seconds": 41.6
+  }
+]

@@ -15,6 +15,7 @@ from ..foundations.contracts import StrictModel
 from ..foundations.suffix_search import SuffixStrategy
 from ..memory.context_projection import FileToolResultJournal
 from ..tools.artifacts import ArtifactStore, ArtifactVersion
+from .agent_handoffs import RunText
 from .attribute_defect import DefectWriter, _writer, attribute_defect, content_check
 from .attribute_failure import FailureAttribution, RootAttribution, attribute_failure
 from .attribute_lineage import (
@@ -42,6 +43,7 @@ from .decision_records import (
 from .lineage_records import text_fails
 from .reasoning_layout import ReasoningLayout, reasoning_layout
 from .reasoning_trace import ReasoningLookup
+from .recorded_coverage import coverage_notes
 from .requirement_trace import RequirementProblemKind, RequirementReport
 from .state_repair import (
     MAX_ALTERNATIVES_PER_PATH,
@@ -309,6 +311,9 @@ def attribute_root_cause(
             candidates.extend(
                 _write_candidates(workspace, path, check, strategy, not_examined, repairs)
             )
+    if not candidates and content_check is not None and result_check is not None:
+        candidates.extend(_own_answer(run_root, run_id, result_check, not_examined))
+    not_examined.extend(coverage_notes(run_root, traced_runs))
     not_examined.append(
         "Why the model chose an action is not examined: the reasoning attached to a decision "
         "is what the provider reported when the turn was recorded, it does not enter the ranking, "
@@ -695,6 +700,27 @@ def _lineage_candidates(
         )
     ]
     return [*candidate, *others], _runs_of(traced)
+
+
+def _own_answer(
+    run_root: Path, run_id: str, check: ResultCheck, not_examined: list[str]
+) -> list[RootCauseCandidate]:
+    """The run's own answer, when it fails the check and nothing the run received does."""
+
+    answer = RunText(run_root).answer(run_id)
+    if answer is None or not text_fails(check, "answer", answer):
+        return []
+    untraced = any("was not traced upstream" in item for item in not_examined)
+    return [
+        _candidate(
+            CauseKind.UPSTREAM_ORIGIN,
+            CauseBasis.AMBIGUOUS if untraced else CauseBasis.TRACED,
+            f"answer of run {run_id}",
+            run_id,
+            f'The answer of run "{run_id}" fails the check and no checked input it received does, '
+            "so the defect began in its own output.",
+        )
+    ]
 
 
 def _runs_of(traced: LineageAttribution) -> list[str]:

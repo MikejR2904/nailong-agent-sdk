@@ -52,6 +52,15 @@ otel = [
 jev = [
     "typesafe-sdk>=0.7,<1",
 ]
+openai-agents = [
+    "openai-agents>=0.30,<1",
+]
+claude-agent = [
+    "claude-agent-sdk>=0.2.200,<1",
+]
+agent-hooks = [
+    "agent-hooks-sdk>=0.1.0b3,<0.2",
+]
 signatures = [
     "cryptography>=43",
 ]
