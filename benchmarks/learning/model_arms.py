@@ -23,6 +23,7 @@ import asyncio
 import json
 import os
 import tempfile
+import uuid
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -45,7 +46,9 @@ from nailong_agent_sdk.starter import Agent, Answer, ModelSetup, checked_note, o
 from nailong_agent_sdk.starter.session_store import SessionStore
 
 ARMS = ("nothing", "cases", "notes", "lessons", "taught")
-MAX_STEPS = 6
+MAX_STEPS = 8
+TURN_SECONDS = 120
+UNKNOWN_COST = Decimal("0.02")
 SOLVER = (
     "You close timing in the project's own place-and-route flow, which does not always behave like "
     "others you know. Decide which one action to apply to the path. You get one attempt. The "
@@ -54,7 +57,8 @@ SOLVER = (
 LOOK_UP = (
     " Past work on this flow can be searched with recall_search. Search with the observable facts, "
     "not the block's name. Look for the cause: what explains the attempts that failed as well as "
-    "the one that worked. A block that looks alike may have another cause; compare the facts."
+    "the one that worked. A block that looks alike may have another cause; compare the facts. "
+    "Search at most three times, then decide on what you have."
 )
 
 
@@ -72,6 +76,7 @@ class Purse:
     cap: Decimal
     spent: Decimal = Decimal(0)
     calls: int = 0
+    unknown: int = 0
 
     def check(self) -> None:
         if self.spent >= self.cap:
@@ -80,8 +85,8 @@ class Purse:
     def add(self, answer: Answer) -> None:
         self.calls += 1
         if answer.cost is None:
-            raise CapReached("A run came back without a cost, so the cap cannot be kept.")
-        self.spent += Decimal(str(answer.cost["total"]))
+            self.unknown += 1
+        self.spent += UNKNOWN_COST if answer.cost is None else Decimal(str(answer.cost["total"]))
 
 
 @dataclass
@@ -91,6 +96,8 @@ class Bench:
     purse: Purse
     root: Path
     config: CliConfig
+    out: Path
+    at_once: int = 10
     rows: list[dict[str, Any]] = field(default_factory=list)
     learned: dict[str, Any] = field(default_factory=dict)
 
@@ -99,7 +106,8 @@ class Bench:
         with Agent(
             model=self.setup,
             prices=self.prices,
-            workspace=self.root / "runs",
+            workspace=self.root / "runs" / uuid.uuid4().hex[:8],
+            model_turn_timeout_seconds=TURN_SECONDS,
             context=context_policy(self.config),
             **options,
         ) as agent:
@@ -107,7 +115,7 @@ class Bench:
         self.purse.add(answer)
         return answer
 
-    async def write_notes(self, folder: Path, recall: Recall) -> None:
+    async def write_notes(self, seed: int, folder: Path, recall: Recall) -> None:
         store = SessionStore(folder)
         turns = recall.every_turn()
         kept = refused = 0
@@ -132,9 +140,9 @@ class Bench:
                     continue
                 store.add_notes(session, {1: good.payload()})
                 kept += 1
-        self.learned["notes"] = {"kept": kept, "refused": refused, "of": len(turns)}
+        self.learned[f"{seed} notes"] = {"kept": kept, "refused": refused, "of": len(turns)}
 
-    async def draw_lessons(self, folder: Path, recall: Recall) -> Lessons:
+    async def draw_lessons(self, seed: int, folder: Path, recall: Recall) -> Lessons:
         """The model's own lessons. Every one that passes the checks is accepted here, where a
         person would decide in the app."""
 
@@ -152,10 +160,10 @@ class Bench:
                 lessons.accept(lessons.propose(draft)["id"])
             except ValueError as error:
                 refused.append(f"{draft.cause}: {error}")
-        self.learned["lessons"] = {"accepted": lessons.search(""), "refused": refused}
+        self.learned[f"{seed} lessons"] = {"accepted": lessons.search(""), "refused": refused}
         return lessons
 
-    async def solve(self, arm: str, task: Task, recall: Recall | None) -> None:
+    async def solve(self, seed: int, arm: str, task: Task, recall: Recall | None) -> None:
         tools = [] if recall is None else recall.tools()
         answer = await self.ask(
             task.text,
@@ -167,6 +175,7 @@ class Bench:
         action = answer.output.action if answer.ok else None
         self.rows.append(
             {
+                "seed": seed,
                 "arm": arm,
                 "kind": task.kind,
                 "block": task.block.name,
@@ -180,6 +189,37 @@ class Bench:
             }
         )
 
+    async def solve_all(self, seed: int, arm: str, tasks: list[Task], recall: Recall | None):
+        """Up to ``at_once`` tasks at a time. The file is written after each arm, also when the cap
+        ends it."""
+
+        turn = asyncio.Semaphore(self.at_once)
+
+        async def one(task: Task) -> None:
+            async with turn:
+                await self.solve(seed, arm, task, recall)
+
+        ends = await asyncio.gather(*(one(task) for task in tasks), return_exceptions=True)
+        self.save()
+        for end in ends:
+            if isinstance(end, BaseException):
+                raise end
+
+    def save(self, stopped: str | None = None) -> dict[str, Any]:
+        report = {
+            "model": self.setup.name,
+            "stopped": stopped,
+            "spent": str(self.purse.spent),
+            "runs": self.purse.calls,
+            "runs_without_a_known_cost": self.purse.unknown,
+            "summary": summary(self.rows),
+            "learned": self.learned,
+            "rows": self.rows,
+        }
+        self.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        print(json.dumps({key: report[key] for key in ("spent", "summary")}), flush=True)
+        return report
+
     async def round(self, seed: int, arms: tuple[str, ...], tasks: int | None) -> None:
         chosen = unseen_tasks(seed)[:tasks]
         for arm in arms:
@@ -188,13 +228,12 @@ class Bench:
                 folder = self.root / f"{seed}-{arm}"
                 recall, causes = fill(folder, seed)
                 if arm == "notes":
-                    await self.write_notes(folder, recall)
+                    await self.write_notes(seed, folder, recall)
                 elif arm == "lessons":
-                    recall.lessons = await self.draw_lessons(folder, recall)
+                    recall.lessons = await self.draw_lessons(seed, folder, recall)
                 elif arm == "taught":
                     recall.lessons = perfect_lessons(folder, recall, causes)
-            for task in chosen:
-                await self.solve(arm, task, recall)
+            await self.solve_all(seed, arm, chosen, recall)
 
 
 def app_settings(folder: Path) -> CliConfig:
@@ -229,11 +268,12 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True)
-    parser.add_argument("--base-url", default="openrouter")
+    parser.add_argument("--base-url", default="https://openrouter.ai/api/v1")
     parser.add_argument("--key-env", default="OPENROUTER_API_KEY")
     for name in ("--input-price", "--cached-price", "--output-price", "--cap"):
         parser.add_argument(name, type=Decimal, required=True)
     parser.add_argument("--seeds", type=int, default=2)
+    parser.add_argument("--first-seed", type=int, default=0)
     parser.add_argument("--tasks", type=int)
     parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
     parser.add_argument("--out", type=Path, required=True)
@@ -253,25 +293,15 @@ def main() -> None:
             Purse(asked.cap),
             Path(temporary),
             app_settings(Path(temporary)),
+            asked.out,
         )
         stopped = None
-        learned = {}
         try:
-            for seed in range(asked.seeds):
+            for seed in range(asked.first_seed, asked.first_seed + asked.seeds):
                 asyncio.run(bench.round(seed, tuple(asked.arms), asked.tasks))
-                learned[seed], bench.learned = bench.learned, {}
         except CapReached as reason:
             stopped = str(reason)
-    report = {
-        "model": asked.model,
-        "stopped": stopped,
-        "spent": str(bench.purse.spent),
-        "summary": summary(bench.rows),
-        "learned": learned or bench.learned,
-        "rows": bench.rows,
-    }
-    asked.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(json.dumps({key: report[key] for key in ("stopped", "spent", "summary")}, indent=2))
+        bench.save(stopped)
 
 
 if __name__ == "__main__":

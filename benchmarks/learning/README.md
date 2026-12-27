@@ -45,8 +45,29 @@ choose among them, is what `model_arms.py` measures.
 
 `model_arms.py` runs the same tasks with nothing to look up, with the past cases, with notes the model
 wrote on them, with lessons the model drew from them, and with five correct lessons. It calls a paid
-model and stops before the next call once `--cap` is reached; one call can go over it. It has not been
-run yet.
+model and stops before the next call once `--cap` is reached; one call can go over it.
+
+One round (seed 1) with MiniMax M3.1 Flash, 27 December 2026, USD 0.74 in all:
+
+| | transfer | trap | cost of a task |
+| --- | --- | --- | --- |
+| Nothing | 4/15 | 2/10 | $0.0013 |
+| Past cases | 12/15 | 10/10 | $0.0083 |
+| Past cases and notes | 14/15 | 10/10 | $0.0084 |
+| Past cases and the model's own lessons | 14/15 | 10/10 | $0.0068 |
+| Past cases and five correct lessons | 15/15 | 10/10 | $0.0043 |
+
+- Past work helps: 6 of 25 right without it, 22 with it, and no task was right only without it.
+- The arms that look something up differ by three tasks at most. One round cannot rank them.
+- The model compares raw cases itself. Copying the nearest case fails, but this model did not copy.
+- It found three of the five causes in one call: wide clock enables, supply regions and memories.
+- Its lesson on clock enables gave 86 loads as the lowest seen and said lower ones belong to other
+  causes. The real limit is 40. A block with 52 loads was then got wrong, which was right with the
+  cases alone. A lesson that is too narrow can do harm.
+- The traps are too easy: every arm with past cases got all ten.
+
+Before this round, trials on seed 0 changed the setup: at first the model searched until its steps ran
+out and gave no answer, so the instructions now allow three searches and the limit is eight steps.
 
 ## Limits
 

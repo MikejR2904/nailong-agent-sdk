@@ -46,18 +46,17 @@ def bench(tmp_path, *turns, cap="1"):
         output_per_million=Decimal(1),
     )
     prices = PriceTable({(setup.provider, setup.name): price})
-    return Bench(
-        setup, prices, Purse(Decimal(cap)), tmp_path, app_settings(tmp_path / "app")
-    ), setup.model
+    settings, out = app_settings(tmp_path / "app"), tmp_path / "out.json"
+    return Bench(setup, prices, Purse(Decimal(cap)), tmp_path, settings, out, 1), setup.model
 
 
 def choose(action):
     return {"type": "final", "output": {"cause": "c", "action": action}}
 
 
-def test_a_run_stops_when_its_cost_cannot_be_known(tmp_path):
-    tried, model = bench(tmp_path, choose("retime"), choose("retime"))
-    with pytest.raises(CapReached, match="without a cost"):
+def test_a_run_whose_cost_is_unknown_counts_towards_the_cap(tmp_path):
+    tried, model = bench(tmp_path, choose("retime"), choose("retime"), cap="0.02")
+    with pytest.raises(CapReached, match="cap of 0.02 is reached"):
         asyncio.run(tried.round(0, ("nothing",), 2))
     assert len(model.calls) == 1
 
