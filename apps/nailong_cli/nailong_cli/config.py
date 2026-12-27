@@ -68,6 +68,7 @@ DEFAULTS: dict[str, Any] = {
     "web": False,
     "web_search": False,
     "notify": False,
+    "startup_art": True,
     "autocompact": True,
     "show_reasoning": True,
     "allow_insecure_http": False,
@@ -181,6 +182,7 @@ class CliConfig:
     web: bool
     web_search: bool
     notify: bool
+    startup_art: bool
     autocompact: bool
     show_reasoning: bool
     allow_insecure_http: bool
@@ -335,6 +337,7 @@ def load_config(
         web=bool(merged["web"]),
         web_search=bool(merged["web_search"]),
         notify=bool(merged["notify"]),
+        startup_art=bool(merged["startup_art"]),
         autocompact=bool(merged["autocompact"]),
         show_reasoning=bool(merged["show_reasoning"]),
         allow_insecure_http=bool(merged["allow_insecure_http"]),

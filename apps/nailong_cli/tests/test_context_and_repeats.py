@@ -75,8 +75,8 @@ def test_the_task_list_result_repeats_the_whole_list_for_the_model():
     assert "1 of 2 done" in result.output and "[in_progress] Write answer" in result.output
 
 
-def event(tool, status="succeeded", **arguments):
-    result = SimpleNamespace(status=status, output=None, error=None)
+def event(tool, status="succeeded", output=None, **arguments):
+    result = SimpleNamespace(status=status, output=output, error=None)
     return SimpleNamespace(tool=tool, arguments=arguments, result=result)
 
 
@@ -116,6 +116,57 @@ def test_failed_calls_and_commands_are_never_treated_as_repeats():
     assert guard.before_tool(event("read_file", path="a.py")) is None
     guard.after_tool(event("run_command", command="pytest"))
     assert guard.before_tool(event("run_command", command="pytest")) is None
+
+
+@pytest.mark.parametrize("tool", ["apply_patch", "notebook_edit", "shell_run", "mcp__db__write"])
+def test_any_tool_that_may_change_files_makes_a_read_legitimate_again(tool):
+    guard = RepeatGuard()
+    guard.after_tool(event("read_file", path="a.py"))
+    guard.after_tool(event(tool, status="failed"))
+    assert guard.before_tool(event("read_file", path="a.py")) is None
+
+
+def test_a_refused_write_does_not_make_the_same_write_legitimate():
+    guard = RepeatGuard()
+    guard.after_tool(event("write_file", path="s.py", content="x"))
+    guard.after_tool(event("write_file", status="failed", path="s.py", content="x"))
+    assert guard.before_tool(event("write_file", path="s.py", content="x")) is not None
+
+
+def test_a_read_is_allowed_again_once_its_result_may_have_left_the_context():
+    guard = RepeatGuard(visible_chars=100)
+    guard.after_tool(event("read_file", output="x" * 500, path="a.py"))
+    guard.after_tool(event("read_file", output="y" * 90, path="b.py"))
+    assert guard.before_tool(event("read_file", path="a.py")) is not None
+    guard.after_tool(event("read_file", output="y" * 90, path="c.py"))
+    assert guard.before_tool(event("read_file", path="a.py")) is None
+
+
+def test_agents_working_at_once_do_not_answer_for_each_other():
+    session = RepeatGuard()
+    one, two = session.for_agent(), session.for_agent()
+    one.after_tool(event("read_file", path="a.py"))
+    assert two.before_tool(event("read_file", path="a.py")) is None
+    assert one.before_tool(event("read_file", path="a.py")) is not None
+    two.after_tool(event("edit_file", path="a.py"))
+    assert one.before_tool(event("read_file", path="a.py")) is None
+    one.after_tool(event("read_file", path="a.py"))
+    session.new_turn()
+    assert one.before_tool(event("read_file", path="a.py")) is None
+
+
+def test_a_file_that_left_the_context_can_be_read_again(project, home):
+    for name in "abcdefgh":
+        (project / f"{name}.txt").write_text("words " * 1200 + f"END-{name}", encoding="utf-8")
+    settings = project / ".nailong" / "config.toml"
+    settings.write_text("context_tokens = 16000\n" + settings.read_text("utf-8"), "utf-8")
+    reads = [call("read_file", path=f"{name}.txt") for name in "abcdefgha"]
+    for number, turn in enumerate(reads):
+        turn["call"]["id"] = f"read-{number}"
+    code, out, _, setup = run_cli(project, home, ["-p", "Read them"], *reads, final("done"))
+    before, after = (str(list(item.observations)) for item in setup.model.calls[-2:])
+    assert code == 0 and "skipped a repeated" not in out
+    assert "END-a" not in before and "END-a" in after
 
 
 def test_a_new_turn_forgets_what_was_done_before():

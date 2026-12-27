@@ -14,6 +14,7 @@ from nailong_agent_sdk.starter import OPENAI_COMPATIBLE_BASE_URLS
 from . import credentials
 from .config import user_config_path
 from .console import Console
+from .mascot import show_beside
 from .network import host_of, is_loopback
 
 QUOTE = chr(34)
@@ -129,14 +130,14 @@ def run_setup(
 ) -> SetupResult:
     dialog = dialog or make_dialog(console)
     path = user_config_path(home)
-    console.box(
-        [
-            "✻ Welcome to nailong",
-            "",
-            "A coding agent for your terminal. Three quick questions, then you are in.",
-            f"Settings are saved to {path}",
-        ]
-    )
+    welcome = [
+        "✻ Welcome to nailong",
+        "",
+        "A coding agent for your terminal. Three quick questions, then you are in.",
+        f"Settings are saved to {path}",
+    ]
+    if not show_beside(console, welcome, environ):
+        console.box(welcome)
     if path.exists():
         title = f"{path} already exists. Replace it?"
         if dialog.select(title, ["No, keep it", "Yes, replace"]) == 0:

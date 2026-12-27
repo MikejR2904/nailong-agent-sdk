@@ -53,6 +53,10 @@ class Console:
     def style(self, text: str, name: str) -> str:
         return f"\x1b[{_CODES[name]}m{text}\x1b[0m" if self._color else text
 
+    @property
+    def color(self) -> bool:
+        return self._color
+
     def box(self, lines: list[str]) -> None:
         width = max(len(line) for line in lines) + 2
         self.line(self.style("╭" + "─" * width + "╮", "dim"))

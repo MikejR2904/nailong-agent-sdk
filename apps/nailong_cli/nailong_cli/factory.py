@@ -172,6 +172,13 @@ def context_policy(config: CliConfig) -> ContextProjectionPolicy:
     )
 
 
+def visible_result_chars(config: CliConfig) -> int:
+    """How much later tool output leaves an earlier result surely in the context: half of what the
+    context keeps of tool results, at four characters a token."""
+
+    return context_policy(config).episode_token_budget * 4 // 2
+
+
 class AgentBuilder:
     def __init__(self, parts: Parts) -> None:
         self.parts = parts
@@ -182,8 +189,9 @@ class AgentBuilder:
     def build(self, setup: ModelSetup, mode: str | None = None) -> Agent:
         parts = self.parts
         active = mode or parts.mode.value
+        repeats = parts.repeat_guard.for_agent()
         before = [
-            parts.repeat_guard.before_tool,
+            repeats.before_tool,
             parts.renderer.before_tool,
             parts.checkpoints.before_tool,
             parts.skill_scope.before_tool,
@@ -197,7 +205,7 @@ class AgentBuilder:
             *parts.hooks_before,
             *([parts.tracer.before] if parts.tracer else []),
         ]
-        after = [parts.repeat_guard.after_tool, parts.renderer.after_tool, *parts.hooks_after]
+        after = [repeats.after_tool, parts.renderer.after_tool, *parts.hooks_after]
         if parts.tracer is not None:
             after.append(parts.tracer.after)
         if parts.post_edit is not None and parts.post_edit.active:

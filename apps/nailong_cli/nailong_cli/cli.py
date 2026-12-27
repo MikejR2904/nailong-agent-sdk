@@ -55,13 +55,14 @@ from .debug import DebugLog
 from .discoveries import DiscoveryStore
 from .events import EventLog, Span, ToolTracer, mark_alive, mark_done, recover_dead
 from .evidence import load_evidence
-from .factory import AgentBuilder, Parts, authorization_policy
+from .factory import AgentBuilder, Parts, authorization_policy, visible_result_chars
 from .forge_review import review_proposal
 from .history import enable_history
 from .hooks import LifecycleHooks, build_hooks
 from .keys import KeySource, system_keys
 from .knowledge import KnowledgeBase
 from .lsp import LspManager, specs_from_table
+from .mascot import show_beside
 from .mcp_config import load_managed, servers_from_table, table_from_json_file
 from .memory import load_memory
 from .memory_refs import MemoryIndex
@@ -72,6 +73,7 @@ from .pins import Pins
 from .plugins import load_plugins, plugin_directories
 from .post_edit import PostEdit, checkers_from_table
 from .render import Renderer
+from .repeat_guard import RepeatGuard
 from .repl import after_plan, command_descriptions, cycle_mode, mode_hint, repl, toolbar_text
 from .rules import DEFAULT_RULES, PermissionRules, Rule, rule_from_table
 from .run_status import RunStatus
@@ -454,7 +456,7 @@ def main(
                 return _once(state, args)
             if not console.interactive:
                 console.error(not_a_terminal_notice(environ))
-            _banner(state)
+            _banner(state, environ)
             _custom_notices(state)
             if args.initial:
                 _first_message(state, args.initial)
@@ -707,6 +709,7 @@ def _context(
         config=config,
         policy=authorization_policy(config),
         evidence=load_evidence(config, environ),
+        repeat_guard=RepeatGuard(visible_chars=visible_result_chars(config)),
         console=console,
         mode=mode,
         approver=approver,
@@ -1066,29 +1069,36 @@ def _custom_notices(state: ReplState) -> None:
         state.console.line(state.console.style(f"  {notice}", "yellow"))
 
 
-def _banner(state: ReplState) -> None:
+def _banner(state: ReplState, environ: Mapping[str, str]) -> None:
+    if state.console.fancy:
+        _fancy_banner(state, environ)
+    else:
+        _plain_banner(state)
+    _startup_warnings(state)
+
+
+def _fancy_banner(state: ReplState, environ: Mapping[str, str]) -> None:
     console = state.console
-    if console.fancy:
-        console.box(
-            [
-                f"✻ nailong {__version__}",
-                f"  {state.config.model}  ·  {state.parts.mode.value} mode  ·  "
-                f"session {state.session.id}",
-                f"  {state.config.project}",
-                "  commands: "
-                + (
-                    "NOT sandboxed" if state.sandbox_label == NOT_SANDBOXED else state.sandbox_label
-                ),
-            ],
+    unsafe = state.sandbox_label == NOT_SANDBOXED
+    lines = [
+        f"✻ nailong {__version__}",
+        f"  {state.config.model}  ·  {state.parts.mode.value} mode  ·  session {state.session.id}",
+        f"  {state.config.project}",
+        "  commands: " + ("NOT sandboxed" if unsafe else state.sandbox_label),
+    ]
+    if not (state.config.startup_art and show_beside(console, lines, environ)):
+        console.box(lines)
+    console.line(
+        console.style(
+            " Tips: / for commands · @ to attach a file · ! to run a command yourself · "
+            "\\⏎ for a new line · Ctrl+D to leave",
+            "dim",
         )
-        console.line(
-            console.style(
-                " Tips: / for commands · @ to attach a file · ! to run a command yourself · "
-                "\⏎ for a new line · Ctrl+D to leave",
-                "dim",
-            )
-        )
-        return
+    )
+
+
+def _plain_banner(state: ReplState) -> None:
+    console = state.console
     console.line(console.style(f"nailong {__version__}", "bold") + f"  {state.config.project}")
     console.line(
         f"model {state.config.model}  mode {state.parts.mode.value}  session {state.session.id}"
@@ -1097,6 +1107,11 @@ def _banner(state: ReplState) -> None:
         console.line(console.style("commands are NOT sandboxed (see /sandbox)", "red"))
     else:
         console.line(f"commands run in {state.sandbox_label}")
+    console.line("/help for commands, @file to attach, !cmd to run one, Ctrl+D to leave.")
+
+
+def _startup_warnings(state: ReplState) -> None:
+    console = state.console
     if state.config.ignored_project_keys:
         console.line(
             console.style(
@@ -1105,7 +1120,6 @@ def _banner(state: ReplState) -> None:
                 "yellow",
             )
         )
-    console.line("/help for commands, @file to attach, !cmd to run one, Ctrl+D to leave.")
     pending = state.parts.plans.unfinished() if state.parts.plans is not None else []
     if pending:
         console.line(

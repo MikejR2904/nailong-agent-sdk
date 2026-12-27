@@ -240,7 +240,6 @@ def _run_tasks(
     reached = linked_runs(config, parts.run_status)
 
     def build(role: Role, task: PlannedTask, directory: Path | None = None):
-        parts.repeat_guard.new_turn()
         builder = state.builder
         if directory is not None:
             builder = attempt_builder(parts, directory)

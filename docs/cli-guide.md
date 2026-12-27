@@ -655,6 +655,7 @@ web_search = false
 autocompact = true
 show_reasoning = true             # stream the model's reasoning when it sends any
 notify = false                      # terminal bell when a turn ends
+startup_art = true                  # Nailong on the start screen, where there is colour and room
 editing_mode = "emacs"              # or "vi"
 instructions = "extra standing instructions"
 max_budget_usd = 5.0
