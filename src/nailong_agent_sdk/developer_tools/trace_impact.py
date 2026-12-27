@@ -10,6 +10,7 @@ exposure, not damage: a run that read a bad file may have ignored it or correcte
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
 
@@ -76,6 +77,19 @@ class ImpactReport(StrictModel):
     truncated: bool = False
     not_examined: list[str] = Field(default_factory=list)
     summary: str
+
+
+def runs_reached(run_root: Path, workspace: Path) -> Callable[[str], list[str]]:
+    """A function from a run id to the runs its output has reached so far, for a live team."""
+
+    def reached(run_id: str) -> list[str]:
+        try:
+            report = trace_impact(run_root, workspace, run_id)
+        except ValueError:
+            return []
+        return [item.run_id for item in report.exposed]
+
+    return reached
 
 
 class _Reach:

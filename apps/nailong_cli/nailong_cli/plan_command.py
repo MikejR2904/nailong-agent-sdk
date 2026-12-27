@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import threading
 
+from nailong_agent_sdk.developer_tools import runs_reached
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.starter import (
     Answer,
@@ -13,6 +14,8 @@ from nailong_agent_sdk.starter import (
     PlannerError,
     PlanProposal,
     Role,
+    TaskOutcome,
+    TeamControl,
 )
 from nailong_agent_sdk.starter.planner import PlannedTask
 from nailong_agent_sdk.tools.supervisor import listening_to_command_output
@@ -25,6 +28,7 @@ from .events import current as events_current
 from .keys import EscapeWatcher
 from .live_commands import handle_typed
 from .state import ReplState
+from .task_review import held, task_check
 from .taskstate import PlanState, describe, task_keys
 from .turns import PromptRefused, keep_unread_messages, run_turn
 
@@ -126,6 +130,9 @@ class _Tracked:
             self._state.live.remove(self._task_id)
             self._state.live.enqueue_first(self._agent.inbox.drain())
 
+    def cancel(self) -> None:
+        self._token.cancel()
+
     def close(self) -> None:
         self._agent.close()
 
@@ -146,7 +153,7 @@ def _run_team(state: ReplState, proposal: PlanProposal, resume: PlanState | None
     plan_id = resume.plan_id if resume is not None else journal.create(proposal)
     lock = journal.acquire(plan_id)
     try:
-        completed = resume.committed(keys) if resume is not None else {}
+        completed = resume.results(keys) if resume is not None else {}
         notes = {
             task_id: INTERRUPTED_NOTE
             for task_id in (resume.interrupted() if resume is not None else [])
@@ -164,7 +171,7 @@ def _run_tasks(
     proposal: PlanProposal,
     plan_id: str,
     keys: dict[str, str],
-    completed: dict[str, str],
+    completed: dict[str, TaskOutcome],
     notes: dict[str, str],
 ) -> None:
     console = state.console
@@ -172,8 +179,8 @@ def _run_tasks(
     journal = parts.plans
     parts.checkpoints.begin_turn()
     total = len(proposal.tasks)
-    finished = 0
     attempts: dict[str, int] = {}
+    control = state.team = TeamControl()
     log = parts.events
     plan_event = log.start("plan.start", {"tasks": total}, plan_id=plan_id) if log else None
     task_spans: dict[str, dict] = {}
@@ -215,7 +222,6 @@ def _run_tasks(
         return _Tracked(agent, token, state, task.id)
 
     def on_task(event: str, task: PlannedTask, answer: Answer | None) -> None:
-        nonlocal finished
         if event == "start":
             attempts[task.id] = attempts.get(task.id, 0) + 1
             open_task(task)
@@ -229,26 +235,62 @@ def _run_tasks(
             parts.renderer.start_turn()
             return
         if event == "replayed":
-            finished += 1
             open_task(task)
             close_task(task.id, "replayed")
             console.line(console.style(f"  {task.id} already done in an earlier run: kept", "dim"))
+            return
+        if event == "contained":
+            contained = control.containments[-1]
+            journal.record(
+                plan_id,
+                "contained",
+                task.id,
+                reason=contained.reason,
+                reached=list(contained.reached),
+                redone=contained.redone,
+            )
+            for name in (task.id, *contained.reached):
+                attempts.pop(name, None)
+            again = f"; it reached {', '.join(contained.reached)}" if contained.reached else ""
+            kept = f"; {', '.join(contained.kept)} not affected" if contained.kept else ""
+            after = "redoing" if contained.redone else "not redone again"
+            console.line(
+                console.style(
+                    f"  {task.id} withdrawn: {contained.reason}{again}{kept}; {after}", "yellow"
+                )
+            )
+            if contained.note:
+                console.line(console.style(f"  {contained.note}", "yellow"))
             return
         if answer is not None:
             parts.renderer.finish_turn(answer)
             parts.spending.add(answer)
         if event == "done":
-            finished += 1
+            outcome = control.outcome(task.id) or TaskOutcome("completed")
             journal.record(
-                plan_id, "done", task.id, text=answer.text if answer else "", key=keys[task.id]
+                plan_id,
+                "done",
+                task.id,
+                text=outcome.text,
+                key=keys[task.id],
+                run_id=outcome.run_id,
+                verdict=outcome.verdict,
+                checked=outcome.checked,
+                reason=outcome.reason,
             )
             close_task(task.id, "completed")
+            if outcome.verdict == "unknown":
+                console.line(
+                    console.style(f"  {task.id} is not verified: {outcome.reason}", "yellow")
+                )
         elif event == "retry":
-            journal.record(plan_id, "retry", task.id, reason=str(answer.reason if answer else ""))
+            journal.record(plan_id, "retry", task.id, reason=str(control.problem(task.id)))
             close_task(task.id, "failed")
             if log is not None:
                 log.emit("task.retry", {"task": task.id}, plan_id=plan_id, task_id=task.id)
             console.line(console.style(f"  {task.id} failed; trying again", "yellow"))
+        elif event == "stopped":
+            close_task(task.id, "stopped")
         else:
             close_task(task.id, event)
             console.line(console.style(f"  {task.id} {event}", "yellow"))
@@ -272,9 +314,14 @@ def _run_tasks(
                     attempts=config.task_attempts,
                     notes=notes,
                     should_retry=lambda task: not halted.is_set(),
+                    check=task_check(state),
+                    hold=lambda call: held(config, call),
+                    reached=runs_reached(config.workspace, config.workspace),
+                    control=control,
                 )
             )
     finally:
+        state.team = None
         console.stop_spinner()
         keep_unread_messages(state, watcher.leftover)
         if result is None:
@@ -285,8 +332,28 @@ def _run_tasks(
                 log.end(plan_event, "halted")
     if halted.is_set():
         console.line(console.style("Interrupted (Esc).", "yellow"))
+    finished = sum(item.status == "completed" for item in result.outcomes.values())
     console.line(console.style(f"Team finished: {finished} of {total} task(s) completed.", "bold"))
-    unchecked = [name for name in result.unchecked if name not in completed]
+    for name, outcome in result.outcomes.items():
+        if outcome.held:
+            console.line(
+                console.style(
+                    f"  {name} was not allowed to use {', '.join(sorted(set(outcome.held)))}, "
+                    "because an earlier result it relies on is not verified.",
+                    "yellow",
+                )
+            )
+        if outcome.verdict == "accepted" and journal.load(plan_id).tasks[name].verdict == "unknown":
+            journal.record(plan_id, "accepted", name)
+    if result.unverified:
+        console.line(
+            console.style(
+                f"  Not verified: {', '.join(result.unverified)}. Check them yourself.", "yellow"
+            )
+        )
+    unchecked = [
+        name for name in result.unchecked if name not in completed and name not in result.unverified
+    ]
     if unchecked:
         console.line(
             console.style(

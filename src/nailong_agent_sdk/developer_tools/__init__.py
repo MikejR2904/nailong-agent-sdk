@@ -97,6 +97,17 @@ from .model_record import (
 )
 from .prov_export import ProvCheck, ProvProblem, check_prov, export_prov
 from .quality import QualityCheckReport, check_source_quality
+from .reasoning_layout import (
+    LayoutStep,
+    ReasoningLayout,
+    Remark,
+    RemarkKind,
+    TurnEffects,
+    TurnSuggestion,
+    reasoning_layout,
+    suggest_turn,
+    turn_effects,
+)
 from .reasoning_retention import (
     KeptTurn,
     PrunedTurn,
@@ -154,6 +165,7 @@ from .trace_impact import (
     Exposure,
     ExposureKind,
     ImpactReport,
+    runs_reached,
     trace_impact,
 )
 from .trail import (
@@ -264,6 +276,15 @@ __all__ = [
     "diagnose_run",
     "discover_open_questions",
     "decision_origin",
+    "LayoutStep",
+    "ReasoningLayout",
+    "Remark",
+    "RemarkKind",
+    "TurnEffects",
+    "TurnSuggestion",
+    "reasoning_layout",
+    "suggest_turn",
+    "turn_effects",
     "DecisionOrigin",
     "ValueBasis",
     "ValueOrigin",
@@ -272,6 +293,7 @@ __all__ = [
     "Exposure",
     "ExposureKind",
     "ImpactReport",
+    "runs_reached",
     "trace_impact",
     "inspect_run",
     "audit_assumptions",

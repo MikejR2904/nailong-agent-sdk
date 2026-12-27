@@ -39,6 +39,7 @@ from ..tools.authorization_policy import (
 from ..tools.decision_signatures import ApproverKeys, call_decision_message
 from ..tools.tools import ToolInvocationContext
 from .effects import EffectRecorder, EffectReport
+from .holds import HeldCall, hold_reason
 from .hooks import BeforeTool, event_for, refusal_reason
 from .tools import CURRENT_CALL, FunctionTool
 
@@ -159,6 +160,12 @@ class Toolbox:
                 status="failed", error=f'This agent was not given a tool named "{tool.name}".'
             )
         writes = tool.episode_kind is EpisodeKind.ACTION
+        if writes:
+            declared = function.side_effect if function is not None else None
+            held = hold_reason(HeldCall(tool.name, declared, arguments))
+            if held is not None:
+                self._record(ApprovalEventKind.DENIED, tool.name, arguments, context, held, None)
+                return ToolExecutionResult(status=self._refusal_status, error=held)
         required, features = (
             self._required(tool.name, arguments, function, context.agent_identity)
             if writes

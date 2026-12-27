@@ -159,6 +159,34 @@ def _broadcast(state: ReplState, arguments: list[str]) -> bool:
     return True
 
 
+def _reject(state: ReplState, arguments: list[str]) -> bool:
+    if len(arguments) < 2:
+        state.console.line("Usage: /reject <task> <what is wrong>  (while a /plan team runs)")
+        return True
+    if state.team is None:
+        raise ValueError("No /plan team is running, so there is no result to withdraw.")
+    outcome = state.team.outcome(arguments[0])
+    state.team.reject(arguments[0], " ".join(arguments[1:]))
+    if outcome is None and not any(live.id == arguments[0] for live in state.live.agents()):
+        state.console.line(f"  {arguments[0]} has not started, so there is nothing to withdraw.")
+    return True
+
+
+def _accept(state: ReplState, arguments: list[str]) -> bool:
+    if len(arguments) != 1:
+        state.console.line("Usage: /accept <task>  (a /plan result its check could not decide)")
+        return True
+    if state.team is None:
+        raise ValueError("No /plan team is running, so there is no result to accept.")
+    outcome = state.team.outcome(arguments[0])
+    state.team.accept(arguments[0])
+    if outcome is None or outcome.verdict != "unknown":
+        state.console.line(f"  {arguments[0]} has no undecided result, so nothing changes.")
+    else:
+        state.console.line(f"  {arguments[0]} accepted; calls held for it may go ahead.")
+    return True
+
+
 LIVE_HELP = {
     "why": "what the agent is doing and the reasoning it gave for it",
     "ps": "running agents and prompts waiting in the queue",
@@ -167,6 +195,8 @@ LIVE_HELP = {
     "interrupt": "/interrupt [text]: stop the running work, then run text next",
     "stop": "/stop <agent-id>: stop one running agent",
     "broadcast": "/broadcast <message>: tell every running agent something now",
+    "reject": "/reject <task> <why>: take back a /plan result and redo only what used it",
+    "accept": "/accept <task>: accept a /plan result its check could not decide",
 }
 LIVE_COMMANDS = {
     "why": _why,
@@ -176,6 +206,8 @@ LIVE_COMMANDS = {
     "interrupt": _interrupt,
     "stop": _stop,
     "broadcast": _broadcast,
+    "reject": _reject,
+    "accept": _accept,
 }
 
 

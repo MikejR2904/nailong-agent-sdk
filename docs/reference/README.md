@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **300 files, 1014 classes and 3,913 functions** (methods and nested closures included).
+covers **304 files, 1031 classes and 3,969 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -575,6 +575,8 @@ the run options. Everything else is a parameter too:
 | change which failures are tied to a model decision | `developer_tools/decision_links.py` (`_CALL_CODES`, `_OUTPUT_CODES`, `_BLOCKED_CODES`, `_decision`) |
 | find which tool result first went wrong | `nailong-agent-sdk-dev attribute-result <root> <run-id> --contains TEXT [--tool NAME]`, or `attribute_result_defect` with your own check; the results come from the journal under `.agent-tool-results/` |
 | find the turn where a wrong value began | `nailong-agent-sdk-dev decision-origin <run_root> <run_id> <tool_call_id>`, or `decision_origin`; `attribute_root_cause` attaches it to the primary cause |
+| read what the model said on the way to a bad call | `nailong-agent-sdk-dev reasoning-layout <run_root> <run_id> <tool_call_id>`, or `reasoning_layout`; `attribute_root_cause` attaches it |
+| check each task of a team before its result is used | `run_team(check=...)`, with `review_with` for a reviewing agent and `TeamControl` to withdraw a result while the team runs |
 | find which later runs received a bad result | `nailong-agent-sdk-dev trace-impact <run_root> <workspace> <run_id> [--from-call ID]`, or `trace_impact` with your own check |
 | find who wrote a defect into a file | `nailong-agent-sdk-dev attribute-defect <dir> <path> --contains TEXT`, or `attribute_defect` with your own check; the history behind it is `ArtifactStore.history` |
 | change what a write records about its writer | `tools/registry.py` (`HarnessToolExecutor.execute` builds the writer fields) and `tools/core/services.py` (`CoreToolDispatcher._manifest`) |
@@ -681,6 +683,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/quality.py`](developer_tools.md#developer_toolsqualitypy---closed-ruff-quality-check) | 92 | closed Ruff quality check |
 | [`developer_tools/reasoning_retention.py`](developer_tools.md#developer_toolsreasoning_retentionpy---remove-the-reasoning-bodies-of-a-finished-run-that-nothing-is-likely-to-need-and-say-so) | 334 | remove the reasoning bodies of a finished run that nothing is likely to need, and say so |
 | [`developer_tools/prov_export.py`](developer_tools.md#developer_toolsprov_exportpy---export-a-runs-provenance-as-w3c-prov-json-with-its-approvals-and-delegation-chain) | 299 | export a run's provenance as W3C PROV-JSON with its approvals and delegation chain |
+| [`developer_tools/reasoning_layout.py`](developer_tools.md#developer_toolsreasoning_layoutpy---what-a-model-said-on-the-way-to-one-tool-call-turn-by-turn) | 383 | what a model said on the way to one tool call, turn by turn |
 | [`developer_tools/reasoning_trace.py`](developer_tools.md#developer_toolsreasoning_tracepy---read-the-reasoning-a-run-recorded-and-find-where-a-piece-of-text-first-entered-it) | 294 | read the reasoning a run recorded, and find where a piece of text first entered it |
 | [`developer_tools/replay_repair.py`](developer_tools.md#developer_toolsreplay_repairpy---would-one-change-at-one-turn-have-made-the-final-state-pass-by-running-the-record-again) | 477 | would one change at one turn have made the final state pass, by running the record again |
 | [`developer_tools/requirement_trace.py`](developer_tools.md#developer_toolsrequirement_tracepy---check-that-what-a-run-wrote-serves-a-requirement-or-a-declared-assumption) | 794 | check that what a run wrote serves a requirement or a declared assumption |
@@ -828,11 +831,14 @@ the run options. Everything else is a parameter too:
 | [`starter/agent.py`](starter.md#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 542 | one object that builds the definition, runtime and task, runs them and reports plainly |
 | [`starter/core_tools.py`](starter.md#startercore_toolspy---the-sdks-governed-file-tools-offered-to-an-agent-with-one-call) | 51 | the SDK's governed file tools, offered to an agent with one call |
 | [`starter/models.py`](starter.md#startermodelspy---name-a-model-once-the-adapter-and-the-binding-the-agent-definition-needs) | 119 | name a model once: the adapter and the binding the agent definition needs |
+| [`starter/team_run.py`](starter.md#starterteam_runpy---run-the-tasks-of-a-plan-check-each-result-and-contain-one-found-wrong-late) | 490 | run the tasks of a plan, check each result and contain one found wrong late |
 | [`starter/toolbox.py`](starter.md#startertoolboxpy---everything-an-agent-may-call-behind-one-executor-that-runs-only-what-was-handed-to-it) | 129 | everything an agent may call, behind one executor that runs only what was handed to it |
+| [`starter/task_checks.py`](starter.md#startertask_checkspy---judge-the-result-of-one-task-of-a-plan-before-any-other-task-uses-it) | 141 | judge the result of one task of a plan before any other task uses it |
 | [`starter/tools.py`](starter.md#startertoolspy---turn-a-plain-python-function-into-a-tool-the-sdk-can-declare-validate-and-run) | 110 | turn a plain Python function into a tool the SDK can declare, validate and run |
 | [`starter/cancel.py`](starter.md#startercancelpy---a-flag-a-caller-sets-to-stop-a-run-between-steps) | 16 | a flag a caller sets to stop a run between steps |
 | [`starter/checks.py`](starter.md#startercheckspy---output-checks-as-plain-functions-accept-an-answer-only-when-something-else-agrees) | 40 | output checks as plain functions: accept an answer only when something else agrees |
 | [`starter/handoffs.py`](starter.md#starterhandoffspy---record-which-run-handed-work-to-an-agent-run-and-what-came-back) | 119 | record which run handed work to an agent run, and what came back |
+| [`starter/holds.py`](starter.md#starterholdspy---hold-back-calls-that-cannot-be-undone-while-the-work-behind-them-is-not-verified) | 51 | hold back calls that cannot be undone while the work behind them is not verified |
 | [`starter/hooks.py`](starter.md#starterhookspy---tool-hooks-as-plain-functions-look-at-a-call-before-it-runs-or-at-its-result-after) | 79 | tool hooks as plain functions: look at a call before it runs, or at its result after |
 | [`starter/images.py`](starter.md#starterimagespy---pictures-to-show-the-model-a-file-becomes-a-size-checked-base64-attachment) | 47 | pictures to show the model: a file becomes a size-checked, base64 attachment |
 | [`starter/mcp_tools.py`](starter.md#startermcp_toolspy---tools-from-external-mcp-servers-offered-to-an-agent-like-any-other-tool) | 96 | tools from external MCP servers, offered to an agent like any other tool |
@@ -903,7 +909,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 300 files, 1014 classes and 3913 functions (including methods and nested closures), each with a written description.*
+*Coverage: 304 files, 1031 classes and 3969 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

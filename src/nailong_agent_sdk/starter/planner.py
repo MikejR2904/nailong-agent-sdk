@@ -25,8 +25,18 @@ from ..state.planning import (
     TaskSignalUse,
 )
 from .agent import DEFAULT_WORKSPACE, Agent, Answer
-from .handoffs import AnswerSource, answers_given
+from .holds import HoldRule, irreversible
 from .models import ModelSetup
+from .task_checks import UNKNOWN, TaskCheck
+from .team_run import (
+    Reached,
+    TaskEvent,
+    TaskOutcome,
+    TeamControl,
+    TeamOptions,
+    TeamResult,
+    TeamRun,
+)
 from .toolbox import ToolGroup
 from .tools import FunctionTool
 
@@ -96,35 +106,8 @@ class ArchitectureChoice:
         return "team" if self.team else "single"
 
 
-@dataclass(frozen=True)
-class TaskOutcome:
-    status: str
-    text: str = ""
-    reason: str | None = None
-    run_id: str | None = None
-    checked: bool = False
-
-
-@dataclass(frozen=True)
-class TeamResult:
-    ok: bool
-    text: str
-    outcomes: dict[str, TaskOutcome]
-    order: tuple[str, ...]
-
-    @property
-    def unchecked(self) -> tuple[str, ...]:
-        """The completed tasks whose answers no output check examined before others used them."""
-        return tuple(
-            name
-            for name, item in self.outcomes.items()
-            if item.status == "completed" and not item.checked
-        )
-
-
 WorkerFactory = Callable[[Role, PlannedTask], Agent]
 SoloFactory = Callable[[Sequence[Role]], Agent]
-TaskEvent = Callable[[str, PlannedTask, "Answer | None"], None]
 
 
 def _slug(text: str, joiner: str) -> str:
@@ -263,29 +246,38 @@ def _planned(
 
 
 def _plan(planned: Sequence[PlannedTask], request: str) -> Plan:
+    """The plan as the validator reads it. A result two tasks need is one signal for each of them,
+    since the validator puts tasks that share a signal in order and these may run side by side."""
+
     quote = f"request:{' '.join(request.split())[:QUOTE_CHARS]}"
     producer = {name: task.id for task in planned for name in task.produces}
+    takers = {name: [task.id for task in planned if name in task.needs] for name in producer}
     shared: dict[tuple[str, str], list[str]] = {}
     tasks = []
     for task in planned:
         for name in task.needs:
-            shared.setdefault((producer[name], task.id), []).append(name)
-        signals = sorted({*task.produces, *task.needs})
+            signal = _signal(name, task.id, takers)
+            shared.setdefault((producer[name], task.id), []).append(signal)
+        made = [
+            _signal(name, taker, takers) for name in task.produces for taker in takers[name] or [""]
+        ]
+        roles = dict.fromkeys(made, SignalRole.PRODUCE)
+        roles |= {_signal(name, task.id, takers): SignalRole.CONSUME for name in task.needs}
         uses = [
             TaskSignalUse(
                 task_id=task.id,
-                signal_id=name,
-                role=SignalRole.PRODUCE if name in task.produces else SignalRole.CONSUME,
+                signal_id=signal,
+                role=role,
                 source_spans=[quote],
                 scope_pointer=task.id,
             )
-            for name in signals
+            for signal, role in sorted(roles.items())
         ]
         tasks.append(
             PlanTask(
                 task_id=task.id,
                 scope=task.role,
-                locked_interface={"signals": [{"id": name} for name in signals]},
+                locked_interface={"signals": [{"id": signal} for signal in sorted(roles)]},
                 instructions=task.instructions,
                 dependencies=list(task.depends_on),
                 acceptance_criteria=task.done_when,
@@ -305,6 +297,10 @@ def _plan(planned: Sequence[PlannedTask], request: str) -> Plan:
     ]
     digest = hashlib.sha256(request.encode("utf-8")).hexdigest()[:10]
     return Plan(plan_id=f"plan-{digest}", tasks=tasks, dependency_proofs=proofs)
+
+
+def _signal(name: str, taker: str, takers: Mapping[str, Sequence[str]]) -> str:
+    return name if len(takers[name]) < 2 else f"{name}.{taker}"
 
 
 def choose_architecture(tasks: Sequence[PlannedTask]) -> ArchitectureChoice:
@@ -397,103 +393,45 @@ class PlanProposal:
         max_parallel: int = DEFAULT_PARALLEL,
         on_task: TaskEvent | None = None,
         close: bool = True,
-        completed: Mapping[str, str] | None = None,
+        completed: Mapping[str, str | TaskOutcome] | None = None,
         attempts: int = 1,
         notes: Mapping[str, str] | None = None,
         should_retry: Callable[[PlannedTask], bool] | None = None,
+        check: TaskCheck | None = None,
+        hold: HoldRule = irreversible,
+        redos: int = 1,
+        reached: Reached | None = None,
+        control: TeamControl | None = None,
     ) -> TeamResult:
+        """Run the plan as a team. ``check`` judges each result before another task uses it; while
+        a result is unknown, the calls ``hold`` names are refused to the tasks that rely on it. A
+        result withdrawn after it was used is redone at most ``redos`` times, with every task it
+        reached: by the links of the plan and by what ``reached`` returns for its run id, such as
+        ``runs_reached``. ``control`` lets the host withdraw or accept a result meanwhile."""
+
         if attempts < 1:
             raise PlannerError(f"attempts must be at least 1, not {attempts}.")
-        by_role = {role.name: role for role in self.roles}
-        by_id = {task.id: task for task in self.tasks}
+        if max_parallel < 1:
+            raise PlannerError(f"max_parallel must be at least 1, not {max_parallel}.")
+        if redos < 0:
+            raise PlannerError(f"redos must be at least 0, not {redos}.")
         known = completed or {}
-        unknown = sorted(set(known) - set(by_id))
+        unknown = sorted(set(known) - {task.id for task in self.tasks})
         if unknown:
             raise PlannerError(f"completed names tasks that are not in the plan: {unknown}.")
-        outcomes: dict[str, TaskOutcome] = {}
-        checked: set[str] = set()
-        started: list[str] = []
-        gate = asyncio.Semaphore(max_parallel)
-        notify = on_task or (lambda event, task, answer: None)
+        options = TeamOptions(
+            max_parallel, on_task, close, attempts, should_retry, check, hold, redos, reached
+        )
+        run = TeamRun(self, factory, options, known, notes or {})
+        if control is None:
+            return await run.run()
+        control.bind(run)
+        try:
+            return await run.run()
+        finally:
+            control.release()
 
-        async def attempt_once(task: PlannedTask, extra: str) -> tuple[Answer | None, str | None]:
-            agent = None
-            try:
-                agent = factory(by_role[task.role], task)
-                has_check = getattr(agent, "has_check", False)
-                (checked.add if has_check else checked.discard)(task.id)
-                prompt = self._worker_prompt(task, outcomes, by_id)
-                given = [
-                    AnswerSource(parent, outcomes[parent].run_id, outcomes[parent].text)
-                    for parent in task.depends_on
-                    if outcomes[parent].text
-                ]
-                with answers_given(given):
-                    return await agent.run(prompt + (f"\n\n{extra}" if extra else "")), None
-            except Exception as error:
-                return None, f"{type(error).__name__}: {error}"
-            finally:
-                if close and agent is not None:
-                    agent.close()
-
-        async def work(task: PlannedTask) -> None:
-            async with gate:
-                if task.id in known:
-                    outcomes[task.id] = TaskOutcome("completed", known[task.id])
-                    notify("replayed", task, None)
-                    return
-                extra = (notes or {}).get(task.id, "")
-                for attempt in range(1, attempts + 1):
-                    notify("start", task, None)
-                    answer, error = await attempt_once(task, extra)
-                    if answer is not None and answer.ok:
-                        outcomes[task.id] = TaskOutcome(
-                            "completed",
-                            answer.text,
-                            run_id=answer.result.task_id,
-                            checked=task.id in checked,
-                        )
-                        notify("done", task, answer)
-                        return
-                    reason = error if answer is None else str(answer.reason)
-                    again = attempt < attempts and (should_retry is None or should_retry(task))
-                    if not again:
-                        outcomes[task.id] = TaskOutcome("failed", reason=reason)
-                        notify("failed", task, answer)
-                        return
-                    notify("retry", task, answer)
-                    extra = (
-                        f"This is attempt {attempt + 1} of {attempts}. The previous attempt "
-                        f"failed: {reason}. Check what it already changed before you continue."
-                    )
-
-        remaining = {task.id for task in self.tasks}
-        while remaining:
-            ready = [
-                by_id[item]
-                for item in sorted(remaining)
-                if all(
-                    outcomes.get(parent, TaskOutcome("")).status == "completed"
-                    for parent in by_id[item].depends_on
-                )
-            ]
-            if not ready:
-                for item in sorted(remaining):
-                    outcomes[item] = TaskOutcome(
-                        "skipped", reason=_skip_reason(by_id[item], outcomes)
-                    )
-                    notify("skipped", by_id[item], None)
-                break
-            for task in ready:
-                remaining.discard(task.id)
-                started.append(task.id)
-            await asyncio.gather(*(work(task) for task in ready))
-        ok = all(outcome.status == "completed" for outcome in outcomes.values())
-        return TeamResult(ok, self._final_text(outcomes), outcomes, tuple(started))
-
-    def _worker_prompt(
-        self, task: PlannedTask, outcomes: dict[str, TaskOutcome], by_id: dict[str, PlannedTask]
-    ) -> str:
+    def worker_prompt(self, task: PlannedTask, outcomes: Mapping[str, TaskOutcome]) -> str:
         parts = [
             f"Original request: {self.request}",
             f"Your task ({task.id}): {task.instructions}",
@@ -502,10 +440,10 @@ class PlanProposal:
         upstream = [parent for parent in task.depends_on if outcomes[parent].text]
         if upstream:
             parts.append("Results from earlier tasks:")
-            parts.extend(f"## {parent}\n{outcomes[parent].text}" for parent in upstream)
+            parts.extend(_labelled(parent, outcomes[parent]) for parent in upstream)
         return "\n\n".join(parts)
 
-    def _final_text(self, outcomes: dict[str, TaskOutcome]) -> str:
+    def final_text(self, outcomes: Mapping[str, TaskOutcome]) -> str:
         parents = {parent for task in self.tasks for parent in task.depends_on}
         sinks = [task.id for task in topological(self.tasks) if task.id not in parents]
         done = [item for item in sinks if outcomes.get(item, TaskOutcome("")).status == "completed"]
@@ -514,13 +452,13 @@ class PlanProposal:
         return "\n\n".join(f"## {item}\n{outcomes[item].text}" for item in done)
 
 
-def _skip_reason(task: PlannedTask, outcomes: dict[str, TaskOutcome]) -> str:
-    blocked = [
-        parent
-        for parent in task.depends_on
-        if outcomes.get(parent, TaskOutcome("")).status != "completed"
-    ]
-    return f"it depends on {', '.join(blocked)}, which did not complete"
+def _labelled(name: str, outcome: TaskOutcome) -> str:
+    if outcome.verdict != UNKNOWN:
+        return f"## {name}\n{outcome.text}"
+    return (
+        f"## {name} (not verified: {outcome.reason})\n"
+        f"Confirm what you use from it before you rely on it.\n{outcome.text}"
+    )
 
 
 def planner_instructions(roles: Sequence[Role], max_tasks: int) -> str:

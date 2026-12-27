@@ -45,6 +45,9 @@ DEFAULTS: dict[str, Any] = {
     "max_steps": 30,
     "task_attempts": 2,
     "team_parallel": 1,
+    "task_check": "",
+    "task_review": False,
+    "task_safe_commands": (),
     "context_tokens": 48_000,
     "tool_result_chars": 12_000,
     "sandbox": "auto",
@@ -84,6 +87,8 @@ DEFAULTS: dict[str, Any] = {
 }
 TABLES = ("hooks", "mcp", "agents", "prices", "parameters", "variants", "keybinds")
 USER_ONLY = (
+    "task_check",
+    "task_safe_commands",
     "checkpoint_interval_seconds",
     "hooks",
     "mcp",
@@ -145,6 +150,9 @@ class CliConfig:
     max_steps: int
     task_attempts: int
     team_parallel: int
+    task_check: str
+    task_review: bool
+    task_safe_commands: tuple[str, ...]
     context_tokens: int
     tool_result_chars: int
     sandbox: str
@@ -288,6 +296,9 @@ def load_config(
         max_steps=merged["max_steps"],
         task_attempts=merged["task_attempts"],
         team_parallel=merged["team_parallel"],
+        task_check=merged["task_check"],
+        task_review=merged["task_review"],
+        task_safe_commands=tuple(merged["task_safe_commands"]),
         context_tokens=merged["context_tokens"],
         tool_result_chars=merged["tool_result_chars"],
         sandbox=merged["sandbox"],
@@ -418,6 +429,13 @@ def _validate(values: dict[str, Any], tables: dict[str, dict[str, Any]]) -> None
     _validate_hosts(values["ssh_hosts"])
     _validate_hook_env(values["hook_env"])
     _validate_checkers(values)
+    if not isinstance(values["task_check"], str):
+        raise ConfigError(f"task_check must be one command line, not {values['task_check']!r}.")
+    if not isinstance(values["task_review"], bool):
+        raise ConfigError(f"task_review must be true or false, not {values['task_review']!r}.")
+    safe = values["task_safe_commands"]
+    if not isinstance(safe, list | tuple) or any(not isinstance(item, str) for item in safe):
+        raise ConfigError(f"task_safe_commands must be a list of command patterns, not {safe!r}.")
     listed = values["instruction_files"]
     if not isinstance(listed, list | tuple) or any(not isinstance(item, str) for item in listed):
         raise ConfigError(

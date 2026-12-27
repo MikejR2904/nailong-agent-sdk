@@ -9,7 +9,7 @@ compared afterwards by ``developer_tools.agent_handoffs``.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -47,14 +47,22 @@ class AnswerSource:
 _SOURCES: ContextVar[tuple[AnswerSource, ...]] = ContextVar("nailong_answer_sources", default=())
 
 
+_STARTED: ContextVar[Callable[[str], None] | None] = ContextVar("nailong_run_started", default=None)
+
+
 @contextmanager
-def answers_given(sources: Sequence[AnswerSource]) -> Iterator[None]:
-    """Name the earlier answers the next agent run started inside this block is given."""
+def answers_given(
+    sources: Sequence[AnswerSource], *, started: Callable[[str], None] | None = None
+) -> Iterator[None]:
+    """Name the earlier answers the next agent run started inside this block is given, and tell
+    ``started`` the id of that run as it begins."""
 
     token = _SOURCES.set(tuple(sources))
+    listener = _STARTED.set(started)
     try:
         yield
     finally:
+        _STARTED.reset(listener)
         _SOURCES.reset(token)
 
 
@@ -85,6 +93,10 @@ class HandoffRecord:
         )
         record = cls(telemetry, run_id, agent, sender, _SOURCES.get())
         _SOURCES.set(())
+        started = _STARTED.get()
+        _STARTED.set(None)
+        if started is not None:
+            started(run_id)
         if record.linked:
             record._emit(
                 HANDOFF_RECEIVED_EVENT,

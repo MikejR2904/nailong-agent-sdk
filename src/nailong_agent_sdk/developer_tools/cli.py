@@ -106,6 +106,7 @@ from .matcher_calibration import (
 from .model_record import verify_model_record
 from .prov_export import check_prov, export_prov
 from .quality import RuffUnavailableError, check_source_quality
+from .reasoning_layout import reasoning_layout
 from .reasoning_retention import ReasoningRetentionPolicy, prune_reasoning
 from .reasoning_trace import locate_text, show_reasoning
 from .replay_repair import ReplayPlan, assess_replay_repair, turn_of_call
@@ -179,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
         "plan-view": lambda: _plan_view(arguments),
         "locate-text": lambda: locate_text(arguments.run_root, arguments.run_id, arguments.needle),
         "decision-origin": lambda: _decision_origin(arguments),
+        "reasoning-layout": lambda: _reasoning_layout(arguments),
         "trace-impact": lambda: trace_impact(
             arguments.run_root,
             arguments.workspace,
@@ -593,6 +595,16 @@ def _parser() -> argparse.ArgumentParser:
     origin.add_argument("run_root", type=Path)
     origin.add_argument("run_id")
     origin.add_argument("tool_call_id")
+
+    layout = subparsers.add_parser(
+        "reasoning-layout",
+        help="Put every turn up to one tool call side by side: values shown and stated, sentences "
+        "that assume, choose or change course, declared decisions and actions; reads only.",
+    )
+    layout.add_argument("run_root", type=Path)
+    layout.add_argument("run_id")
+    layout.add_argument("tool_call_id")
+    layout.add_argument("--full", action="store_true", help="Include all recorded reasoning.")
 
     impact = subparsers.add_parser(
         "trace-impact",
@@ -1224,6 +1236,18 @@ def _attribute_failure(arguments: argparse.Namespace) -> object:
 
 def _decision_origin(arguments: argparse.Namespace) -> object:
     found = decision_origin(arguments.run_root, arguments.run_id, arguments.tool_call_id)
+    if found is None:
+        raise ValueError(
+            f'Run "{arguments.run_id}" has no recorded model turn that issued call '
+            f'"{arguments.tool_call_id}".'
+        )
+    return found
+
+
+def _reasoning_layout(arguments: argparse.Namespace) -> object:
+    found = reasoning_layout(
+        arguments.run_root, arguments.run_id, arguments.tool_call_id, include_text=arguments.full
+    )
     if found is None:
         raise ValueError(
             f'Run "{arguments.run_id}" has no recorded model turn that issued call '

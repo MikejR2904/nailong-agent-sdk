@@ -26,6 +26,7 @@ from nailong_agent_sdk.starter.planner import (
     PlannedTask,
     PlanProposal,
     Role,
+    TaskOutcome,
     choose_architecture,
     compile_draft,
 )
@@ -70,6 +71,9 @@ class TaskRecord:
     text: str = ""
     reason: str = ""
     key: str = ""
+    run_id: str = ""
+    verdict: str = ""
+    checked: bool = False
 
 
 @dataclass
@@ -96,6 +100,20 @@ class PlanState:
             task_id: record.text
             for task_id, record in self.tasks.items()
             if record.status == "completed" and record.key == wanted.get(task_id)
+        }
+
+    def results(self, current: dict[str, str]) -> dict[str, TaskOutcome]:
+        """The committed results with what their checks said."""
+        return {
+            task_id: TaskOutcome(
+                "completed",
+                text,
+                self.tasks[task_id].reason or None,
+                self.tasks[task_id].run_id or None,
+                self.tasks[task_id].checked,
+                self.tasks[task_id].verdict or None,
+            )
+            for task_id, text in self.committed(current).items()
         }
 
     def interrupted(self) -> list[str]:
@@ -214,6 +232,10 @@ class PlanJournal:
                 state.finished = True
             elif kind == "abandoned":
                 state.abandoned = True
+            elif kind == "contained":
+                for task_id in (event["task"], *event.get("reached", ())):
+                    if task_id in state.tasks:
+                        state.tasks[task_id] = TaskRecord(key=state.keys[task_id])
             elif kind == "resumed":
                 state.finished = False
                 for task_id, record in state.tasks.items():
@@ -227,6 +249,12 @@ class PlanJournal:
                 elif kind == "done":
                     record.status, record.text = "completed", event.get("text", "")
                     record.key = event.get("key", record.key)
+                    record.run_id = event.get("run_id") or ""
+                    record.verdict = event.get("verdict") or ""
+                    record.reason = event.get("reason") or ""
+                    record.checked = bool(event.get("checked"))
+                elif kind == "accepted":
+                    record.verdict, record.checked = "accepted", True
                 elif kind in {"failed", "escalated"}:
                     record.status, record.reason = kind, event.get("reason", "")
                 elif kind == "skipped":

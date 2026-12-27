@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from nailong_agent_sdk.starter import Agent, Answer, ModelSetup, Session
+from nailong_agent_sdk.starter import Agent, Answer, ModelSetup, Session, TeamControl
 
 from .config import CliConfig
 from .console import Console
@@ -43,6 +43,7 @@ class ReplState:
     typed_leftover: str = ""
     variant: str | None = None
     pastes: PasteStore = field(default_factory=PasteStore)
+    team: TeamControl | None = None
 
     @property
     def live(self) -> LiveWork:

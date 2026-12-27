@@ -40,6 +40,7 @@ from .decision_records import (
     verification_records,
 )
 from .lineage_records import text_fails
+from .reasoning_layout import ReasoningLayout, reasoning_layout
 from .reasoning_trace import ReasoningLookup
 from .requirement_trace import RequirementProblemKind, RequirementReport
 from .state_repair import (
@@ -169,6 +170,7 @@ class RootCauseCandidate(StrictModel):
     responsibility: float | None = None
     decision: DecisionRef | None = None
     decision_origin: DecisionOrigin | None = None
+    reasoning_layout: ReasoningLayout | None = None
     writer: DefectWriter | None = None
     input: InputRef | None = None
     evidence: list[str] = Field(default_factory=list)
@@ -383,7 +385,12 @@ def _with_origin(run_root: Path, item: RootCauseCandidate) -> RootCauseCandidate
     call = _call_of(item)
     if call is None:
         return item
-    return item.model_copy(update={"decision_origin": decision_origin(run_root, *call)})
+    return item.model_copy(
+        update={
+            "decision_origin": decision_origin(run_root, *call),
+            "reasoning_layout": reasoning_layout(run_root, *call),
+        }
+    )
 
 
 def _cited(lookup: ReasoningLookup | None, item: RootCauseCandidate) -> RootCauseCandidate:

@@ -15,6 +15,7 @@ from .core_tools import CoreTools, core_tools
 from .dev_tools import dev_tools
 from .effects import EffectRecorder, EffectReport
 from .forge import Forge, Reviewer, ToolProposal
+from .holds import HeldCall, irreversible
 from .hooks import AfterTool, BeforeTool, ToolEvent
 from .mcp_tools import McpTools, connect_mcp
 from .models import OPENAI_COMPATIBLE_BASE_URLS, ModelSetup, anthropic_messages, openai_chat
@@ -30,6 +31,8 @@ from .skill_files import (
     skill_file_text,
 )
 from .skills import skill
+from .task_checks import ReviewReply, TaskCheck, TaskReview, TaskVerdict, review_with
+from .team_run import Containment, TaskOutcome, TeamControl
 from .toolbox import ApprovalRequest, Approver, Decision, Refusal, Toolbox, ToolGroup
 from .tools import FunctionTool, tool, writer_manifest
 
@@ -58,6 +61,16 @@ __all__ = [
     "Reviewer",
     "Role",
     "Session",
+    "Containment",
+    "HeldCall",
+    "ReviewReply",
+    "TaskCheck",
+    "TaskOutcome",
+    "TaskReview",
+    "TaskVerdict",
+    "TeamControl",
+    "irreversible",
+    "review_with",
     "TeamResult",
     "ToolEvent",
     "ToolProposal",

@@ -134,7 +134,25 @@ else:
 
 `worker_factory(role, task)` returns the `Agent` for one task (give it that role's tools) and
 `solo_factory(roles)` returns one agent for the whole job. A task whose dependency fails is
-**skipped**, not run, and `TeamResult.outcomes` says which and why. The proposal also carries
+**skipped**, not run, and `TeamResult.outcomes` says which and why.
+
+A task that completes with a wrong answer is worse than one that fails, so give the team a check:
+
+```python
+control = TeamControl()
+result = await proposal.run_team(
+    worker_factory,
+    check=my_check,        # sees the request, the task, its inputs and its answer
+    control=control,       # control.reject("task", "why") works while the team runs
+    attempts=2,
+)
+```
+
+`my_check(review)` returns `True` to accept, `False` or a reason to reject, and `None` when it cannot
+tell. `TaskVerdict("rejected", why, blames=("research",))` says an earlier result was wrong: that task is
+redone with only the tasks its result reached. While a result is undecided, later tasks that rely on it
+may not make calls that cannot be undone. `review_with(factory)` turns an agent built with
+`output=ReviewReply` into a check. The proposal also carries
 `proposal.plan` and `proposal.gap_metadata`, so you can hand the same plan to the `Orchestrator`
 (Part 4) when you need approvals and recovery. Run `examples/multi_agent_planner.py` to see it.
 

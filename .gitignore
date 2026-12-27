@@ -22,6 +22,7 @@ dist/
 benchmarks/*
 !benchmarks/trust/
 !benchmarks/dfl/
+!benchmarks/containment/
 benchmarks/dfl/results/**/synthetic_results.json
 benchmarks/dfl/*.log
 benchmarks/dfl/results/**/outcomes-*.jsonl
