@@ -8,6 +8,7 @@ session-wide answer), so the recorded approval says which one it was.
 from __future__ import annotations
 
 import asyncio
+import copy
 import difflib
 import json
 from pathlib import Path
@@ -54,6 +55,7 @@ class Approver:
         self._console = console
         self._store = store
         self._project = project
+        self._shown = project
         self._sandbox = sandbox_label
         self._mode = mode or ModeRef()
         self._allow_unsandboxed = allow_unsandboxed
@@ -64,6 +66,14 @@ class Approver:
         self._session_tools: set[str] = set()
         self._hook_allowed: set[str] = set()
         self.lifecycle: Any = None
+
+    def showing(self, directory: Path) -> Approver:
+        """The same approver for an agent that works in a copy: it shows changes against that copy,
+        and what the user allows still belongs to the project."""
+
+        own = copy.copy(self)
+        own._shown = directory
+        return own
 
     def hook_allows(self, tool: str, arguments: dict[str, Any]) -> None:
         self._hook_allowed.add(_fingerprint(tool, arguments))
@@ -151,7 +161,7 @@ class Approver:
         asked = {
             "tool": request.tool,
             "subject": subject,
-            "description": describe(request, self._project),
+            "description": describe(request, self._shown),
         }
         try:
             allowed = remote(asked)
@@ -203,7 +213,7 @@ class Approver:
         console = self._console
         console.line()
         console.line(console.style(f"Approve {request.tool}?", "bold"))
-        console.line(describe(request, self._project))
+        console.line(describe(request, self._shown))
         if request.tool in COMMAND_TOOLS:
             label = self._sandbox
             console.line(console.style(f"sandbox: {label}", "red" if unsandboxed else "dim"))

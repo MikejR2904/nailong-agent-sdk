@@ -5,8 +5,12 @@
 A result rejected at once is tried again before any other task sees it. A result rejected later,
 by the check of a task that used it or by the host through ``TeamControl``, is withdrawn: the tasks
 it reached are stopped or their results dropped, it is redone, and they run again. Every other task
-keeps going. What a stopped task already changed outside its answer is not undone, and the note in
-its next prompt says so.
+keeps going. With ``files`` each attempt works in its own copy of the project and a withdrawn
+result's files are put back; without it, what a task already changed is not undone, and the note in
+its next prompt says so. With ``record`` every verdict, release and withdrawal is a signed event.
+
+A rejection that quotes the wrong text is followed to the earliest task that already gave it. When
+the check rejects that task as well, the redo starts there instead of at the task it blamed first.
 """
 
 from __future__ import annotations
@@ -15,25 +19,35 @@ import asyncio
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .agent import Agent, Answer
 from .cancel import CancelToken
+from .check_basis import CheckSupport, support_of
 from .handoffs import AnswerSource, answers_given
 from .holds import HeldCall, HoldRule, holding
-from .task_checks import ACCEPTED, REJECTED, UNKNOWN, TaskCheck, TaskReview, TaskVerdict, judge
+from .redo_origin import Behind, OriginSuggestion
+from .status_record import StatusRecord
+from .task_checks import ACCEPTED, REJECTED, UNKNOWN, TaskCheck, TaskVerdict
+from .task_files import TaskFiles
+from .team_checks import Earlier, TaskJudge, Work, work_of
+from .team_ledger import BY_HOST, HOST, Attempt, TeamLedger
 
 if TYPE_CHECKING:
     from .planner import PlannedTask, PlanProposal, WorkerFactory
 
 TaskEvent = Callable[[str, "PlannedTask", Answer | None], None]
 Reached = Callable[[str], Iterable[str]]
+MAX_JOINS = 3
 
 
 @dataclass(frozen=True)
 class TaskOutcome:
     """How a task ended. ``verdict`` is what the task check said, None when there was none, and
-    ``held`` names the calls refused because an earlier result was not verified."""
+    ``held`` names the calls refused because an earlier result was not verified. ``support`` says
+    what the check rested on; ``kinds_of_support`` counts what goes beyond the worker's own model.
+    ``combined`` names the files joined with another task's edits."""
 
     status: str
     text: str = ""
@@ -42,12 +56,15 @@ class TaskOutcome:
     checked: bool = False
     verdict: str | None = None
     held: tuple[str, ...] = ()
+    support: tuple[CheckSupport, ...] = ()
+    combined: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Containment:
     """One result withdrawn after it was used: the tasks it had reached, which of those were
-    stopped while running, the started tasks that were left alone, and whether it was redone."""
+    stopped while running, the started tasks that were left alone, and whether it was redone.
+    ``left`` names the files that could not be put back because they changed again since."""
 
     task: str
     reason: str
@@ -56,6 +73,7 @@ class Containment:
     kept: tuple[str, ...]
     redone: bool
     note: str | None = None
+    left: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +83,9 @@ class TeamResult:
     outcomes: dict[str, TaskOutcome]
     order: tuple[str, ...]
     containments: tuple[Containment, ...] = ()
+    unmerged: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    suggestions: tuple[OriginSuggestion, ...] = ()
+    changed_directly: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
     def unchecked(self) -> tuple[str, ...]:
@@ -95,6 +116,14 @@ class TeamControl:
     def accept(self, task_id: str) -> None:
         """Accept a result its check could not decide, which releases the calls held for it."""
         self._send(task_id, lambda run: run.accept(task_id))
+
+    def settle(self, task_id: str) -> dict[str, str]:
+        """Accept an undecided result once the team has ended, before its files and record are
+        closed; the tasks whose files could not be added, with why."""
+
+        if self._run is None or self._loop is not None:
+            raise ValueError(f'Task "{task_id}" cannot be settled: use accept while a team runs.')
+        return self._run.settle(task_id)
 
     def outcome(self, task_id: str) -> TaskOutcome | None:
         return None if self._run is None else self._run.outcomes.get(task_id)
@@ -143,6 +172,20 @@ class TeamOptions:
     hold: HoldRule
     redos: int
     reached: Reached | None
+    record: StatusRecord | None = None
+    files: TaskFiles | None = None
+    behind: Behind | None = None
+
+
+@dataclass
+class _Ended:
+    """How one attempt ended, before its result is judged."""
+
+    answer: Answer | None = None
+    error: str | None = None
+    has_check: bool = False
+    directory: Path | None = None
+    work: Work = field(default_factory=Work)
 
 
 class TeamRun:
@@ -173,6 +216,17 @@ class TeamRun:
         self._redone: Counter[str] = Counter()
         self._order: list[str] = []
         self._changed = asyncio.Event()
+        self._judge = (
+            None
+            if options.check is None
+            else TaskJudge(options.check, proposal.request, options.behind)
+        )
+        self._ledger = TeamLedger(
+            options.record,
+            options.files,
+            options.reached,
+            {task.id: task.depends_on for task in proposal.tasks},
+        )
 
     async def run(self) -> TeamResult:
         try:
@@ -187,14 +241,26 @@ class TeamRun:
         outcomes = {name: self.outcomes[name] for name in self._settled_order()}
         ok = all(item.status == "completed" for item in outcomes.values())
         text = self._proposal.final_text(outcomes)
-        return TeamResult(ok, text, outcomes, tuple(self._order), tuple(self.containments))
+        files = self._options.files
+        return TeamResult(
+            ok,
+            text,
+            outcomes,
+            tuple(self._order),
+            tuple(self.containments),
+            {} if files is None else files.pending(),
+            () if self._judge is None else tuple(self._judge.suggestions),
+            dict(self._ledger.direct),
+        )
 
-    def withdraw(self, task_id: str, reason: str) -> None:
+    def withdraw(self, task_id: str, reason: str, by: str = HOST) -> None:
         """Take back a result that was used, with everything it reached."""
 
         if task_id not in self.outcomes and task_id not in self._running:
             return
         reached, note = self._reach(task_id)
+        runs = {name: self._run_of(name) for name in (task_id, *sorted(reached))}
+        left = self._ledger.withdrawn(task_id, runs, reason, by)
         started = {*self.outcomes, *self._running} - reached - {task_id}
         stopped = sorted(name for name in reached if name in self._running)
         redo = self._redone[task_id] < self._options.redos
@@ -205,7 +271,7 @@ class TeamRun:
             self._redone[task_id] += 1
             self._notes[task_id] = (
                 f"An earlier result of this task was used and then found wrong: {reason}. Do not "
-                "repeat it, and check what it already changed before you continue."
+                f"repeat it. {self._after_withdrawal(left)}"
             )
         else:
             failed = TaskOutcome(
@@ -217,7 +283,7 @@ class TeamRun:
             self._known.pop(name, None)
             self._notes[name] = (
                 f'An earlier run of this task used a result of "{task_id}" that was found wrong: '
-                f"{reason}. Files it changed may still hold the mistake, so check them first."
+                f"{reason}. {self._after_withdrawal(left)}"
             )
             self._reset(name, None)
         self.containments.append(
@@ -229,15 +295,41 @@ class TeamRun:
                 tuple(sorted(started)),
                 redo,
                 note,
+                left,
             )
         )
         self._notify("contained", self.by_id[task_id], None)
         self._changed.set()
 
     def accept(self, task_id: str) -> None:
+        for name, problem in self.settle(task_id).items():
+            self.withdraw(name, problem)
+
+    def settle(self, task_id: str) -> dict[str, str]:
         found = self.outcomes.get(task_id)
-        if found is not None and found.verdict == UNKNOWN:
-            self.outcomes[task_id] = replace(found, verdict=ACCEPTED, checked=True)
+        if found is None or found.verdict != UNKNOWN:
+            return {}
+        self.outcomes[task_id] = replace(
+            found, verdict=ACCEPTED, checked=True, support=(*found.support, BY_HOST)
+        )
+        return self._ledger.released(task_id)
+
+    def _run_of(self, name: str) -> str | None:
+        live = self._running.get(name)
+        if live is not None:
+            return live.run_id
+        found = self.outcomes.get(name)
+        return None if found is None else found.run_id
+
+    def _after_withdrawal(self, left: tuple[str, ...]) -> str:
+        if not self._ledger.separate:
+            return "Files it changed may still hold the mistake, so check them first."
+        if left:
+            return (
+                "Its file changes were taken back, except in these files, which changed again "
+                f"since and may still hold the mistake: {', '.join(left)}."
+            )
+        return "Its file changes were taken back, so the project does not hold them."
 
     def _notify(self, event: str, task: PlannedTask, answer: Answer | None) -> None:
         if self._options.on_task is not None:
@@ -255,7 +347,7 @@ class TeamRun:
                 task = self.by_id[name]
                 if not self._ready(task) or (draining and self._redoing(name)):
                     continue
-                if name in self._known:
+                if name in self._known and self._carried(task):
                     self._pending.discard(name)
                     self._order.append(name)
                     self.outcomes[name] = self._known[name]
@@ -269,6 +361,25 @@ class TeamRun:
                     self._running[name] = live
                     self._given[name] = self._parents(task)
                     live.future = asyncio.create_task(self._work(task, live))
+
+    def _carried(self, task: PlannedTask) -> bool:
+        """Whether a kept result still stands, with the verdict the signed record has for it."""
+
+        kept = self._known[task.id]
+        rests_on = {name: self.outcomes[name].run_id for name in sorted(self._parents(task))}
+        found = self._ledger.carried(
+            Attempt(task.id, kept.run_id, rests_on, {}), kept.verdict, kept.text
+        )
+        if not found.usable:
+            del self._known[task.id]
+            self._notes.setdefault(task.id, f"An earlier result of this task was {found.reason}.")
+            return False
+        if found.verdict != kept.verdict:
+            checked = found.verdict == ACCEPTED
+            self._known[task.id] = replace(
+                kept, verdict=found.verdict, checked=checked, reason=found.reason
+            )
+        return True
 
     def _redoing(self, name: str) -> bool:
         return any(name == item.task or name in item.reached for item in self.containments)
@@ -372,38 +483,17 @@ class TeamRun:
     async def _work(self, task: PlannedTask, live: _Live) -> None:
         options = self._options
         extra = self._notes.get(task.id, "")
-        reason: str | None
         for attempt in range(1, options.attempts + 1):
             self._notify("start", task, None)
-            answer, error, has_check = await self._attempt(task, live, extra)
+            try:
+                answer, reason = await self._tried(task, live, extra, attempt)
+            finally:
+                await asyncio.to_thread(self._ledger.finish, task.id, live.run_id)
             if live.stopping:
                 return self._notify("stopped", task, answer)
-            if answer is not None and answer.ok:
-                verdict = await self._judged(task, answer, attempt)
-                if live.stopping:
-                    return self._notify("stopped", task, answer)
-                if verdict is None or verdict.verdict != REJECTED:
-                    said = None if verdict is None else verdict.verdict
-                    self.outcomes[task.id] = TaskOutcome(
-                        "completed",
-                        answer.text,
-                        reason=None if verdict is None else verdict.reason,
-                        run_id=answer.result.task_id,
-                        checked=has_check or said == ACCEPTED,
-                        verdict=said,
-                        held=tuple(live.held),
-                    )
-                    self._notify("done", task, answer)
-                    return
-                reason = verdict.reason or "the task check rejected the result"
-                if verdict.blames:
-                    self.problems[task.id] = reason
-                    for name in verdict.blames:
-                        self.withdraw(name, f'the check of "{task.id}" found it wrong: {reason}')
-                    return self._notify("stopped", task, answer)
-            else:
-                reason = error if answer is None else str(answer.reason)
-            self.problems[task.id] = str(reason)
+            if reason is None:
+                return self._notify("done", task, answer)
+            self.problems[task.id] = reason
             again = attempt < options.attempts and (
                 options.should_retry is None or options.should_retry(task)
             )
@@ -412,10 +502,75 @@ class TeamRun:
                 self._notify("failed", task, answer)
                 return
             self._notify("retry", task, answer)
+            already = (
+                "None of its file changes were kept, so start again from the project as it is."
+                if self._ledger.separate
+                else "Check what it already changed before you continue."
+            )
             extra = (
                 f"This is attempt {attempt + 1} of {options.attempts}. The previous attempt "
-                f"failed: {reason}. Check what it already changed before you continue."
+                f"failed: {reason}. {already}"
             )
+
+    async def _tried(
+        self, task: PlannedTask, live: _Live, extra: str, number: int
+    ) -> tuple[Answer | None, str | None]:
+        """Run one attempt and settle its result; the answer, and why it cannot be used."""
+
+        ended = await self._attempt(task, live, extra)
+        answer = ended.answer
+        if live.stopping:
+            return answer, None
+        rests_on = {name: self.outcomes[name].run_id for name in sorted(self._given[task.id])}
+        if answer is None or not answer.ok:
+            reason = str(ended.error if answer is None else answer.reason)
+            self._ledger.failed(Attempt(task.id, live.run_id, rests_on, {}), reason)
+            return answer, reason
+        run_id = live.run_id = answer.result.task_id
+        inputs = {name: self.outcomes[name].text for name in rests_on}
+        try:
+            verdict, combined = await self._judged(task, live, ended, inputs, number)
+        except (OSError, ValueError) as error:
+            reason = f"its files could not be collected: {error}"
+            self._ledger.failed(Attempt(task.id, run_id, rests_on, {}), reason)
+            return answer, reason
+        if live.stopping:
+            return answer, None
+        seen = {
+            "request": self._proposal.request,
+            "instructions": task.instructions,
+            "done_when": task.done_when,
+            "answer": answer.text,
+            **{f"input:{name}": text for name, text in inputs.items()},
+        }
+        support = () if verdict is None else support_of(verdict.basis, ended.work.models)
+        attempt = Attempt(task.id, run_id, rests_on, seen, support)
+        checker = f"check:{getattr(self._options.check, '__name__', 'task check')}"
+        if verdict is not None and verdict.verdict == REJECTED:
+            reason = verdict.reason or "the task check rejected the result"
+            self._ledger.rejected(attempt, reason, checker)
+            wrong = await self._wrong_inputs(task, live, verdict, reason)
+            if wrong and not live.stopping:
+                self.problems[task.id] = reason
+                for name, why in wrong.items():
+                    self.withdraw(name, why, checker)
+            return answer, reason
+        problem = self._ledger.completed(attempt, verdict, checker)
+        if problem is not None:
+            return answer, problem
+        said = None if verdict is None else verdict.verdict
+        self.outcomes[task.id] = TaskOutcome(
+            "completed",
+            answer.text,
+            reason=None if verdict is None else verdict.reason,
+            run_id=run_id,
+            checked=ended.has_check or said == ACCEPTED,
+            verdict=said,
+            held=tuple(live.held),
+            support=support,
+            combined=combined,
+        )
+        return answer, None
 
     def _upstream(self, name: str) -> frozenset[str]:
         found: set[str] = set()
@@ -426,29 +581,97 @@ class TeamRun:
             waiting.extend(fresh)
         return frozenset(found)
 
-    async def _judged(self, task: PlannedTask, answer: Answer, attempt: int) -> TaskVerdict | None:
-        if self._options.check is None:
-            return None
-        given = self._given[task.id]
-        review = TaskReview(
-            self._proposal.request,
-            task,
-            answer.text,
-            answer.result.task_id,
-            {name: self.outcomes[name].text for name in sorted(given)},
-            attempt,
-        )
-        return await judge(self._options.check, review, self._upstream(task.id))
+    async def _judged(
+        self,
+        task: PlannedTask,
+        live: _Live,
+        ended: _Ended,
+        inputs: Mapping[str, str],
+        attempt: int,
+    ) -> tuple[TaskVerdict | None, tuple[str, ...]]:
+        """The verdict, and the files joined with another task's edits. The check sees the joined
+        files, and is asked again when more edits came in while it was looking."""
 
-    async def _attempt(
-        self, task: PlannedTask, live: _Live, extra: str
-    ) -> tuple[Answer | None, str | None, bool]:
-        agent: Any = None
-        has_check = False
+        verdict: TaskVerdict | None = None
+        combined: dict[str, None] = {}
+        both: Path | None = None
+        await self._ledger.submit(task.id)
+        for _ in range(MAX_JOINS):
+            if live.stopping:
+                break
+            joined = self._ledger.combine(task.id)
+            combined |= dict.fromkeys(joined)
+            if self._judge is None or ended.answer is None:
+                break
+            if verdict is not None and not joined:
+                break
+            if joined:
+                both = await self._ledger.open_result(task.id)
+            verdict = await self._judge.review(
+                task,
+                ended.answer.text,
+                live.run_id,
+                inputs,
+                self._upstream(task.id),
+                attempt=attempt,
+                directory=both or ended.directory,
+                work=ended.work,
+                combined=tuple(combined),
+            )
+            if live.stopping or verdict.verdict != ACCEPTED:
+                break
+        return verdict, tuple(combined)
+
+    async def _wrong_inputs(
+        self, task: PlannedTask, live: _Live, verdict: TaskVerdict, reason: str
+    ) -> dict[str, str]:
+        """The earlier results to take back, with why: those the check blamed, or the earlier one
+        they got the mistake from when the check agrees that it is wrong too."""
+
+        wrong = {
+            name: f'the check of "{task.id}" found it wrong: {reason}' for name in verdict.blames
+        }
+        if self._judge is None or live.stopping:
+            return wrong
+        order = sorted(self._upstream(task.id), key=lambda name: (len(self._upstream(name)), name))
+        earlier = {
+            name: Earlier(
+                self.by_id[name],
+                self.outcomes[name].text,
+                self.outcomes[name].run_id,
+                {parent: self.outcomes[parent].text for parent in sorted(self._given[name])},
+            )
+            for name in order
+        }
+        found = None
         try:
-            agent = self._factory(self._roles[task.role], task)
+            found = await self._judge.origin(
+                task.id, live.run_id, verdict, order, earlier, self._ledger.open_result
+            )
+        except (OSError, ValueError) as error:
+            self.problems[task.id] = f"{reason} (the origin could not be judged again: {error})"
+        finally:
+            for name in order:
+                self._ledger.close_result(name)
+        if found is None:
+            return wrong
+        self._ledger.suggested(found, earlier[found.task].run_id)
+        if found.verdict != "confirmed":
+            return wrong
+        kept = {name: why for name, why in wrong.items() if found.task not in self._upstream(name)}
+        return {found.task: f"{found.reason}; its own check now says: {found.said}", **kept}
+
+    async def _attempt(self, task: PlannedTask, live: _Live, extra: str) -> _Ended:
+        agent: Any = None
+        ended = _Ended()
+        live.run_id = None
+        try:
+            directory = ended.directory = await self._ledger.open(task.id)
+            role = self._roles[task.role]
+            factory: Any = self._factory
+            agent = factory(role, task) if directory is None else factory(role, task, directory)
             live.agent = agent
-            has_check = bool(getattr(agent, "has_check", False))
+            ended.has_check = bool(getattr(agent, "has_check", False))
             prompt = self._proposal.worker_prompt(task, self.outcomes)
             given = [
                 AnswerSource(name, self.outcomes[name].run_id, self.outcomes[name].text)
@@ -459,16 +682,21 @@ class TeamRun:
             def started(run_id: str) -> None:
                 live.run_id = run_id
 
+            notes = [prompt, self._ledger.note, extra]
+            full = "\n\n".join(note for note in notes if note)
             with (
                 answers_given(given, started=started),
                 holding(lambda call: self._held(task, live, call)),
             ):
-                full = prompt + (f"\n\n{extra}" if extra else "")
                 if isinstance(agent, Agent):
-                    return await agent.run(full, cancellation=live.token), None, has_check
-                return await agent.run(full), None, has_check
+                    ended.answer = await agent.run(full, cancellation=live.token)
+                else:
+                    ended.answer = await agent.run(full)
+            ended.work = work_of(agent, ended.answer)
+            return ended
         except Exception as error:
-            return None, f"{type(error).__name__}: {error}", has_check
+            ended.answer, ended.error = None, f"{type(error).__name__}: {error}"
+            return ended
         finally:
             live.agent = None
             if self._options.close and agent is not None:

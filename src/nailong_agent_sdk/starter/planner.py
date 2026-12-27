@@ -27,7 +27,10 @@ from ..state.planning import (
 from .agent import DEFAULT_WORKSPACE, Agent, Answer
 from .holds import HoldRule, irreversible
 from .models import ModelSetup
+from .redo_origin import Behind
+from .status_record import StatusRecord
 from .task_checks import UNKNOWN, TaskCheck
+from .task_files import TaskFiles
 from .team_run import (
     Reached,
     TaskEvent,
@@ -106,7 +109,7 @@ class ArchitectureChoice:
         return "team" if self.team else "single"
 
 
-WorkerFactory = Callable[[Role, PlannedTask], Agent]
+WorkerFactory = Callable[..., Agent]
 SoloFactory = Callable[[Sequence[Role]], Agent]
 
 
@@ -402,12 +405,26 @@ class PlanProposal:
         redos: int = 1,
         reached: Reached | None = None,
         control: TeamControl | None = None,
+        record: StatusRecord | None = None,
+        files: TaskFiles | None = None,
+        behind: Behind | None = None,
     ) -> TeamResult:
         """Run the plan as a team. ``check`` judges each result before another task uses it; while
         a result is unknown, the calls ``hold`` names are refused to the tasks that rely on it. A
         result withdrawn after it was used is redone at most ``redos`` times, with every task it
         reached: by the links of the plan and by what ``reached`` returns for its run id, such as
-        ``runs_reached``. ``control`` lets the host withdraw or accept a result meanwhile."""
+        ``runs_reached``. ``control`` lets the host withdraw or accept a result meanwhile.
+
+        ``record`` signs every verdict, release and withdrawal. ``files`` gives each attempt its
+        own copy of the project, passed to ``factory`` as a third argument, and adds its changes
+        to the project once the result is accepted, or completed when there is no check; a result
+        whose file someone else changed meanwhile is a conflict and fails that attempt, unless both
+        edits can be joined line by line, and then ``check`` is shown the joined files. The caller
+        closes both.
+
+        When ``check`` rejects a result and quotes the wrong text, the redo starts at the earliest
+        task that already gave that text, if ``check`` rejects that one too. ``behind`` finds it
+        through files and tool results as well as answers, such as ``runs_behind``."""
 
         if attempts < 1:
             raise PlannerError(f"attempts must be at least 1, not {attempts}.")
@@ -420,7 +437,18 @@ class PlanProposal:
         if unknown:
             raise PlannerError(f"completed names tasks that are not in the plan: {unknown}.")
         options = TeamOptions(
-            max_parallel, on_task, close, attempts, should_retry, check, hold, redos, reached
+            max_parallel,
+            on_task,
+            close,
+            attempts,
+            should_retry,
+            check,
+            hold,
+            redos,
+            reached,
+            record,
+            files,
+            behind,
         )
         run = TeamRun(self, factory, options, known, notes or {})
         if control is None:

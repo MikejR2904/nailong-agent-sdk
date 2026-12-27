@@ -16,6 +16,11 @@ from typing import Any
 
 from ...foundations.hashing import canonical_hash
 from ...observability.cosigning import verify_cosignatures
+from ...observability.item_status import (
+    STATUS_CLOSED_EVENT,
+    STATUS_EVENT,
+    status_problems,
+)
 from ...observability.keyring import KeyRing
 from ...observability.sinks import FileCheckpointSink
 from ...observability.transparency import STORES, run_hashes, tree_head_name
@@ -276,7 +281,28 @@ def check_cosignatures(context: EvidenceContext) -> list[EvidenceFinding]:
     return findings
 
 
+def check_item_status(context: EvidenceContext) -> list[EvidenceFinding]:
+    """The verdicts of a team: each one its closing entry counted is still here and unchanged."""
+
+    events = _events(context, STATUS_EVENT, STATUS_CLOSED_EVENT)
+    if not events:
+        return []
+    problems = status_problems(events)
+    entries = sum(event.event_type == STATUS_EVENT for event in events)
+    return [
+        EvidenceFinding(
+            check="item-status",
+            ok=not problems,
+            detail="; ".join(problems[:3])
+            + (f" (and {len(problems) - 3} more)" if len(problems) > 3 else "")
+            if problems
+            else f"{entries} verdict(s), release(s) and withdrawal(s) are all present",
+        )
+    ]
+
+
 CONTINUITY_CHECKS: tuple[Check, ...] = (
+    check_item_status,
     check_write_ahead,
     check_heartbeat,
     check_recording_complete,

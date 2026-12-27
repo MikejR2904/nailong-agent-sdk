@@ -46,6 +46,35 @@ Three independent records of a run, all written outside the model's context: the
 | [`observability/terminal_link.py`](#observabilityterminal_linkpy---the-cross-link-between-a-runs-last-telemetry-event-and-last-audit-entry) | 124 | the cross-link between a run's last telemetry event and last audit entry |
 | [`observability/timestamp.py`](#observabilitytimestamppy---rfc-3161-trusted-timestamps-for-checkpoints-and-tree-heads) | 629 | RFC 3161 trusted timestamps for checkpoints and tree heads |
 | [`observability/trace_context.py`](#observabilitytrace_contextpy---w3c-trace-context-ids-the-traceparent-header-and-the-process-resource) | 181 | W3C Trace Context ids, the traceparent header and the process resource |
+| [`observability/item_status.py`](#observabilityitem_statuspy---the-status-of-a-result-read-back-from-the-signed-record) | 197 | the status of a result, read back from the signed record |
+
+---
+
+### `observability/item_status.py` - the status of a result, read back from the signed record
+
+*197 lines · depends on: `foundations/contracts.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py` · used by: `starter/status_record.py`, `starter/team_ledger.py`, `starter/agent.py`, `agent/evidence_profile/checks_continuity.py` · not re-exported at the package root*
+
+**Role in the workflow.** `StatusRecord` writes these entries and `StatusBoard` answers from them. A result is accepted, unknown or withdrawn; what rests on a withdrawn one is unknown until it is checked again.
+
+**Contents**
+
+- **class `ItemState`** *(bases: StrEnum)* - `accepted`, `unknown` or `withdrawn`.
+- **class `StatusAction`** *(bases: StrEnum)* - What happened: `checked`, `unchecked`, `failed`, `conflict`, `released`, `carried`, `rejected`, `withdrawn` or `reached`.
+- **class `StatusEntry`** *(bases: StrictModel)* - One decision about one result: who made it, why, the runs whose results it was given (`rests_on`) and the digests of what the decider was shown (`seen`).
+  - fields: `item`, `run_id`, `state`, `action`, `reason`, `decided_by`, `rests_on`, `seen`, `checks`
+- **class `ItemStatus`** *(bases: StrictModel)* - The newest entry about one run and the event that holds it.
+  - fields: `entry`, `event_id`, `recorded_in`, `sequence`, `at`
+  - `ItemStatus.tainted(self) -> bool` *(property)* - Whether the run was withdrawn or rejected, or rests on something that was and has not been checked again since.
+  - `ItemStatus.label(self) -> str` *(property)* - `withdrawn` or `unverified` for a tainted run, otherwise its state.
+- `status_entry(event: TelemetryEvent) -> StatusEntry` - Reads the entry out of a `status.recorded` event.
+- **class `StatusBoard`** - The current status of any run, read from every status record in one telemetry store. It reads only what is new since the last question.
+  - `StatusBoard.__init__(self, telemetry: TelemetryStore) -> None` - Keeps the store to read.
+  - `StatusBoard.of_run(self, run_id: str) -> ItemStatus | None` - The newest status of a run, or None when no record mentions it.
+  - `StatusBoard.tainted(self, record: str) -> dict[str, ItemStatus]` - The runs one status record left withdrawn or unverified.
+  - `StatusBoard.withdrawn(self, run_id: str) -> str | None` - Why what a run produced must not be used now, or None when nothing says so.
+  - `StatusBoard._refresh(self) -> None` - Reads the entries added since the last call.
+  - `StatusBoard._keep(self, record: str, event: TelemetryEvent) -> None` - Makes an entry the newest one about its run.
+- `status_problems(events: list[TelemetryEvent]) -> list[str]` - What does not fit in one status record: an unreadable entry, a release of something that was not undecided, or a count or final state that differs from what the closing entry says.
 
 ---
 

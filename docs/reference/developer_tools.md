@@ -4,7 +4,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 | File | Lines | Role |
 |---|---:|---|
-| [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 108 | public surface of the developer utilities |
+| [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 350 | public surface of the developer utilities |
 | [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 200 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -27,12 +27,13 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/trail.py`](#developer_toolstrailpy---read-trail-traces-judge-spans-with-a-model-and-score-the-judgements) | 355 | read TRAIL traces, judge spans with a model and score the judgements |
 | [`developer_tools/typed_values.py`](#developer_toolstyped_valuespy---read-values-as-typed-normalised-values-and-say-whether-a-number-follows-from-the-given-ones) | 323 | read values as typed, normalised values and say whether a number follows from the given ones |
 | [`developer_tools/validate.py`](#developer_toolsvalidatepy---contract-file-validation) | 97 | contract-file validation |
+| [`developer_tools/redo_report.py`](#developer_toolsredo_reportpy---find-where-a-wrong-text-came-from-for-a-live-team) | 43 | find where a wrong text came from, for a live team |
 
 ---
 
 ### `developer_tools/__init__.py` - public surface of the developer utilities
 
-*196 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
+*350 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
 
 **Role in the workflow.** Re-exports the catalogue, validation, inspection, diagnosis, attribution, evidence verification and quality functions and report types.
 
@@ -1246,6 +1247,22 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_report_summary(ok: bool, intact: bool, problems: list[TraceProblem], deliverables: list[DeliverableTrace], runs: int) -> str` - One sentence stating whether the runs are traceable and, when not, which conditions failed.
   - `_Walker._shown(self, run: str, turn: int | None) -> frozenset[str] | None` - The tool calls whose results the request of a model turn showed, read once per run through `shown_by_turn` and cached; None when the turn is unknown or the run's model turns were not recorded.
 - `shown_by_turn(run_root: Path, run_id: str) -> dict[int, frozenset[str]] | None` - For each recorded model turn of a run, the tool calls whose results its request showed; None when the run's model turns were not recorded or a request body is gone.
+
+---
+
+### `developer_tools/redo_report.py` - find where a wrong text came from, for a live team
+
+*43 lines · depends on: `developer_tools/attribute_lineage.py` · used by: the caller of `run_team` · not re-exported at the package root*
+
+**Role in the workflow.** Step between a rejected result and its redo. The starter package does not import it; the caller passes `runs_behind` in.
+
+**Contents**
+
+- `runs_behind(run_root: Path, workspace: Path) -> Callable[[str, tuple[str, ...]], list[str]]` - Returns a function from a run and the wrong text it gave to the runs that text came through, as the lineage part of the root-cause report traces it: over files, tool results and the answers of other agents. Pass it to `run_team` as `behind`.
+  - `runs_behind.behind(run_id: str, wrong_text: tuple[str, ...]) -> list[str]` - The runs behind one run, or none when it received nothing with the text in it.
+  - `runs_behind.behind.holds(text: str) -> bool` - Whether a text contains one of the wrong texts, whatever the case and spacing.
+  - `runs_behind.behind.wrong_file(path: str, content: bytes) -> bool` - The same for a file version.
+  - `runs_behind.behind.wrong_result(tool: str, arguments: dict[str, Any], result: dict[str, Any]) -> bool` - The same for a tool result.
 
 ---
 

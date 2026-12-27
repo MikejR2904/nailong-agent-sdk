@@ -270,19 +270,51 @@ Suggested: a team - 2 roles are involved (explorer, worker); pricing and securit
   - `task_check = "python check.py"` runs your command. It gets the original request, the task, the
     earlier results and the answer as JSON on its input. Exit 0 accepts, 1 rejects (what it printed is
     the reason) and anything else means it could not decide. It may instead print one last line of
-    JSON with `verdict`, `reason` and `wrong_inputs`. Only your own settings may set it.
+    JSON with `verdict`, `reason`, `wrong_inputs` and `wrong_text`. Only your own settings may set it.
+    The input also has `unmentioned_results`: tool results the worker saw and its answer leaves out,
+    failed calls and warnings first.
   - `task_review = true` asks a second, read-only agent that sees the same things and your files. It
     costs at least one more model call for each attempt at a task. With both set, it is asked only
-    when the command cannot decide.
+    when the command cannot decide. Set `task_review_model` to have another model review: the workers'
+    own model tends to miss its own mistakes, and the end of a run names the answers only it checked.
   - A rejected answer is tried again. If an earlier task's result is what was wrong, that task is
-    redone together with only the tasks its result reached; the rest keep going.
+    redone together with only the tasks its result reached; the rest keep going. When the check quotes
+    the wrong text (`wrong_text`), the redo starts at the earliest task that already gave it, if the
+    check rejects that task too. If it does not, you are told which task to look at.
   - While an answer is undecided, tasks that rely on it may edit files (`/rewind` undoes that) and run
     read-only commands, but not other commands, MCP tools or anything else that cannot be undone.
     List commands you consider safe in `task_safe_commands`.
   - While the team runs, type `/reject TASK WHY` to take back a result or `/accept TASK` to accept an
     undecided one.
-  - What a stopped task already changed is not undone, and a task's own commands run before its answer
-    is checked. Without a check, the end of a run names the answers accepted on the worker's own word.
+  - A task's own commands run before its answer is checked. Without a check, the end of a run names
+    the answers accepted on the worker's own word.
+- **Separate files for each attempt (on by default).** Every attempt works in its own temporary copy
+  of the project, and its files are added to the project once the answer is accepted:
+  - A rejected or failed attempt leaves the project as it was. If a task is taken back later, its
+    files are put back, except any that changed again since; those are named.
+  - Two tasks that changed different lines of one file have their edits joined, and the check looks at
+    the joined file before it goes in. Edits to the same lines are a conflict: the first stays, the
+    second is reported and tried again. A file that only you changed meanwhile is a conflict too.
+  - The files of an answer that is still undecided at the end stay out until you say yes. If you say
+    no, `/plan resume` runs that task again. `/rewind` undoes what a team added.
+  - The copy is not a sandbox. A full path, a network call, a folder added with `--add-dir` and an MCP
+    tool still act on the real thing. A tool call that names the project by its full path is refused,
+    and project files that change while a task runs are named at the end, but neither stops a program
+    that works out the path by itself. For a real boundary around commands use `sandbox = "docker"`.
+  - A task can read the git history in its copy, except inside Docker. Commits it makes there are not
+    kept, only its files.
+  - `.venv`, `venv` and `node_modules` are shared with the project. Add other large folders that tasks
+    only read, such as data, in `task_shared_folders`; what a task writes there is not undone.
+  - A project of more than 10,000 files or 200 MB is not copied; you are told, and the tasks edit it
+    directly. Change the limits with `task_copy_files` and `task_copy_mb`. `task_files = "shared"`
+    always edits directly.
+- **A signed status for every result.** Each verdict, release and withdrawal is recorded in a run of
+  its own (`team-...`) that `/verify runs` checks, so a changed or missing verdict is found. On
+  `/plan resume`, the verdict comes from that record and not from the plan's journal. When a result is
+  withdrawn, the findings and wiki pages its task wrote read as withdrawn, and what rests on them as
+  unverified, until they are checked again. Only you can accept such a finding again:
+  `/discoveries accept ID`. If earlier turns of your conversation used it, you are told which, and the
+  agent is told with each message not to rely on them, also after `/compact`.
 - **Plans survive the process.** Every team run is journaled under `.nailong/tasks/`: the plan, each
   attempt, each committed result. If the process is killed, the next session says
   `1 unfinished plan(s)`; `/plan list` shows them, `/plan show ID` the tasks, `/plan resume [ID]`
@@ -606,8 +638,13 @@ permission_mode = "default"
 max_steps = 30                      # model steps per turn; at the limit you are asked whether to keep going
 task_attempts = 2                   # tries per /plan team task before it is escalated to you (1 to 5)
 team_parallel = 1                   # /plan tasks run at once (1 to 4); edits are claimed per file
+task_files = "separate"             # each /plan attempt edits a copy; "shared" edits the project
 task_check = ""                     # command that judges each /plan task's answer (your settings only)
 task_review = false                 # ask a second, read-only agent to judge each answer
+task_review_model = ""              # the model that reviews; empty means the workers' own
+task_copy_files = 10000             # larger projects are edited directly
+task_copy_mb = 200
+task_shared_folders = []            # top-level folders shared with every copy (your settings only)
 task_safe_commands = []             # e.g. ["pytest*"]: may run while an earlier answer is undecided
 context_tokens = 48000              # how much of the conversation the model is shown each step
 tool_result_chars = 12000           # how much of each tool result it sees in full

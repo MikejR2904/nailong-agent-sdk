@@ -7,15 +7,18 @@ read-only agent. With both, the agent is asked only when the command cannot deci
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 from nailong_agent_sdk.starter import (
     Agent,
     HeldCall,
+    ModelSetup,
     ReviewReply,
     TaskCheck,
     TaskReview,
     TaskVerdict,
+    checked_by,
     dev_tools,
     irreversible,
     review_with,
@@ -54,12 +57,19 @@ def held(config: CliConfig, call: HeldCall) -> bool:
 
 def task_check(state: ReplState) -> TaskCheck | None:
     config = state.config
-    asked = review_with(lambda: _Reviewer(state)) if config.task_review else None
+
+    async def ask(review: TaskReview) -> TaskVerdict:
+        directory = review.directory or config.project
+        return await review_with(lambda: _Reviewer(state, directory))(review)
+
+    asked = ask if config.task_review else None
     if not config.task_check:
         return asked
 
+    command = checked_by("program", lambda item: _command(config, item), name="task_check")
+
     async def check(review: TaskReview) -> TaskVerdict:
-        verdict = await _command(config, review)
+        verdict = await command(review)
         if verdict.verdict == "unknown" and asked is not None:
             return await asked(review)
         return verdict
@@ -67,16 +77,25 @@ def task_check(state: ReplState) -> TaskCheck | None:
     return check
 
 
+def review_setup(state: ReplState) -> ModelSetup:
+    """The model that reviews: task_review_model when it is set, or else the workers' own."""
+
+    name = state.config.task_review_model
+    if name and state.parts.model_for is not None:
+        return state.parts.model_for(name)
+    return state.setup
+
+
 class _Reviewer:
-    def __init__(self, state: ReplState) -> None:
+    def __init__(self, state: ReplState, directory: Path) -> None:
         self._state = state
         parts, config = state.parts, state.config
         parts.spending.check()
         self._agent = Agent(
-            model=state.setup,
+            model=review_setup(state),
             instructions=REVIEWER,
             tools=dev_tools(
-                config.project,
+                directory,
                 allow_writes=False,
                 allow_commands=False,
                 protected=PROTECTED,
@@ -99,6 +118,14 @@ class _Reviewer:
         self._state.parts.spending.add(answer)
         return answer
 
+    @property
+    def services(self) -> Any:
+        return self._agent.services
+
+    @property
+    def model_names(self) -> tuple[str, ...]:
+        return self._agent.model_names
+
     def close(self) -> None:
         self._agent.close()
 
@@ -113,10 +140,15 @@ async def _command(config: CliConfig, review: TaskReview) -> TaskVerdict:
         "answer": review.text,
         "run_id": review.run_id,
         "attempt": review.attempt,
+        "directory": str(review.directory or config.project),
+        "unmentioned_results": [item.payload() for item in review.unmentioned],
+        "unmentioned_results_not_shown": review.unmentioned_omitted,
+        "joined_files": list(review.combined),
+        "suspected": review.suspected,
     }
     record = await run_hook_command(
         config.task_check,
-        config.project,
+        review.directory or config.project,
         hook_environment(config.hook_env),
         config.timeout_seconds,
         json.dumps(payload),
@@ -127,7 +159,8 @@ async def _command(config: CliConfig, review: TaskReview) -> TaskVerdict:
     said = _reply(output)
     if said is not None:
         blames = tuple(said.wrong_inputs) if said.verdict == "rejected" else ()
-        return TaskVerdict(said.verdict, said.reason, blames)
+        wrong = tuple(said.wrong_text) if said.verdict == "rejected" else ()
+        return TaskVerdict(said.verdict, said.reason, blames, wrong)
     detail = output[-MAX_REASON_CHARS:] or "it printed nothing"
     if record.return_code == 0:
         return TaskVerdict("accepted")

@@ -4,8 +4,8 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 | File | Lines | Role |
 |---|---:|---|
-| [`starter/__init__.py`](#starter__init__py---the-short-path-public-names-of-the-starter-layer) | 53 | the short path: public names of the starter layer |
-| [`starter/agent.py`](#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 542 | one object that builds the definition, runtime and task, runs them and reports plainly |
+| [`starter/__init__.py`](#starter__init__py---the-short-path-public-names-of-the-starter-layer) | 120 | the short path: public names of the starter layer |
+| [`starter/agent.py`](#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 562 | one object that builds the definition, runtime and task, runs them and reports plainly |
 | [`starter/cancel.py`](#startercancelpy---a-flag-a-caller-sets-to-stop-a-run-between-steps) | 16 | a flag a caller sets to stop a run between steps |
 | [`starter/checks.py`](#startercheckspy---output-checks-as-plain-functions-accept-an-answer-only-when-something-else-agrees) | 40 | output checks as plain functions: accept an answer only when something else agrees |
 | [`starter/chain_log.py`](#starterchain_logpy---an-append-only-jsonl-file-whose-records-are-chained-by-hash) | 79 | an append-only JSONL file whose records are chained by hash |
@@ -14,22 +14,30 @@ A wrapper over the existing parts for a caller who wants a working agent without
 | [`starter/forge_execution.py`](#starterforge_executionpy---run-a-forged-tools-source-in-a-disposable-subprocess-and-read-back-its-json-result) | 131 | run a forged tool's source in a disposable subprocess and read back its JSON result |
 | [`starter/forge_report.py`](#starterforge_reportpy---what-a-proposed-tools-source-reaches-for-as-a-note-for-the-reviewer) | 54 | what a proposed tool's source reaches for, as a note for the reviewer |
 | [`starter/forge_runner.py`](#starterforge_runnerpy---standalone-script-a-forged-tool-runs-under) | 29 | standalone script a forged tool runs under |
-| [`starter/handoffs.py`](#starterhandoffspy---record-which-run-handed-work-to-an-agent-run-and-what-came-back) | 119 | record which run handed work to an agent run, and what came back |
+| [`starter/handoffs.py`](#starterhandoffspy---record-which-run-handed-work-to-an-agent-run-and-what-came-back) | 150 | record which run handed work to an agent run, and what came back |
 | [`starter/holds.py`](#starterholdspy---hold-back-calls-that-cannot-be-undone-while-the-work-behind-them-is-not-verified) | 51 | hold back calls that cannot be undone while the work behind them is not verified |
 | [`starter/hooks.py`](#starterhookspy---tool-hooks-as-plain-functions-look-at-a-call-before-it-runs-or-at-its-result-after) | 79 | tool hooks as plain functions: look at a call before it runs, or at its result after |
 | [`starter/images.py`](#starterimagespy---pictures-to-show-the-model-a-file-becomes-a-size-checked-base64-attachment) | 47 | pictures to show the model: a file becomes a size-checked, base64 attachment |
 | [`starter/mcp_tools.py`](#startermcp_toolspy---tools-from-external-mcp-servers-offered-to-an-agent-like-any-other-tool) | 96 | tools from external MCP servers, offered to an agent like any other tool |
 | [`starter/notebook_tools.py`](#starternotebook_toolspy---edit-a-cell-of-a-jupyter-notebook-anywhere-in-a-project-without-running-it) | 60 | edit a cell of a Jupyter notebook anywhere in a project, without running it |
-| [`starter/planner.py`](#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 627 | turn a plain request into a validated plan, then run it as one agent or as a team |
+| [`starter/planner.py`](#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 609 | turn a plain request into a validated plan, then run it as one agent or as a team |
 | [`starter/session_store.py`](#startersession_storepy---a-sessions-turns-on-disk-as-a-hash-chain) | 118 | a session's turns on disk as a hash chain |
-| [`starter/sessions.py`](#startersessionspy---sessions-continue-a-conversation-across-runs-and-processes-or-fork-it) | 146 | sessions: continue a conversation across runs and processes, or fork it |
+| [`starter/sessions.py`](#startersessionspy---sessions-continue-a-conversation-across-runs-and-processes-or-fork-it) | 174 | sessions: continue a conversation across runs and processes, or fork it |
 | [`starter/skills.py`](#starterskillspy---skills-as-files-a-markdown-file-becomes-task-context-the-model-is-given) | 23 | skills as files: a markdown file becomes task context the model is given |
 | [`starter/core_tools.py`](#startercore_toolspy---the-sdks-governed-file-tools-offered-to-an-agent-with-one-call) | 51 | the SDK's governed file tools, offered to an agent with one call |
 | [`starter/models.py`](#startermodelspy---name-a-model-once-the-adapter-and-the-binding-the-agent-definition-needs) | 92 | name a model once: the adapter and the binding the agent definition needs |
-| [`starter/team_run.py`](#starterteam_runpy---run-the-tasks-of-a-plan-check-each-result-and-contain-one-found-wrong-late) | 490 | run the tasks of a plan, check each result and contain one found wrong late |
+| [`starter/team_run.py`](#starterteam_runpy---run-the-tasks-of-a-plan-check-each-result-and-contain-one-found-wrong-late) | 718 | run the tasks of a plan, check each result and contain one found wrong late |
 | [`starter/toolbox.py`](#startertoolboxpy---everything-an-agent-may-call-behind-one-executor-that-runs-only-what-was-handed-to-it) | 129 | everything an agent may call, behind one executor that runs only what was handed to it |
-| [`starter/task_checks.py`](#startertask_checkspy---judge-the-result-of-one-task-of-a-plan-before-any-other-task-uses-it) | 141 | judge the result of one task of a plan before any other task uses it |
+| [`starter/task_checks.py`](#startertask_checkspy---judge-the-result-of-one-task-of-a-plan-before-any-other-task-uses-it) | 256 | judge the result of one task of a plan before any other task uses it |
 | [`starter/tools.py`](#startertoolspy---turn-a-plain-python-function-into-a-tool-the-sdk-can-declare-validate-and-run) | 110 | turn a plain Python function into a tool the SDK can declare, validate and run |
+| [`starter/status_record.py`](#starterstatus_recordpy---write-every-verdict-release-and-withdrawal-of-a-team-as-a-signed-event) | 165 | write every verdict, release and withdrawal of a team as a signed event |
+| [`starter/task_files.py`](#startertask_filespy---give-each-attempt-its-own-copy-of-the-project-and-merge-it-once-accepted) | 537 | give each attempt its own copy of the project and merge it once accepted |
+| [`starter/team_ledger.py`](#starterteam_ledgerpy---keep-one-status-per-result-and-apply-it-to-the-record-and-the-files) | 333 | keep one status per result and apply it to the record and the files |
+| [`starter/check_basis.py`](#startercheck_basispy---say-what-a-check-rests-on-and-how-independent-it-is) | 91 | say what a check rests on and how independent it is |
+| [`starter/copy_git.py`](#startercopy_gitpy---git-history-in-a-copy-and-joining-two-edits) | 67 | git history in a copy, and joining two edits |
+| [`starter/redo_origin.py`](#starterredo_originpy---suggest-which-earlier-task-a-mistake-came-from) | 85 | suggest which earlier task a mistake came from |
+| [`starter/team_checks.py`](#starterteam_checkspy---ask-the-check-about-results-and-about-suspects) | 140 | ask the check about results and about suspects |
+| [`starter/unmentioned.py`](#starterunmentionedpy---find-tool-results-an-answer-leaves-out) | 158 | find tool results an answer leaves out |
 
 ---
 
@@ -47,7 +55,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/agent.py` - one object that builds the definition, runtime and task, runs them and reports plainly
 
-*397 lines · depends on: `agent/base_agent/types.py`, `agent/cost_model.py`, `agent/evidence_profile/__init__.py`, `agent/model.py`, `agent/runtime.py`, `agent/verification.py`, `foundations/contracts.py`, `memory/context_projection.py`, `memory/episode_store.py`, `starter/checks.py`, `starter/hooks.py`, `starter/models.py`, `starter/session_store.py`, `starter/sessions.py`, `starter/toolbox.py`, `starter/tools.py` · used by: `starter/__init__.py`, `starter/sessions.py` · not re-exported at the package root*
+*562 lines · depends on: `agent/base_agent/types.py`, `agent/cost_model.py`, `agent/evidence_profile/__init__.py`, `agent/model.py`, `agent/runtime.py`, `agent/verification.py`, `foundations/contracts.py`, `memory/context_projection.py`, `memory/episode_store.py`, `starter/checks.py`, `starter/hooks.py`, `starter/models.py`, `starter/session_store.py`, `starter/sessions.py`, `starter/toolbox.py`, `starter/tools.py` · used by: `starter/__init__.py`, `starter/sessions.py` · not re-exported at the package root*
 
 **Role in the workflow.** `Agent` is the wrapper over `AgentDefinition`, `AgentRuntimeServices`, `ScopedAgentTask` and `BaseAgent`. Its constructor takes a `ModelSetup`, instructions and the tools the caller hands over, and builds the definition once (default output: an object with `status` `"complete"` and a string `answer`; or a JSON Schema dict; or a pydantic class). Each `run` makes a fresh task id and a fresh `BaseAgent`, so one `Agent` can serve concurrent runs. The result is an `Answer`: `ok`, `text`, `output`, `reason`, `steps`, and the full `AgentResult` in `result`.
 
@@ -81,6 +89,8 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Agent.__exit__(self, *exception: object) -> None` - Calls `close`; an exception from the block still propagates.
   - `Agent._execute(self, prompt: str, input: dict[str, Any] | None, criteria: Sequence[str], skills: Sequence[SkillContext], session: str | None, resume_from: Answer | None, cancellation: CancellationToken | None, listener: ModelStreamListener | None) -> Answer` - Builds the task (skills from the agent and the call; `session` becomes the project id so project state accumulates; `resume_from` adds the earlier answer as `previous_answer` and reuses its session), creates a fresh `BaseAgent` with the hooks, gate, watchdog, memory and price settings, runs it, and reads the cost ledger.
   - `Agent._answer(self, result: AgentResult, session: str, cost: dict[str, Any] | None) -> Answer` - Turns an `AgentResult` into an `Answer`; with a pydantic output class, validates the output and turns a validation error into a failed answer that names the class and the error.
+  - `Agent._followed_memory(self) -> InMemoryEpisodeStore` - Builds the agent's episode memory and connects it to `StatusBoard.withdrawn`, so a withdrawal hides what came from that run on the next turn.
+  - `Agent.model_names(self) -> tuple[str, ...]` *(property)* - The models that may answer for this agent: its own, then its fallbacks.
 - `_model_for(model: ModelSetup, fallbacks: Sequence[ModelSetup]) -> AgentModel` - The primary adapter alone, or a `FailoverAgentModel` over the primary and the fallbacks with one binding each, primary first.
 - `_output_schema(output: dict[str, Any] | type[BaseModel] | None) -> dict[str, Any]` - The default answer schema, a pydantic class's JSON Schema, or the dict as given.
 - `_gates_for(check: OutputCheck | None) -> VerificationGateRegistry | None` - A verification-gate registry holding the caller's output check under one id, or none when there is no check.
@@ -257,7 +267,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/handoffs.py` - record which run handed work to an agent run, and what came back
 
-*119 lines · depends on: `foundations/hashing.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `starter/tools.py` · used by: `starter/agent.py`, `starter/team_run.py` · not re-exported at the package root*
+*150 lines · depends on: `foundations/hashing.py`, `observability/telemetry_models.py`, `observability/telemetry_store.py`, `starter/tools.py` · used by: `starter/agent.py`, `starter/team_run.py` · not re-exported at the package root*
 
 **Role in the workflow.** When an agent's tool call starts another agent, or a plan hands a task the answers of earlier tasks, the receiving run writes `agent.handoff-received` into its own hash-chained event stream at the start and `agent.handoff-returned` at the end. They name the sending agent, run and call and hold digests of the message, of each earlier answer and of the result. A run a person starts directly writes neither. `developer_tools/agent_handoffs.py` compares them with the sender's own record.
 
@@ -271,6 +281,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `HandoffRecord.linked(self) -> bool` *(property)* - Whether an agent's call or an earlier answer started the run.
   - `HandoffRecord.finish(self, status: str, answer: str) -> None` - Writes the returned event with the outcome and the answer's digest.
   - `HandoffRecord._emit(self, event_type: str, status: str, payload: dict[str, Any]) -> None` - Writes one event with the sender's fields.
+- `when_run_starts(watcher: Callable[[str], None]) -> Iterator[None]` - Tell `watcher` the id of the next agent run started inside this block, as it begins. Runs that run starts in turn are not reported.
 
 ### `starter/images.py` - pictures to show the model: a file becomes a size-checked, base64 attachment
 
@@ -386,7 +397,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `PlanProposal.summary(self) -> str` - The plan as text for a person: the rationale, each task with its role and what it waits for, and the suggestion with its reasons.
   - `PlanProposal.solo_prompt(self) -> str` - The request followed by every task as a numbered step in dependency order, for one agent to work through.
   - `PlanProposal.run_solo(self, factory: SoloFactory, *, close: bool=True) -> Answer *(async)*` - Runs the steps in one agent built by the caller's factory from all the roles, and closes it.
-  - `PlanProposal.run_team(self, factory: WorkerFactory, *, max_parallel: int=DEFAULT_PARALLEL, on_task: TaskEvent | None=None, close: bool=True, completed: Mapping[str, str | TaskOutcome] | None=None, attempts: int=1, notes: Mapping[str, str] | None=None, should_retry: Callable[[PlannedTask], bool] | None=None, check: TaskCheck | None=None, hold: HoldRule=irreversible, redos: int=1, reached: Reached | None=None, control: TeamControl | None=None) -> TeamResult` *(async)* - Runs the tasks as a team through `starter/team_run.py`. `check` judges each result, `hold` says which calls wait for a verified one, `redos` bounds withdrawals, `reached` adds links through files and `control` is the host's handle. Results in `completed` are replayed, `notes` go into a task's first prompt and `should_retry` can stop retries.
+  - `PlanProposal.run_team(self, factory: WorkerFactory, *, max_parallel: int=DEFAULT_PARALLEL, on_task: TaskEvent | None=None, close: bool=True, completed: Mapping[str, str | TaskOutcome] | None=None, attempts: int=1, notes: Mapping[str, str] | None=None, should_retry: Callable[[PlannedTask], bool] | None=None, check: TaskCheck | None=None, hold: HoldRule=irreversible, redos: int=1, reached: Reached | None=None, control: TeamControl | None=None, record: StatusRecord | None=None, files: TaskFiles | None=None, behind: Behind | None=None) -> TeamResult` *(async)* - Runs the tasks as a team through `starter/team_run.py`. `check` judges each result, `hold` says which calls wait for a verified one, `redos` bounds withdrawals, `reached` adds links through files and `control` is the host's handle. Results in `completed` are replayed, `notes` go into a task's first prompt and `should_retry` can stop retries.
   - `PlanProposal.worker_prompt(self, task: PlannedTask, outcomes: Mapping[str, TaskOutcome]) -> str` - A task's prompt: the original request, its instructions, when it is done and the earlier results, an unverified one labelled as such.
   - `PlanProposal.final_text(self, outcomes: Mapping[str, TaskOutcome]) -> str` - The answer of the final task, or each final task's answer under its name when there are several.
 - `_labelled(name: str, outcome: TaskOutcome) -> str` - One earlier result as a prompt section, marked when its check could not decide.
@@ -516,7 +527,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/team_run.py` - run the tasks of a plan, check each result and contain one found wrong late
 
-*490 lines · depends on: `starter/agent.py`, `starter/cancel.py`, `starter/handoffs.py`, `starter/holds.py`, `starter/task_checks.py` · used by: `starter/__init__.py`, `starter/planner.py` · not re-exported at the package root*
+*718 lines · depends on: `starter/agent.py`, `starter/cancel.py`, `starter/handoffs.py`, `starter/holds.py`, `starter/task_checks.py` · used by: `starter/__init__.py`, `starter/planner.py` · not re-exported at the package root*
 
 **Role in the workflow.** The engine behind `PlanProposal.run_team`. A task starts as soon as everything it needs is done. A result the check rejects is tried again before any other task sees it. A result found wrong later, by the check of a task that used it or by the host through `TeamControl`, is withdrawn: every task it reached is stopped or has its result dropped, it is redone with the reason in its prompt, and those tasks run again. Other tasks keep running.
 
@@ -525,11 +536,11 @@ A wrapper over the existing parts for a caller who wants a working agent without
 **Contents**
 
 - **class `TaskOutcome`** - How a task ended: `completed`, `failed` or `skipped`, its text, reason and run id, whether a check accepted it, the verdict, and the calls that were held.
-  - fields: `status`, `text`, `reason`, `run_id`, `checked`, `verdict`, `held`
+  - fields: `status`, `text`, `reason`, `run_id`, `checked`, `verdict`, `held`, `support`, `combined`
 - **class `Containment`** - One withdrawn result: why, the tasks it reached, which were stopped while running, which started tasks were left alone, whether it was redone, and a note when file links could not be read.
-  - fields: `task`, `reason`, `reached`, `stopped`, `kept`, `redone`, `note`
+  - fields: `task`, `reason`, `reached`, `stopped`, `kept`, `redone`, `note`, `left`
 - **class `TeamResult`** - Whether every task completed, the final text, the outcomes, the order tasks started and the containments.
-  - fields: `ok`, `text`, `outcomes`, `order`, `containments`
+  - fields: `ok`, `text`, `outcomes`, `order`, `containments`, `unmerged`, `suggestions`, `changed_directly`
   - `TeamResult.unchecked(self) -> tuple[str, ...]` *(property)* - The completed tasks no check accepted.
   - `TeamResult.unverified(self) -> tuple[str, ...]` *(property)* - The completed tasks whose check could not decide.
 - **class `TeamControl`** - The host's handle on a running team; its methods may be called from any thread.
@@ -542,14 +553,15 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `TeamControl.bind(self, run: TeamRun) -> None` - Ties the handle to a run and its event loop.
   - `TeamControl.release(self) -> None` - Ends that tie when the run is over.
   - `TeamControl._send(self, task_id: str, action: Callable[[TeamRun], None]) -> None` - Passes a change to the run's own thread; an unknown task or no running team raises `ValueError`.
+  - `TeamControl.settle(self, task_id: str) -> dict[str, str]` - Accepts an undecided result after the team ended and before its files and record are closed; returns the tasks whose files could not be added, with why.
 - **class `_Live`** - A running task: its cancel token, agent, future, run id and held calls.
   - fields: `token`, `agent`, `future`, `run_id`, `stopping`, `then`, `held`
 - **class `TeamOptions`** - The options of `run_team` in one object.
-  - fields: `max_parallel`, `on_task`, `close`, `attempts`, `should_retry`, `check`, `hold`, `redos`, `reached`
+  - fields: `max_parallel`, `on_task`, `close`, `attempts`, `should_retry`, `check`, `hold`, `redos`, `reached`, `record`, `files`, `behind`
 - **class `TeamRun`** - One run of a plan.
   - `TeamRun.__init__(self, proposal: PlanProposal, factory: WorkerFactory, options: TeamOptions, known: Mapping[str, str | TaskOutcome], notes: Mapping[str, str]) -> None` - Takes the proposal, factory, options, results already known and notes.
   - `TeamRun.run(self) -> TeamResult` *(async)* - Starts what is ready, waits for a change and repeats until nothing is left.
-  - `TeamRun.withdraw(self, task_id: str, reason: str) -> None` - Takes back a used result with everything it reached.
+  - `TeamRun.withdraw(self, task_id: str, reason: str, by: str=HOST) -> None` - Takes back a used result with everything it reached.
   - `TeamRun.accept(self, task_id: str) -> None` - Marks an undecided result as accepted.
   - `TeamRun._notify(self, event: str, task: PlannedTask, answer: Answer | None) -> None` - Tells `on_task`: `start`, `replayed`, `done`, `retry`, `failed`, `skipped`, `contained` or `stopped`.
   - `TeamRun._settled_order(self) -> list[str]` - The outcomes in the order the tasks first started.
@@ -565,10 +577,18 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `TeamRun._reach(self, task_id: str) -> tuple[set[str], str | None]` - Everything a result reached, and a note when only plan links could be followed.
   - `TeamRun._work(self, task: PlannedTask, live: _Live) -> None` *(async)* - One task with its attempts, checks and events.
   - `TeamRun._upstream(self, name: str) -> frozenset[str]` - Every task whose result fed a task, directly or not.
-  - `TeamRun._judged(self, task: PlannedTask, answer: Answer, attempt: int) -> TaskVerdict | None` *(async)* - The check's verdict, or None without a check.
-  - `TeamRun._attempt(self, task: PlannedTask, live: _Live, extra: str) -> tuple[Answer | None, str | None, bool]` *(async)* - Builds a worker and runs it once, with its sources named and its calls held when needed.
+  - `TeamRun._judged(self, task: PlannedTask, live: _Live, ended: _Ended, inputs: Mapping[str, str], attempt: int) -> tuple[TaskVerdict | None, tuple[str, ...]]` *(async)* - The check's verdict, or None without a check.
+  - `TeamRun._attempt(self, task: PlannedTask, live: _Live, extra: str) -> _Ended` *(async)* - Builds a worker and runs it once, with its sources named and its calls held when needed.
     - `TeamRun._attempt.started(run_id: str) -> None` - Keeps the id of the run as it begins.
   - `TeamRun._held(self, task: PlannedTask, live: _Live, call: HeldCall) -> str | None` - Why a call must wait for a verified result, or None.
+  - `TeamRun.settle(self, task_id: str) -> dict[str, str]` - Marks the result accepted and tells the ledger.
+  - `TeamRun._run_of(self, name: str) -> str | None` - The run id behind a task's current result.
+  - `TeamRun._after_withdrawal(self, left: tuple[str, ...]) -> str` - The note about files that were not put back.
+  - `TeamRun._carried(self, task: PlannedTask) -> bool` - Whether a kept result still stands, with the verdict the signed record has for it.
+  - `TeamRun._tried(self, task: PlannedTask, live: _Live, extra: str, number: int) -> tuple[Answer | None, str | None]` *(async)* - Runs one attempt and settles its result; returns the answer and why it cannot be used, if it cannot.
+  - `TeamRun._wrong_inputs(self, task: PlannedTask, live: _Live, verdict: TaskVerdict, reason: str) -> dict[str, str]` *(async)* - The earlier results to take back, with why: those the check blamed, or the earlier one the mistake came from when the check rejects that one too.
+- **class `_Ended`** - How one attempt ended, before its result is judged.
+  - fields: `answer`, `error`, `has_check`, `directory`, `work`
 
 ---
 
@@ -603,7 +623,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/task_checks.py` - judge the result of one task of a plan before any other task uses it
 
-*141 lines · depends on: `starter/agent.py` and `starter/planner.py` (types only) · used by: `starter/planner.py`, `starter/team_run.py` · not re-exported at the package root*
+*256 lines · depends on: `starter/agent.py` and `starter/planner.py` (types only) · used by: `starter/planner.py`, `starter/team_run.py` · not re-exported at the package root*
 
 **Role in the workflow.** `run_team(check=...)` calls the caller's check with a `TaskReview`. It returns True, False, None, a reason string, `(accepted, reason)` or a `TaskVerdict`. `review_with(factory)` makes a check from an agent the caller builds with `output=ReviewReply`; that reviewer always sees the original request and the inputs of the task, since a reviewer shown only the answer cannot see that the answer drifted from the request.
 
@@ -612,17 +632,229 @@ A wrapper over the existing parts for a caller who wants a working agent without
 **Contents**
 
 - **class `TaskReview`** - What a check is shown: the request, the task, the answer, the run id, the earlier results it was given and the attempt.
-  - fields: `request`, `task`, `text`, `run_id`, `inputs`, `attempt`
+  - fields: `request`, `task`, `text`, `run_id`, `inputs`, `attempt`, `directory`, `unmentioned`, `unmentioned_omitted`, `unmentioned_problem`, `combined`, `suspected`
 - **class `TaskVerdict`** - `accepted`, `rejected` or `unknown`, the reason, and in `blames` the earlier tasks whose results are the real problem.
-  - fields: `verdict`, `reason`, `blames`
-- `judge(check: TaskCheck, review: TaskReview, upstream: frozenset[str]) -> TaskVerdict` *(async)* - Calls a check, sync or async, and turns whatever it does into a verdict.
+  - fields: `verdict`, `reason`, `blames`, `wrong_text`, `basis`
+- `judge(check: TaskCheck, review: TaskReview, upstream: frozenset[str] | None) -> TaskVerdict` *(async)* - Calls a check, sync or async, and turns whatever it does into a verdict.
 - `_verdict(name: str, answer: Any) -> TaskVerdict` - Reads the accepted return forms; anything else is `unknown` with the type named.
 - **class `ReviewReply`** *(bases: BaseModel)* - The output a reviewing agent gives: verdict, reason and the names of wrong earlier results.
-  - fields: `verdict`, `reason`, `wrong_inputs`
+  - fields: `verdict`, `reason`, `wrong_inputs`, `wrong_text`
 - `review_with(factory: Callable[[], Agent]) -> TaskCheck` - A check that asks an agent the caller builds; a review that does not complete is `unknown`.
   - `review_with.review(item: TaskReview) -> TaskVerdict` *(async)* - Builds the reviewer, runs it once and closes it.
 - `_prompt(item: TaskReview) -> str` - The reviewer's instructions for one task.
 - `_material(item: TaskReview) -> dict[str, Any]` - The request, task, inputs and answer as the reviewer's input.
+- `checked_by(method: CheckMethod, check: TaskCheck, *, name: str | None=None) -> TaskCheck` - The same check, declared to rest on `method`: "program" for one that runs something, "human" for one that asks a person. A check that declares nothing counts as undeclared.
+  - `checked_by.declared(review: TaskReview) -> TaskVerdict` *(async)* - Asks the check and names its method.
+- `check_all(*checks: TaskCheck) -> TaskCheck` - One check made of several, asked in order: the first rejection decides, and the result is accepted only when every one accepts. The verdict rests on all that were asked.
+  - `check_all.all_checks(review: TaskReview) -> TaskVerdict` *(async)* - Asks the checks in order and joins what they rest on.
+- `_declared(check: TaskCheck, name: str) -> CheckBasis` - The basis of a check that says nothing about itself.
+- `_model_basis(agent: Any, answer: Any) -> CheckBasis` - The basis of an agent's review: its models, its run and the tools it used.
+
+---
+
+### `starter/status_record.py` - write every verdict, release and withdrawal of a team as a signed event
+
+*165 lines · depends on: `observability/item_status.py`, `agent/runtime.py` · used by: `starter/team_ledger.py`, `starter/team_run.py`, `starter/__init__.py` · not re-exported at the package root*
+
+**Role in the workflow.** The record is a run of its own beside the workers' runs, chained and checkpointed like them, so `verify_local_run` covers it. The closing entry holds the count and the final states, which is how a missing verdict is noticed.
+
+**Contents**
+
+- **class `StatusRecord`** - The signed record of one team, a run of its own named `team-…`. A record left open reads as a run with no end.
+  - `StatusRecord.__init__(self, services: AgentRuntimeServices, *, name: str | None=None) -> None` - Starts the record in the caller's runtime services.
+  - `StatusRecord.services(self) -> AgentRuntimeServices` *(property)* - The services the record is written to.
+  - `StatusRecord.__enter__(self) -> StatusRecord` - Returns the record.
+  - `StatusRecord.__exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None` - Closes it, with the error as the problem if there was one.
+  - `StatusRecord.note(self, item: str, run_id: str | None, state: ItemState, action: StatusAction, *, by: str, reason: str | None=None, rests_on: Mapping[str, str | None] | None=None, seen: Mapping[str, str] | None=None, checks: Sequence[CheckSupport]=()) -> None` - Writes one decision and signs a checkpoint. `seen` maps what the decider was shown to its text; only the digests are kept.
+  - `StatusRecord.files(self, action: str, item: str, run_id: str | None, changes: Sequence[Mapping[str, Any]], reason: str | None=None) -> None` - Writes what happened to the files of a result: merged, waiting, discarded, conflict, put back or not put back, with their digests.
+  - `StatusRecord.close(self, problem: str | None=None) -> None` - Writes the number of entries and the final state of each result, ends the run and signs the last checkpoint.
+  - `StatusRecord._emit(self, event_type: str, status: str, payload: dict[str, Any]) -> Any` - Appends one event to the record's own run.
+  - `StatusRecord._context(self) -> TelemetryContext` - The telemetry context of that run.
+  - `StatusRecord._checkpoint(self, *, final: bool=False) -> None` - Signs the head of the run where checkpoints are kept.
+  - `StatusRecord.suggested(self, found: OriginSuggestion, run_id: str | None) -> None` - Record a suggested start for a redo, whether or not the check agreed with it.
+
+---
+
+### `starter/task_files.py` - give each attempt its own copy of the project and merge it once accepted
+
+*537 lines · depends on: `foundations/atomic_io.py`, `foundations/hashing.py`, `tools/artifacts.py`, `starter/effects.py` · used by: `starter/team_ledger.py`, `starter/team_run.py`, `starter/__init__.py` · not re-exported at the package root*
+
+**Role in the workflow.** A rejected attempt leaves the project unchanged. Two accepted tasks that edit the same file are joined when they changed different lines, and the check is then shown the joined file; edits to the same lines are a conflict. The copy is not a sandbox: a full path, a network call or a shared folder is still reached, but project files that change while an attempt runs are named. With `git=True` the copy can read the project's history, and commits made in it are not kept.
+
+**Contents**
+
+- **class `FileChange`** - One file an attempt changed: its digest before and after, None where it did not exist, and its mode.
+  - fields: `path`, `before`, `after`, `mode`
+  - `FileChange.payload(self) -> dict[str, Any]` - The change as the status record stores it.
+- **class `MergeReport`** - The tasks whose files were added to the project, and why any other could not be.
+  - fields: `merged`, `conflicts`
+- **class `UndoReport`** - The files put back per task, and those left because they changed again since.
+  - fields: `restored`, `kept`
+- **class `_Copy`** - The folder of one attempt and the digests it began with.
+  - fields: `directory`, `base`, `stamps`, `project`
+- **class `_Kept`** - Changes kept aside, the tasks they were built on, and whether they are approved.
+  - fields: `changes`, `upstream`, `approved`
+- **class `TaskFiles`** - The separate copies of one team. The caller chooses the folders to leave out (`ignored`), the folders to share (`link`) and the size limits.
+  - `TaskFiles.__init__(self, project: Path, *, directory: Path | None=None, ignored: frozenset[str]=DEFAULT_IGNORED, link: Sequence[str]=(), max_files: int=MAX_COPIED_FILES, max_bytes: int=MAX_COPIED_BYTES, record_writes: Path | None=None, before_write: Callable[[str], None] | None=None, git: bool=False) -> None` - Makes the temporary folder. `before_write` is told each project file about to change; `record_writes` is where the agents' tools record file versions.
+  - `TaskFiles.problem(self) -> str | None` - Why the project cannot be copied, such as its size, or None.
+  - `TaskFiles.open(self, task: str, upstream: Iterable[str]=()) -> Path` - A fresh copy for one attempt, with the changes of the tasks before it that are not in the project yet.
+  - `TaskFiles.submit(self, task: str, upstream: Iterable[str]=()) -> tuple[FileChange, ...]` - Keeps aside what the attempt changed; the project is not touched.
+  - `TaskFiles.approve(self, task: str) -> MergeReport` - Adds a task's changes once those it was built on are in. Approving one task can let others that waited for it in too.
+  - `TaskFiles.drop(self, task: str) -> tuple[FileChange, ...]` - Forgets changes that were not merged.
+  - `TaskFiles.undo(self, tasks: Iterable[str]) -> UndoReport` - Puts back what the merged changes replaced, newest first. A file that has changed since is left alone and named.
+  - `TaskFiles.finish(self, task: str) -> None` - Deletes the copy of one task; what it did not submit is discarded.
+  - `TaskFiles.pending(self) -> dict[str, tuple[str, ...]]` - The changed files per task that are not in the project.
+  - `TaskFiles.close(self) -> str | None` - Deletes every copy; the path of what could not be deleted, or None.
+  - `TaskFiles._delete(self, directory: Path) -> None` - Removes the shared-folder links first, so deleting a copy never follows one into the project.
+  - `TaskFiles._listing(self, root: Path) -> dict[str, Path]` - The files to copy; raises ValueError when they pass the limits.
+  - `TaskFiles._changes(self, task: str) -> tuple[FileChange, ...]` - Compares a copy with the digests it began with and keeps the new contents.
+  - `TaskFiles._digest(self, relative: str) -> str | None` - The digest of a project file now, or None.
+  - `TaskFiles._conflict(self, changes: Sequence[FileChange]) -> str | None` - Names the files that changed in the project after the attempt began, and the task that changed them.
+  - `TaskFiles._apply(self, changes: Sequence[FileChange]) -> str | None` - Writes a set of changes, all or none: a failed write puts the earlier ones back.
+  - `TaskFiles._put(self, target: Path, digest: str | None, mode: int | None) -> None` - Writes the kept content for a digest, or deletes the file.
+  - `TaskFiles._settle(self, paths: Iterable[str]) -> None` - Makes the project's own content the newest recorded version of each path, keeping its writer, so an attempt's private writes never read as the project's.
+  - `TaskFiles.combine(self, task: str) -> tuple[str, ...]` - Join the submitted changes with what the project's files hold now, where both changed different lines. The changes then build on the project as it is. All files or none; the project is not touched.
+  - `TaskFiles.changed_directly(self, task: str) -> tuple[str, ...]` - The project files that changed since the task's copy was made and not by a merge. They may be the task's doing, through a full path, or anyone else's.
+  - `TaskFiles._keep(self, digest: str, data: bytes) -> None` - Stores a content under its digest.
+  - `TaskFiles._joined(self, change: FileChange, now: str | None) -> bytes | None` - Both edits of one file, or None when they touch the same lines or when the content they started from is not known.
+- `_write(target: Path, data: bytes | None, mode: int | None) -> None` - Replaces or deletes one file atomically.
+- `_link_directory(source: Path, target: Path) -> None` - Links a shared folder into a copy: a junction on Windows, a symlink elsewhere.
+- `_unlink_directory(target: Path) -> None` - Removes such a link without touching what it points at.
+- `_make_writable(action: Callable[..., Any], path: str, error: BaseException) -> None` - Git keeps its objects read-only, which stops Windows from deleting them.
+- `_stamp(path: Path) -> Stamp` - Size, modification time and file number, which tell an untouched file without reading it.
+
+---
+
+### `starter/team_ledger.py` - keep one status per result and apply it to the record and the files
+
+*333 lines · depends on: `starter/status_record.py`, `starter/task_files.py`, `starter/task_checks.py`, `observability/item_status.py` · used by: `starter/team_run.py` · not re-exported at the package root*
+
+**Role in the workflow.** `TeamRun` reports what happened to each attempt; the ledger records it, merges, keeps aside, discards or puts back its files, and marks what it reached.
+
+**Contents**
+
+- **class `Attempt`** - One attempt as the ledger needs it: its run, the runs it was given results of, and what was judged.
+  - fields: `task`, `run_id`, `rests_on`, `seen`, `checks`
+- **class `Carried`** - What the signed record says of a result kept from an earlier run; `usable` is false when it was withdrawn since.
+  - fields: `verdict`, `reason`, `usable`
+- **class `TeamLedger`** - Applies one rule to the record and the files together. With neither, it does nothing.
+  - `TeamLedger.__init__(self, record: StatusRecord | None, files: TaskFiles | None, reached: Callable[[str], Iterable[str]] | None, parents: Mapping[str, Sequence[str]]) -> None` - Takes the record, the files, the caller's `reached` lookup and which task needs which.
+  - `TeamLedger.separate(self) -> bool` *(property)* - Whether attempts work in separate copies.
+  - `TeamLedger.open(self, task: str) -> Path | None` *(async)* - Opens the copy of one attempt in a worker thread, or returns None.
+  - `TeamLedger.carried(self, attempt: Attempt, verdict: str | None, text: str) -> Carried` - Takes an earlier result as the signed record has it, not as the caller's notes do: a verdict the record does not hold, or holds for another text, is unknown.
+  - `TeamLedger.failed(self, attempt: Attempt, reason: str) -> None` - Discards the files of an attempt that gave no usable result and records it as unknown.
+  - `TeamLedger.rejected(self, attempt: Attempt, reason: str, by: str) -> None` - Discards the files, records the withdrawal and marks what the run reached.
+  - `TeamLedger.completed(self, attempt: Attempt, verdict: TaskVerdict | None, by: str) -> str | None` - Records a result that may be used and adds its files when they may be added; returns why it cannot stand after all, or None.
+  - `TeamLedger.released(self, task: str) -> dict[str, str]` - The host accepted an undecided result; returns the tasks whose files could not go in.
+  - `TeamLedger.withdrawn(self, task: str, runs: Mapping[str, str | None], reason: str, by: str) -> tuple[str, ...]` - Takes back a result and what the tasks it reached produced; returns the files left because they changed again.
+  - `TeamLedger.finish(self, task: str, run_id: str | None) -> None` - Deletes the copy of one task.
+  - `TeamLedger._upstream(self, task: str) -> frozenset[str]` - Every task a task depends on, directly or not.
+  - `TeamLedger._merge(self, task: str) -> dict[str, str]` - Approves the files of a task and records each merge and conflict.
+  - `TeamLedger._waiting(self, attempt: Attempt) -> None` - Records that the files of an undecided result are kept out.
+  - `TeamLedger._discard(self, attempt: Attempt, reason: str) -> None` - Records the changes of a refused attempt and drops them.
+  - `TeamLedger._reach(self, task: str, run_id: str | None, reason: str, known: Sequence[str]) -> None` - Marks as unknown the runs that are not tasks, such as helpers, that a withdrawn run is linked to.
+  - `TeamLedger._note(self, attempt: Attempt, state: ItemState, action: StatusAction, by: str, reason: str | None) -> None` - Writes one status entry, when there is a record.
+  - `TeamLedger._files_note(self, action: str, task: str, run_id: str | None, changes: Sequence[FileChange], reason: str | None) -> None` - Writes one files entry, when there is a record.
+  - `TeamLedger.note(self) -> str` *(property)* - What a worker is told about its copy.
+  - `TeamLedger.open_result(self, task: str) -> Path | None` *(async)* - A copy of the project as one completed task left it, to judge that task again.
+  - `TeamLedger.close_result(self, task: str) -> None` - Deletes that copy.
+  - `TeamLedger.submit(self, task: str) -> None` *(async)* - Keep aside what the attempt changed; raises when it cannot be collected.
+  - `TeamLedger.combine(self, task: str) -> tuple[str, ...]` - Join the task's edits, line by line, with those another task has added to the same files meanwhile, and name the files joined. A file that cannot be joined stays as it is and is reported as a conflict later. Nothing else runs between this and a merge right after it, so no edit can come in unseen.
+  - `TeamLedger.suggested(self, found: OriginSuggestion, run_id: str | None) -> None` - Record where a mistake seemed to begin and what the check then said.
+
+---
+
+### `starter/check_basis.py` - say what a check rests on and how independent it is
+
+*91 lines · used by: `starter/task_checks.py`, `starter/team_run.py`, `starter/team_ledger.py`, `starter/status_record.py` · not re-exported at the package root*
+
+**Role in the workflow.** Every accepted result carries this, so a check by the worker's own model does not read as independent support.
+
+**Contents**
+
+- **class `Independence`** *(bases: StrEnum)* - How a check differs from the worker, the furthest first.
+- **class `CheckBasis`** - What one check used: its method, the `models` that may have answered, its run and the tools it called. A model check with no tools judged from the text it was shown.
+  - fields: `method`, `name`, `models`, `run_id`, `tools`
+- **class `CheckSupport`** - One check and how it differs from the worker.
+  - fields: `basis`, `independence`
+  - `CheckSupport.payload(self) -> dict[str, Any]` - The support as the status record stores it.
+- `support_of(bases: Iterable[CheckBasis], worker_models: Sequence[str]) -> tuple[CheckSupport, ...]` - Places each check by comparing its models with the worker's.
+- `kinds_of_support(support: Iterable[CheckSupport]) -> tuple[Independence, ...]` - The different kinds of evidence that count as extra support, the furthest from the worker first. Two checks of one kind count once, and a check by the worker's own model not at all.
+- `model_names(agent: Any) -> tuple[str, ...]` - The models that may answer for an agent, its fallbacks included; empty when it says none.
+- `_independence(basis: CheckBasis, worker_models: Sequence[str]) -> Independence` - A shared model, fallbacks included, counts as the same model; an unnamed one as undeclared.
+
+---
+
+### `starter/copy_git.py` - git history in a copy, and joining two edits
+
+*67 lines · used by: `starter/task_files.py` · not re-exported at the package root*
+
+**Role in the workflow.** Lets a task read the project's history in its copy without being able to change the project's repository, and joins edits to different lines of one file.
+
+**Contents**
+
+- `add_history(git: str, project: Path, directory: Path, scratch: Path) -> bool` - Give a copy a repository of its own that borrows the project's objects. It has no remote, no hooks and no shared branch, so nothing done in it reaches the project. The copy works without one too, so a failure only leaves it out.
+- `join_edits(git: str, ours: Path, base: Path, theirs: Path) -> bytes | None` - Both edits of one text file, or None when they touch the same lines.
+- `_run(command: list[str], directory: Path) -> subprocess.CompletedProcess[bytes] | None` - Runs git with no prompts, a time limit and none of the caller's repository variables; None when it cannot run.
+
+---
+
+### `starter/redo_origin.py` - suggest which earlier task a mistake came from
+
+*85 lines · used by: `starter/team_checks.py`, `starter/team_run.py`, `starter/team_ledger.py`, `starter/status_record.py` · not re-exported at the package root*
+
+**Role in the workflow.** Follows the text a check quotes to the earliest task that already gave it. A suggestion alone never starts a redo.
+
+**Contents**
+
+- **class `OriginSuggestion`** - `task` is where the mistake seems to begin; `verdict` is what the check then said of it, with its own words in `said`.
+  - fields: `task`, `seen_in`, `reason`, `verdict`, `said`
+- `usable_quotes(quotes: Iterable[str], request: str) -> tuple[str, ...]` - The quotes worth following: long enough, and not simply words of the request.
+- `suggest_origin(seen_in: str, quotes: tuple[str, ...], order: Sequence[str], answers: Mapping[str, str], runs: Mapping[str, str | None], behind: Behind | None) -> OriginSuggestion | None` - The earliest task before `seen_in` the quoted text leads to. `order` lists the tasks `seen_in` depends on, the earliest first, and `runs` the run of each task.
+- `_plain(text: str) -> str` - One spelling of a text for comparing: single spaces, no case.
+- `_holds(plain: str, quote: str) -> bool` - Whether the text has the quote as whole words, so "10" is not found in "100".
+
+---
+
+### `starter/team_checks.py` - ask the check about results and about suspects
+
+*140 lines · depends on: `starter/task_checks.py`, `starter/redo_origin.py`, `starter/unmentioned.py` · used by: `starter/team_run.py` · not re-exported at the package root*
+
+**Role in the workflow.** Stands between the team runner and the caller's check.
+
+**Contents**
+
+- **class `Work`** - What a check needs to know of a finished attempt beside its answer.
+  - fields: `models`, `unmentioned`
+- **class `Earlier`** - A completed earlier task, as a check is asked about it again.
+  - fields: `task`, `text`, `run_id`, `inputs`
+- `work_of(agent: Any, answer: Any) -> Work` - The models behind an attempt and the results its answer leaves out. An agent that keeps no records, such as a stand-in of the caller, gives none.
+- **class `TaskJudge`** - Asks the caller's check about a result, and about where a rejected one went wrong.
+  - `TaskJudge.__init__(self, check: TaskCheck, request: str, behind: Behind | None) -> None` - Keeps the check, the request and `behind`.
+  - `TaskJudge.review(self, task: PlannedTask, text: str, run_id: str | None, inputs: Mapping[str, str], upstream: frozenset[str], *, attempt: int=1, directory: Path | None=None, work: Work | None=None, combined: tuple[str, ...]=(), suspected: str | None=None) -> TaskVerdict` *(async)* - Builds the `TaskReview` and asks the check.
+  - `TaskJudge.origin(self, task_id: str, run_id: str | None, verdict: TaskVerdict, order: Sequence[str], earlier: Mapping[str, Earlier], open_copy: Callable[[str], Awaitable[Path | None]]) -> OriginSuggestion | None` *(async)* - Look for an earlier start than the one the check blamed, and ask the check about it.
+
+---
+
+### `starter/unmentioned.py` - find tool results an answer leaves out
+
+*158 lines · depends on: `memory/context_projection.py` · used by: `starter/team_checks.py`, `starter/task_checks.py` · not re-exported at the package root*
+
+**Role in the workflow.** Points the check at evidence the worker saw and did not report.
+
+**Contents**
+
+- **class `UnmentionedResult`** - One result: `why` says the call failed, its text has a warning, or it was left out.
+  - fields: `tool`, `call_id`, `arguments`, `status`, `why`, `excerpt`
+  - `UnmentionedResult.payload(self) -> dict[str, str]` - The result as a check is shown it.
+- **class `Unmentioned`** - The results to show, and why any could not be read or did not fit.
+  - fields: `results`, `omitted`, `problem`
+- `unmentioned_results(journal: FileToolResultJournal, run_id: str, answer: str, *, limit: int=MAX_RESULTS, max_chars: int=MAX_EXCERPT_CHARS) -> Unmentioned` - The results of one run its answer leaves out: failed calls first, then results with a warning in them, then the rest, each newest first. Only the last of several equal calls counts, so a test that failed and later passed is not listed.
+- `tools_used(journal: FileToolResultJournal, run_id: str) -> tuple[str, ...]` - The tools a run got a result from, each once.
+- `_examine(call: dict[str, Any], result: dict[str, Any], said: set[str], max_chars: int) -> UnmentionedResult | None` - Decides whether one result is failed, has a warning, was left out, or is mentioned.
+- `_tokens(text: str) -> set[str]` - The particular words of a text: those with a digit, an underscore, a slash, a dot or a capital inside. Ordinary words say too little about which result is meant.
+- `_text(value: Any) -> str` - A tool output or its arguments as plain text.
+- `_cut(text: str, limit: int) -> str` - Shortens a text and says how much was left out.
 
 ---
 

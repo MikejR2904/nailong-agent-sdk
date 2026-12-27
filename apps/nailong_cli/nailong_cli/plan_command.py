@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 import threading
+from pathlib import Path
+from typing import Any
 
-from nailong_agent_sdk.developer_tools import runs_reached
+from nailong_agent_sdk.developer_tools import runs_behind
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.starter import (
     Answer,
@@ -14,17 +16,24 @@ from nailong_agent_sdk.starter import (
     PlannerError,
     PlanProposal,
     Role,
+    StatusRecord,
+    TaskFiles,
     TaskOutcome,
     TeamControl,
+    TeamResult,
+    kinds_of_support,
 )
 from nailong_agent_sdk.starter.planner import PlannedTask
 from nailong_agent_sdk.tools.supervisor import listening_to_command_output
 
+from .attempts import attempt_builder, close_attempt, task_files
 from .claims import current_owner
 from .config import CliConfig
 from .cost import BudgetReached
+from .doubts import linked_runs
 from .events import Span
 from .events import current as events_current
+from .factory import AgentBuilder
 from .keys import EscapeWatcher
 from .live_commands import handle_typed
 from .state import ReplState
@@ -36,6 +45,7 @@ EXPLORER = Role("explorer", "reads files, searches and fetches pages; changes no
 WORKER = Role(
     "worker", "does the work, including editing files and running commands", writable=True
 )
+MAX_NAMED = 10
 TEAM = "team"
 SINGLE = "single"
 
@@ -119,7 +129,10 @@ class _Tracked:
             else None
         )
         try:
-            with listening_to_command_output(self._state.parts.renderer.command_output):
+            with (
+                listening_to_command_output(self._state.parts.renderer.command_output),
+                self._state.builder.noting_what_it_was_given(self._agent),
+            ):
                 return await self._agent.run(prompt, cancellation=self._token)
         finally:
             if marker is not None:
@@ -129,6 +142,14 @@ class _Tracked:
                 self._state.parts.claims.release(self._task_id)
             self._state.live.remove(self._task_id)
             self._state.live.enqueue_first(self._agent.inbox.drain())
+
+    @property
+    def services(self) -> Any:
+        return self._agent.services
+
+    @property
+    def model_names(self) -> tuple[str, ...]:
+        return self._agent.model_names
 
     def cancel(self) -> None:
         self._token.cancel()
@@ -210,11 +231,21 @@ def _run_tasks(
         halted.set()
         state.live.cancel_all()
 
-    def build(role: Role, task: PlannedTask):
+    files, too_large = task_files(parts)
+    if too_large:
+        console.line(console.style(f"  Tasks edit the project directly: {too_large}", "yellow"))
+    builders: list[AgentBuilder] = []
+    record = StatusRecord(state.agent.services)
+
+    reached = linked_runs(config, parts.run_status)
+
+    def build(role: Role, task: PlannedTask, directory: Path | None = None):
         parts.repeat_guard.new_turn()
-        agent = state.builder.build(
-            state.setup, "explore" if not role.writable else parts.mode.value
-        )
+        builder = state.builder
+        if directory is not None:
+            builder = attempt_builder(parts, directory)
+            builders.append(builder)
+        agent = builder.build(state.setup, "explore" if not role.writable else parts.mode.value)
         token = CancelToken()
         if halted.is_set():
             token.cancel()
@@ -259,6 +290,13 @@ def _run_tasks(
                     f"  {task.id} withdrawn: {contained.reason}{again}{kept}; {after}", "yellow"
                 )
             )
+            if contained.left:
+                console.line(
+                    console.style(
+                        f"  Not put back, because they changed again: {', '.join(contained.left)}",
+                        "yellow",
+                    )
+                )
             if contained.note:
                 console.line(console.style(f"  {contained.note}", "yellow"))
             return
@@ -277,6 +315,7 @@ def _run_tasks(
                 verdict=outcome.verdict,
                 checked=outcome.checked,
                 reason=outcome.reason,
+                waiting=files is not None and task.id in files.pending(),
             )
             close_task(task.id, "completed")
             if outcome.verdict == "unknown":
@@ -316,13 +355,18 @@ def _run_tasks(
                     should_retry=lambda task: not halted.is_set(),
                     check=task_check(state),
                     hold=lambda call: held(config, call),
-                    reached=runs_reached(config.workspace, config.workspace),
+                    reached=reached,
                     control=control,
+                    record=record,
+                    files=files,
+                    behind=runs_behind(config.workspace, config.workspace),
                 )
             )
+        _settle_waiting(state, plan_id, control, files, result)
     finally:
         state.team = None
         console.stop_spinner()
+        _end_attempts(state, builders, files, record, None if result else "the run was cut short")
         keep_unread_messages(state, watcher.leftover)
         if result is None:
             journal.record(plan_id, "halted", reason="the run was cut short")
@@ -343,12 +387,18 @@ def _run_tasks(
                     "yellow",
                 )
             )
+        outcome = control.outcome(name) or outcome
         if outcome.verdict == "accepted" and journal.load(plan_id).tasks[name].verdict == "unknown":
             journal.record(plan_id, "accepted", name)
-    if result.unverified:
+    unverified = [
+        name
+        for name in result.unverified
+        if (control.outcome(name) or result.outcomes[name]).verdict == "unknown"
+    ]
+    if unverified:
         console.line(
             console.style(
-                f"  Not verified: {', '.join(result.unverified)}. Check them yourself.", "yellow"
+                f"  Not verified: {', '.join(unverified)}. Check them yourself.", "yellow"
             )
         )
     unchecked = [
@@ -362,6 +412,8 @@ def _run_tasks(
                 "yellow",
             )
         )
+    for line in _what_the_checks_showed(result, set(completed)):
+        console.line(console.style(f"  {line}", "yellow"))
     problems = []
     for task_id, outcome in result.outcomes.items():
         if outcome.status == "failed":
@@ -376,6 +428,8 @@ def _run_tasks(
         if outcome.status != "completed":
             problems.append(task_id)
             console.line(f"  {task_id} {outcome.status}: {outcome.reason}")
+    waiting = [name for name, task in journal.load(plan_id).tasks.items() if task.waiting]
+    problems += [name for name in waiting if name not in problems]
     if problems:
         journal.record(plan_id, "halted", reason=f"not completed: {problems}")
         console.line(
@@ -391,6 +445,105 @@ def _run_tasks(
         close_task(left, "interrupted")
     if log is not None and plan_event is not None:
         log.end(plan_event, "halted" if problems else "finished")
+
+
+def _what_the_checks_showed(result: TeamResult, kept: set[str]) -> list[str]:
+    """What the user should know about how the results were checked and where edits went."""
+
+    lines = []
+    alone = [
+        name
+        for name, item in result.outcomes.items()
+        if name not in kept and item.verdict == "accepted" and not kinds_of_support(item.support)
+    ]
+    if alone:
+        lines.append(
+            f"Checked only by the workers' own model: {', '.join(alone)}. It tends to miss its own "
+            "mistakes; task_check or task_review_model adds a check of another kind."
+        )
+    for name, item in result.outcomes.items():
+        if item.combined and item.status == "completed":
+            checked = "and checked together" if item.checked else "and nothing checked them since"
+            lines.append(
+                f"{name} and another task edited {', '.join(item.combined)}; the edits were "
+                f"joined line by line {checked}."
+            )
+    for found in result.suggestions:
+        if found.task == found.seen_in:
+            lines.append(f"No earlier start could be looked for: {found.reason}.")
+        elif found.verdict != "confirmed":
+            lines.append(
+                f"{found.task} may be where the mistake in {found.seen_in} began ({found.reason}), "
+                f"but its check says {found.verdict}. Look at it yourself."
+            )
+    for name, paths in result.changed_directly.items():
+        shown = ", ".join(paths[:MAX_NAMED]) + (" and more" if len(paths) > MAX_NAMED else "")
+        lines.append(
+            f"While {name} ran, these files changed in the project itself and not in its copy: "
+            f"{shown}. If that was not you, the task reached past its copy."
+        )
+    return lines
+
+
+def _settle_waiting(
+    state: ReplState,
+    plan_id: str,
+    control: TeamControl,
+    files: TaskFiles | None,
+    result: TeamResult,
+) -> None:
+    """Ask about the files of results no check confirmed; without a yes they stay out."""
+
+    if files is None:
+        return
+    console = state.console
+    journal = state.parts.plans
+    for name in result.unverified:
+        paths = files.pending().get(name)
+        if not paths:
+            continue
+        console.line(
+            console.style(
+                f"  {name} is not verified, so its files are not in the project: "
+                f"{', '.join(paths)}",
+                "yellow",
+            )
+        )
+        if not console.interactive:
+            continue
+        try:
+            answer = console.ask("  Add them to the project? [y/N] > ").lower()
+        except EOFError:
+            answer = ""
+        if answer not in {"y", "yes"}:
+            continue
+        for other, problem in control.settle(name).items():
+            console.error(f"  {other} was not added: {problem}")
+    pending = files.pending()
+    for name, task in journal.load(plan_id).tasks.items():
+        if task.waiting and name not in pending:
+            journal.record(plan_id, "merged", name)
+
+
+def _end_attempts(
+    state: ReplState,
+    builders: list[AgentBuilder],
+    files: TaskFiles | None,
+    record: StatusRecord,
+    problem: str | None,
+) -> None:
+    parts = state.parts
+    for builder in builders:
+        state.runner.run(close_attempt(builder))
+        state.builder.adopt(builder)
+    left = None if files is None else files.close()
+    if left is not None:
+        state.console.line(
+            state.console.style(f"  Copies that could not be deleted are in {left}", "dim")
+        )
+    record.close(problem)
+    if parts.run_status is not None:
+        parts.run_status.keep(record.run_id)
 
 
 def _chosen_plan(state: ReplState, wanted: str | None) -> PlanState:

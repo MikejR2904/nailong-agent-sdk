@@ -10,17 +10,20 @@ from __future__ import annotations
 
 from .agent import Agent, Answer
 from .cancel import CancelToken
+from .check_basis import CheckBasis, CheckSupport, Independence, kinds_of_support
 from .checks import OutputCheck
 from .core_tools import CoreTools, core_tools
 from .dev_tools import dev_tools
 from .effects import EffectRecorder, EffectReport
 from .forge import Forge, Reviewer, ToolProposal
+from .handoffs import when_run_starts
 from .holds import HeldCall, irreversible
 from .hooks import AfterTool, BeforeTool, ToolEvent
 from .mcp_tools import McpTools, connect_mcp
 from .models import OPENAI_COMPATIBLE_BASE_URLS, ModelSetup, anthropic_messages, openai_chat
 from .notebook_tools import notebook_tools
 from .planner import Planner, PlannerError, PlanProposal, Role, TeamResult
+from .redo_origin import OriginSuggestion
 from .sessions import Session
 from .skill_files import (
     SkillDefinition,
@@ -31,12 +34,32 @@ from .skill_files import (
     skill_file_text,
 )
 from .skills import skill
-from .task_checks import ReviewReply, TaskCheck, TaskReview, TaskVerdict, review_with
+from .status_record import StatusRecord
+from .task_checks import (
+    ReviewReply,
+    TaskCheck,
+    TaskReview,
+    TaskVerdict,
+    check_all,
+    checked_by,
+    review_with,
+)
+from .task_files import FileChange, TaskFiles
 from .team_run import Containment, TaskOutcome, TeamControl
 from .toolbox import ApprovalRequest, Approver, Decision, Refusal, Toolbox, ToolGroup
 from .tools import FunctionTool, tool, writer_manifest
+from .unmentioned import UnmentionedResult
 
 __all__ = [
+    "CheckBasis",
+    "CheckSupport",
+    "Independence",
+    "kinds_of_support",
+    "when_run_starts",
+    "OriginSuggestion",
+    "check_all",
+    "checked_by",
+    "UnmentionedResult",
     "OPENAI_COMPATIBLE_BASE_URLS",
     "AfterTool",
     "Agent",
@@ -49,6 +72,7 @@ __all__ = [
     "Decision",
     "EffectRecorder",
     "EffectReport",
+    "FileChange",
     "Forge",
     "FunctionTool",
     "McpTools",
@@ -64,7 +88,9 @@ __all__ = [
     "Containment",
     "HeldCall",
     "ReviewReply",
+    "StatusRecord",
     "TaskCheck",
+    "TaskFiles",
     "TaskOutcome",
     "TaskReview",
     "TaskVerdict",

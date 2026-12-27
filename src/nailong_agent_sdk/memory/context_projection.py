@@ -359,6 +359,9 @@ class ContextProjector:
                 compaction=compaction,
             )
 
+        observations, episode_summaries, withheld = _without_withdrawn(
+            memory, observations, episode_summaries
+        )
         retained_episodes = tuple(
             summary
             for summary in episode_summaries
@@ -418,7 +421,7 @@ class ContextProjector:
             stub_tokens = sum(estimate_tokens(stub.model_dump(mode="json")) for stub in stubs)
         base_tokens += stub_tokens
         selected: list[ModelObservation] = []
-        omitted = len(observations) - len(eligible_observations)
+        omitted = withheld + len(observations) - len(eligible_observations)
         if self._policy.observation_block > 0:
             kept, base_tokens = _block_aligned_suffix(
                 eligible_observations,
@@ -504,6 +507,27 @@ def _block_aligned_suffix(
     aligned = min(len(observations), -(-start // block) * block)
     kept = list(observations[aligned:])
     return kept, base_tokens + sum(costs[aligned:])
+
+
+def _without_withdrawn(
+    memory: InMemoryEpisodeStore,
+    observations: Sequence[ModelObservation],
+    summaries: Sequence[EpisodeSummary],
+) -> tuple[Sequence[ModelObservation], Sequence[EpisodeSummary], int]:
+    """Leave out what came from a withdrawn result; its episode says only that and why."""
+
+    read = getattr(memory, "withdrawn_episodes", None)
+    withdrawn: dict[str, str] = read() if callable(read) else {}
+    if not withdrawn:
+        return observations, summaries, 0
+    kept = [item for item in observations if item.episode_id not in withdrawn]
+    told = [
+        item.model_copy(update={"summary": f"Do not use this result: {withdrawn[item.id]}"})
+        if item.id in withdrawn
+        else item
+        for item in summaries
+    ]
+    return kept, told, len(observations) - len(kept)
 
 
 def _select_summaries(

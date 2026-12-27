@@ -13,11 +13,18 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any, Literal, Protocol
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from ..foundations.contracts import EpisodeKind, StrictModel
 from ..foundations.hashing import canonical_hash
 from ..foundations.identifiers import require_unique
+from .producers import without_empty_producers
 
 SUMMARY_VIEW_SOURCE_LIMIT = 16
 
@@ -61,6 +68,11 @@ class EpisodeRecord(StrictModel):
     summary_id: str | None = None
     archive_id: str | None = None
     content_hash: str | None = None
+    producer_run_ids: list[str] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def leave_out_no_producers(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return without_empty_producers(handler(self))
 
     @model_validator(mode="after")
     def validate_record(self) -> EpisodeRecord:
@@ -338,6 +350,11 @@ class SemanticEpisodeSummary(StrictModel):
     summary_tokens: int = Field(ge=0)
     source_tokens: int = Field(ge=0)
     integrity_hash: str = ""
+    producer_run_ids: list[str] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def leave_out_no_producers(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return without_empty_producers(handler(self))
 
     @model_validator(mode="after")
     def provenance_is_consistent(self) -> SemanticEpisodeSummary:
@@ -584,6 +601,11 @@ class EvictedEpisode(StrictModel):
     summary_id: str | None = None
     archive_id: str = Field(min_length=1)
     content_hash: str = Field(min_length=1)
+    producer_run_ids: list[str] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def leave_out_no_producers(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return without_empty_producers(handler(self))
 
     def to_record(self) -> EpisodeRecord:
         return EpisodeRecord(
@@ -597,6 +619,7 @@ class EvictedEpisode(StrictModel):
             summary_id=self.summary_id,
             archive_id=self.archive_id,
             content_hash=self.content_hash,
+            producer_run_ids=list(self.producer_run_ids),
         )
 
 

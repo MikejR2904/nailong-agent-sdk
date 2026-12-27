@@ -19,7 +19,7 @@
 | [`agent/evidence_profile/__init__.py`](#agentevidence_profile__init__py---package-entry-for-the-evidence-profile-re-exports-its-public-names) | 55 | package entry for the evidence profile: re-exports its public names |
 | [`agent/evidence_profile/build.py`](#agentevidence_profilebuildpy---turning-settings-into-keys-sink-clients-authority-and-roots) | 282 | turning settings into keys, sink, clients, authority and roots |
 | [`agent/evidence_profile/checks.py`](#agentevidence_profilecheckspy---the-checks-run-on-a-run-one-function-each) | 1076 | the checks run on a run, one function each |
-| [`agent/evidence_profile/checks_continuity.py`](#agentevidence_profilechecks_continuitypy---evidence-checks-for-write-ahead-calls-heartbeats-sandbox-profiles-retention-minimums-and-witness-cosignatures) | 287 | evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures |
+| [`agent/evidence_profile/checks_continuity.py`](#agentevidence_profilechecks_continuitypy---evidence-checks-for-write-ahead-calls-heartbeats-sandbox-profiles-retention-minimums-and-witness-cosignatures) | 313 | evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures |
 | [`agent/evidence_profile/checks_outside.py`](#agentevidence_profilechecks_outsidepy---what-a-second-writer-changes-runs-this-machine-lost-and-model-calls-a-gateway-saw) | 142 | what a second writer changes: runs this machine lost and model calls a gateway saw |
 | [`agent/evidence_profile/profile.py`](#agentevidence_profileprofilepy---the-evidence-profile-checkpointer-recorder-mirror-and-verification) | 150 | the evidence profile: checkpointer, recorder mirror and verification |
 | [`agent/evidence_profile/triage.py`](#agentevidence_profiletriagepy---group-evidence-findings-into-incidents-give-each-pass-its-standing-and-order-what-to-act-on) | 357 | group evidence findings into incidents, give each pass its standing and order what to act on |
@@ -433,7 +433,7 @@
 
 ### `agent/evidence_profile/checks_continuity.py` - evidence checks for write-ahead calls, heartbeats, sandbox profiles, retention minimums and witness cosignatures
 
-*287 lines · depends on: `agent/continuity.py`, `agent/evidence_profile/checks.py`, `observability/cosigning.py`, `observability/keyring.py`, `observability/sinks.py`, `observability/transparency.py`, `tools/sandbox_profile.py` · used by: `agent/evidence_profile/profile.py` · not re-exported*
+*313 lines · depends on: `agent/continuity.py`, `agent/evidence_profile/checks.py`, `observability/cosigning.py`, `observability/keyring.py`, `observability/sinks.py`, `observability/transparency.py`, `tools/sandbox_profile.py` · used by: `agent/evidence_profile/profile.py` · not re-exported*
 
 *Part of the `agent/evidence_profile/` package.*
 
@@ -452,6 +452,7 @@
 - `check_sandbox_profile(context: EvidenceContext) -> list[EvidenceFinding]` - Checks the declared profile's digest and, when set, that it is an allowed one.
 - `check_retention_minimum(context: EvidenceContext) -> list[EvidenceFinding]` - Reports a tombstone for a run pruned sooner than the minimum.
 - `check_cosignatures(context: EvidenceContext) -> list[EvidenceFinding]` - Checks witness cosignatures of each ledger against the ledger as it is now.
+- `check_item_status(context: EvidenceContext) -> list[EvidenceFinding]` - Runs `status_problems` on a team's own status record: a changed, missing or unreadable verdict fails verification. Not applicable to any other run.
 
 ### `agent/evidence_profile/checks_outside.py` - what a second writer changes: runs this machine lost and model calls a gateway saw
 

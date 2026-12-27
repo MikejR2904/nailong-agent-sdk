@@ -8,21 +8,34 @@ called, and a worker always copies a wrong input into its own result, which is t
 python -m benchmarks.containment.planted_errors --plans 500
 ```
 
-Averages for each plan, 500 plans in each row, on 2026-12-26. The plans are the same in every row;
+Averages for each plan, 500 plans in each row, on 2026-12-27. The plans are the same in every row;
 the order parallel tasks finish in is not fixed, so a second run differs a little.
 
-| Check | Wrong results at the end | Wrong and not flagged | Irreversible calls made on wrong work | Error caught | Task runs started before it was caught | Right results rejected | Task runs (10 is the least) | Plans fully right |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| none | 4.83 | 4.83 | 4.83 | 0% | - | 0.00 | 10.0 | 0% |
-| catches 100% | 0.00 | 0.00 | 1.00 | 100% | 0.00 | 0.00 | 11.0 | 100% |
-| catches 80% | 0.04 | 0.04 | 1.23 | 96% | 0.50 | 0.00 | 11.3 | 96% |
-| catches 50% | 0.25 | 0.25 | 1.73 | 86% | 1.37 | 0.00 | 11.7 | 86% |
-| catches 50%, and misses the same mistake every time | 2.33 | 2.33 | 2.83 | 50% | 0.00 | 0.00 | 10.5 | 50% |
-| catches 50%, blames the nearest task instead of the source | 0.32 | 0.32 | 2.00 | 86% | 1.41 | 0.00 | 11.8 | 84% |
-| catches 50%, says "unknown" for the rest | 0.24 | 0.00 | 1.00 | 86% | 1.38 | 0.00 | 11.7 | 86% |
-| catches 80%, rejects 5% of right results | 0.04 | 0.04 | 1.22 | 97% | 0.49 | 0.47 | 11.5 | 91% |
+| Check | Wrong results at the end | Wrong and not flagged | Irreversible calls made on wrong work | Error caught | Task runs started before it was caught | Right results rejected | Task runs (10 is the least) | Plans fully right | Late redos that began at the source |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| none | 4.83 | 4.83 | 4.83 | 0% | - | 0.00 | 10.0 | 0% | - |
+| catches 100% | 0.00 | 0.00 | 1.00 | 100% | 0.00 | 0.00 | 11.0 | 100% | - |
+| catches 80% | 0.03 | 0.03 | 1.22 | 97% | 0.47 | 0.00 | 11.3 | 97% | 100% |
+| catches 50% | 0.24 | 0.24 | 1.75 | 86% | 1.41 | 0.00 | 11.7 | 86% | 100% |
+| catches 50%, and misses the same mistake every time | 2.32 | 2.32 | 2.83 | 51% | 0.00 | 0.00 | 10.5 | 51% | - |
+| catches 50%, blames the nearest task instead of the source | 0.28 | 0.28 | 1.90 | 87% | 1.42 | 0.00 | 11.8 | 85% | 76% |
+| catches 50%, blames nearest, quotes the wrong text | 0.28 | 0.28 | 2.05 | 87% | 1.40 | 0.00 | 11.9 | 84% | 81% |
+| catches 50%, blames nearest, quotes it half the time | 0.29 | 0.29 | 1.99 | 87% | 1.36 | 0.00 | 11.9 | 85% | 80% |
+| catches 80%, blames nearest | 0.03 | 0.03 | 1.22 | 97% | 0.48 | 0.00 | 11.3 | 97% | 96% |
+| catches 80%, blames nearest, quotes the wrong text | 0.03 | 0.03 | 1.26 | 97% | 0.49 | 0.00 | 11.3 | 97% | 99% |
+| catches 80%, 5% false alarms, blames nearest, quotes the wrong text | 0.04 | 0.04 | 1.28 | 97% | 0.51 | 0.46 | 11.6 | 91% | 99% |
+| catches 50%, says "unknown" for the rest | 0.22 | 0.00 | 1.00 | 87% | 1.41 | 0.00 | 11.7 | 87% | 100% |
+| catches 80%, rejects 5% of right results | 0.03 | 0.03 | 1.22 | 97% | 0.49 | 0.48 | 11.5 | 92% | 100% |
 
-When a result was withdrawn late, 53% to 60% of the tasks already started were left alone.
+When a result was withdrawn late, 53% to 61% of the tasks already started were left alone.
+
+**Starting a redo earlier.** "Quotes the wrong text" means the check copies the wrong words, so the runner
+can look for the earliest task that already gave them and ask the check about that task too. With 6,000
+plans for each of the two settings (catches 50%, blames the nearest task), late redos began at the source
+84% of the time with quotes and 73% without. The outcome did not improve: 85.0% of the plans ended
+fully right with quotes and 86.3% without, for about 0.1 more task runs. Here a redo from the wrong
+place gives the check one more independent chance to notice, which a real check that keeps missing the
+same mistake would not get. So this measures where a redo starts, not that results get better.
 
 What this shows is what the runner does with a check of a given quality. It does not show how good a
 real check is. In most rows a check gets a new, independent chance at every task the error reaches,

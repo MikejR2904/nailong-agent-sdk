@@ -6,6 +6,10 @@ that say different things are shown as a conflict, not resolved silently. Accept
 decision a person approves, and it must name the conflicting ones it replaces. When a file a
 discovery rests on changes or goes, the discovery reads as stale and cannot be accepted until it is
 published again from the new text. Everything is a line in an append-only journal.
+
+A discovery names the run that published it. When that run's result is withdrawn, or rests on one
+that was, the discovery reads as withdrawn or unverified everywhere at once: it leaves the accepted
+knowledge, and only the user can accept it again.
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ from nailong_agent_sdk.starter import FunctionTool, tool
 from nailong_agent_sdk.tools.policy import sensitive_pattern_for
 
 from .documents import DOCUMENT_SUFFIXES, DocumentReader
+from .run_status import RunStatus, marked, producing_run
 from .storage import append_durably, exclusive
 
 MAX_CLAIM_CHARS = 1_000
@@ -42,6 +47,7 @@ class DiscoveryStore:
         self._project = project.resolve()
         self._reader = DocumentReader({"project": self._project}, self._project / ".nailong")
         self.events: Any = None
+        self.run_status: RunStatus | None = None
 
     def _emit(self, kind: str, payload: dict[str, Any]) -> None:
         if self.events is not None:
@@ -86,7 +92,22 @@ class DiscoveryStore:
                     "rejected": "rejected",
                     "superseded": "superseded",
                 }.get(kind, state["status"])
+                if kind == "accepted":
+                    state["accepted_despite"] = event.get("despite")
+        for state in states.values():
+            self._follow_run(state)
         return states
+
+    def _follow_run(self, state: dict[str, Any]) -> None:
+        """Give a live discovery the status its producing run has now."""
+
+        if self.run_status is None or state["status"] not in {"proposed", "accepted"}:
+            return
+        found = self.run_status.of(state.get("run_id"))
+        if found is None or found.event_id == state.get("accepted_despite"):
+            return
+        state["status"], state["withdrawn_because"] = found.label, found.reason
+        state["withdrawal"] = found.event_id
 
     def _evidence_status(self, item: dict[str, Any]) -> str:
         target = (self._project / item["path"]).resolve()
@@ -122,6 +143,8 @@ class DiscoveryStore:
             "conflicts_with": conflicts,
             "evidence": evidence,
             "history": state["history"],
+            **{key: state[key] for key in ("withdrawn_because", "withdrawal") if key in state},
+            **({"producer_run_id": state["run_id"]} if state.get("run_id") else {}),
         }
 
     def _text_of(self, target: Path) -> str:
@@ -130,7 +153,10 @@ class DiscoveryStore:
             return "\n".join(read() for read in units)
         return target.read_text(encoding="utf-8", errors="replace")
 
-    def _evidence(self, items: list[dict[str, Any]]) -> list[dict[str, str]]:
+    def _evidence(
+        self, items: list[dict[str, Any]], base: Path | None = None
+    ) -> list[dict[str, str]]:
+        root = self._project if base is None else base.resolve()
         if not items:
             raise ValueError("A discovery needs at least one piece of evidence: a project file.")
         if len(items) > MAX_EVIDENCE:
@@ -140,8 +166,8 @@ class DiscoveryStore:
         checked = []
         for item in items:
             relative = str(item.get("path") or "")
-            target = (self._project / relative).resolve()
-            if not relative or not target.is_relative_to(self._project):
+            target = (root / relative).resolve()
+            if not relative or not target.is_relative_to(root):
                 raise ValueError(f'Evidence "{relative}" is not a path inside the project.')
             if sensitive_pattern_for(target) is not None:
                 raise ValueError(f'Evidence "{relative}" is a credential-style path.')
@@ -167,8 +193,15 @@ class DiscoveryStore:
         return checked
 
     def publish(
-        self, topic: str, claim: str, evidence: list[dict[str, Any]], owner: str = "main"
+        self,
+        topic: str,
+        claim: str,
+        evidence: list[dict[str, Any]],
+        owner: str = "main",
+        base: Path | None = None,
     ) -> dict[str, Any]:
+        """Add a finding. ``base`` is where its files are now, when an agent works in a copy."""
+
         name = topic.strip().lower()
         if not _TOPIC.match(name):
             raise ValueError(
@@ -178,7 +211,7 @@ class DiscoveryStore:
         text = " ".join(claim.split())
         if not text or len(text) > MAX_CLAIM_CHARS:
             raise ValueError(f"The claim must be 1 to {MAX_CLAIM_CHARS} characters.")
-        checked = self._evidence(evidence)
+        checked = self._evidence(evidence, base)
         self._directory.mkdir(parents=True, exist_ok=True)
         with exclusive(
             self._directory / ".lock",
@@ -210,6 +243,7 @@ class DiscoveryStore:
                 "claim": text,
                 "owner": owner,
                 "evidence": checked,
+                **({"run_id": run_id} if (run_id := producing_run()) else {}),
             }
             append_durably(self._journal(), json.dumps(event, separators=(",", ":")))
             states[ident] = {**event, "status": "proposed", "history": []}
@@ -230,7 +264,7 @@ class DiscoveryStore:
         wanted = {
             "open": {"proposed"},
             "accepted": {"accepted"},
-            "rejected": {"rejected", "superseded"},
+            "rejected": {"rejected", "superseded", "withdrawn", "unverified"},
         }
         rows = []
         for state in states.values():
@@ -247,6 +281,11 @@ class DiscoveryStore:
                     "scope": described["scope"],
                     "stale": described["stale"],
                     "conflicts_with": described["conflicts_with"],
+                    **{
+                        key: described[key]
+                        for key in ("withdrawn_because", "producer_run_id")
+                        if key in described
+                    },
                 }
             )
         return rows
@@ -262,7 +301,13 @@ class DiscoveryStore:
             what="discoveries",
         ):
             current = self.get(ident)
-            if current["status"] != "proposed":
+            withdrawal = current.get("withdrawal")
+            if withdrawal is not None and by != "user":
+                raise ValueError(
+                    f"Discovery {ident} is {current['status']}: {current['withdrawn_because']}. "
+                    f"Check it again; only the user can accept it now: /discoveries accept {ident}."
+                )
+            if current["status"] != "proposed" and withdrawal is None:
                 raise ValueError(f"Discovery {ident} is {current['status']}, not proposed.")
             if current["stale"]:
                 changed = [
@@ -286,7 +331,8 @@ class DiscoveryStore:
                 self._journal(),
                 json.dumps(
                     {"event": "accepted", "id": ident, "at": stamp, "by": by,
-                     "note": " ".join(note.split())[:300], "supersedes": replaced},
+                     "note": " ".join(note.split())[:300], "supersedes": replaced,
+                     **({"despite": withdrawal} if withdrawal else {})},
                     separators=(",", ":"),
                 ),
             )  # fmt: skip
@@ -309,7 +355,7 @@ class DiscoveryStore:
             what="discoveries",
         ):
             current = self.get(ident)
-            if current["status"] not in {"proposed", "accepted"}:
+            if current["status"] in {"rejected", "superseded"}:
                 raise ValueError(f"Discovery {ident} is already {current['status']}.")
             append_durably(
                 self._journal(),
@@ -323,17 +369,20 @@ class DiscoveryStore:
         self._emit("discovery.rejected", {"id": ident, "by": by})
         return {"id": ident, "status": "rejected"}
 
-    def projection(self, limit: int = MAX_PROJECTION_CHARS) -> str:
-        lines = []
+    def _projected(self) -> list[dict[str, Any]]:
         states = self._states()
-        for state in states.values():
-            if state["status"] != "accepted":
-                continue
-            described = self._describe(state, states)
-            if described["stale"]:
-                continue
-            lines.append(f"- {described['topic']}: {described['claim']} [{described['id']}]")
-        text = "\n".join(lines)
+        rows = [self._describe(s, states) for s in states.values() if s["status"] == "accepted"]
+        return [row for row in rows if not row["stale"]]
+
+    def projected_runs(self) -> set[str]:
+        """The runs that produced the findings ``projection`` lists."""
+
+        return {row["producer_run_id"] for row in self._projected() if row.get("producer_run_id")}
+
+    def projection(self, limit: int = MAX_PROJECTION_CHARS) -> str:
+        text = "\n".join(
+            f"- {row['topic']}: {row['claim']} [{row['id']}]" for row in self._projected()
+        )
         return (
             text
             if len(text) <= limit
@@ -341,17 +390,30 @@ class DiscoveryStore:
         )
 
     def tools(
-        self, author: str = "main", *, can_decide: bool = False, can_publish: bool = True
+        self,
+        author: str = "main",
+        *,
+        can_decide: bool = False,
+        can_publish: bool = True,
+        base: Path | None = None,
     ) -> list[FunctionTool]:
+        def shown(rows: list[dict[str, Any]]) -> None:
+            if self.run_status is not None:
+                self.run_status.note_read(row.get("producer_run_id") for row in rows)
+
         def discovery_list(status: str = "open") -> list[dict[str, Any]]:
             """List discoveries: open (proposed), accepted, rejected or all, with stale and
-            conflict flags."""
-            return self.listing(status)
+            conflict flags. Do not build on one that is withdrawn or unverified."""
+            rows = self.listing(status)
+            shown(rows)
+            return [marked(row, "claim") for row in rows]
 
         def discovery_read(id: str) -> dict[str, Any]:
             """Read one discovery with its evidence, whether that evidence changed, and what it
-            conflicts with."""
-            return self.get(id)
+            conflicts with. Do not build on one that is withdrawn or unverified."""
+            found = self.get(id)
+            shown([found])
+            return marked(found, "claim")
 
         tools = [tool(discovery_list, read_only=True), tool(discovery_read, read_only=True)]
         if can_publish:
@@ -363,7 +425,7 @@ class DiscoveryStore:
                 project file, "quote": its exact words (optional), "location": where (optional)}.
                 It does not become project knowledge until a person accepts it; a different claim
                 on the same topic is reported as a conflict."""
-                return self.publish(topic, claim, evidence, owner=author)
+                return self.publish(topic, claim, evidence, owner=author, base=base)
 
             tools.append(tool(discovery_publish))
         if can_decide:

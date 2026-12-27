@@ -38,6 +38,7 @@ HOOK_EVENTS = (
     "subagent_stop",
 )
 EDITING_MODES = ("emacs", "vi")
+TASK_FILES = ("separate", "shared")
 TOOL_MODES = ("auto", "native", "prompted")
 SUBAGENT_TOOLS = ("read-only", "edit", "all")
 REQUIRED = ("provider", "model")
@@ -47,7 +48,12 @@ DEFAULTS: dict[str, Any] = {
     "team_parallel": 1,
     "task_check": "",
     "task_review": False,
+    "task_review_model": "",
     "task_safe_commands": (),
+    "task_files": "separate",
+    "task_copy_files": 10_000,
+    "task_copy_mb": 200,
+    "task_shared_folders": (),
     "context_tokens": 48_000,
     "tool_result_chars": 12_000,
     "sandbox": "auto",
@@ -87,6 +93,8 @@ DEFAULTS: dict[str, Any] = {
 }
 TABLES = ("hooks", "mcp", "agents", "prices", "parameters", "variants", "keybinds")
 USER_ONLY = (
+    "task_files",
+    "task_shared_folders",
     "task_check",
     "task_safe_commands",
     "checkpoint_interval_seconds",
@@ -152,7 +160,12 @@ class CliConfig:
     team_parallel: int
     task_check: str
     task_review: bool
+    task_review_model: str
     task_safe_commands: tuple[str, ...]
+    task_files: str
+    task_copy_files: int
+    task_copy_mb: int
+    task_shared_folders: tuple[str, ...]
     context_tokens: int
     tool_result_chars: int
     sandbox: str
@@ -205,10 +218,13 @@ class CliConfig:
     diagnostics: dict[str, Any] = field(default_factory=dict)
     lsp: dict[str, Any] = field(default_factory=dict)
     rules: tuple[dict[str, Any], ...] = ()
+    evidence_home: Path | None = None
 
     @property
     def workspace(self) -> Path:
-        return self.project / PROJECT_DIRECTORY / "workspace"
+        """Where runs keep their evidence; an agent working in a copy names the project's own."""
+
+        return self.evidence_home or self.project / PROJECT_DIRECTORY / "workspace"
 
 
 def user_config_path(home: Path) -> Path:
@@ -298,7 +314,12 @@ def load_config(
         team_parallel=merged["team_parallel"],
         task_check=merged["task_check"],
         task_review=merged["task_review"],
+        task_review_model=merged["task_review_model"],
         task_safe_commands=tuple(merged["task_safe_commands"]),
+        task_files=merged["task_files"],
+        task_copy_files=merged["task_copy_files"],
+        task_copy_mb=merged["task_copy_mb"],
+        task_shared_folders=tuple(merged["task_shared_folders"]),
         context_tokens=merged["context_tokens"],
         tool_result_chars=merged["tool_result_chars"],
         sandbox=merged["sandbox"],
@@ -433,6 +454,23 @@ def _validate(values: dict[str, Any], tables: dict[str, dict[str, Any]]) -> None
         raise ConfigError(f"task_check must be one command line, not {values['task_check']!r}.")
     if not isinstance(values["task_review"], bool):
         raise ConfigError(f"task_review must be true or false, not {values['task_review']!r}.")
+    if not isinstance(values["task_review_model"], str):
+        raise ConfigError(
+            f"task_review_model must be a model name, not {values['task_review_model']!r}."
+        )
+    folders = values["task_shared_folders"]
+    if not isinstance(folders, list | tuple) or not all(
+        isinstance(name, str) and re.fullmatch(r"[\w.-]+", name) and name not in {".", ".."}
+        for name in folders
+    ):
+        raise ConfigError(
+            "task_shared_folders must be a list of folder names at the top of the project, "
+            f"not {folders!r}."
+        )
+    if values["task_files"] not in TASK_FILES:
+        raise ConfigError(
+            f"task_files must be one of {', '.join(TASK_FILES)}, not {values['task_files']!r}."
+        )
     safe = values["task_safe_commands"]
     if not isinstance(safe, list | tuple) or any(not isinstance(item, str) for item in safe):
         raise ConfigError(f"task_safe_commands must be a list of command patterns, not {safe!r}.")
@@ -458,6 +496,8 @@ def _validate(values: dict[str, Any], tables: dict[str, dict[str, Any]]) -> None
         ("context_tokens", 2_000, 1_000_000),
         ("tool_result_chars", 200, 100_000),
         ("task_attempts", 1, 5),
+        ("task_copy_files", 1, 1_000_000),
+        ("task_copy_mb", 1, 100_000),
         ("team_parallel", 1, 4),
     ):
         value = values[key]

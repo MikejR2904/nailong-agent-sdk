@@ -42,6 +42,7 @@ from ..foundations.contracts import (
 )
 from ..memory.context_projection import ContextProjectionPolicy
 from ..memory.episode_store import InMemoryEpisodeStore
+from ..observability.item_status import StatusBoard
 from ..observability.telemetry_models import (
     TelemetryActor,
     TelemetryAuthority,
@@ -206,6 +207,12 @@ class Agent:
     @property
     def name(self) -> str:
         return self._name
+
+    @property
+    def model_names(self) -> tuple[str, ...]:
+        """The models that may answer for this agent: its own, then its fallbacks."""
+
+        return (self._binding.model, *(item.model for item in self._binding.fallbacks))
 
     def _record_effects(self, report: EffectReport, context: ToolInvocationContext) -> None:
         self.services.telemetry.emit(
@@ -409,6 +416,14 @@ class Agent:
     def say(self, message: str) -> None:
         self.inbox.put(message)
 
+    def _followed_memory(self) -> InMemoryEpisodeStore:
+        """The agent's memory, told by the signed record when what it holds was withdrawn."""
+
+        store = InMemoryEpisodeStore() if self._memory is None else self._memory()
+        if isinstance(store, InMemoryEpisodeStore) and not store.follows_status:
+            store.follow_status(StatusBoard(self.services.telemetry).withdrawn)
+        return store
+
     def close(self) -> None:
         self.services.audit_logs.close()
         self.services.telemetry.close()
@@ -460,7 +475,7 @@ class Agent:
             post_tool_hooks=self._post_hooks,
             watchdog_policy=self._watchdog,
             context_projection_policy=self._context,
-            episode_store_factory=self._memory,
+            episode_store_factory=self._followed_memory,
             on_model_stream=listener,
             episode_history_limit=self._history_limit,
             price_table=self._prices,

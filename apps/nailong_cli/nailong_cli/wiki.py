@@ -4,7 +4,8 @@ Every write is a numbered revision kept under `.history/`, so nothing is overwri
 update must name the revision it was based on (a second writer cannot silently replace the first),
 and a crash between the steps of a write is repaired from the history the next time the wiki is
 written. A page can name the project files it was written from; when one of them changes, the page
-reads as stale.
+reads as stale. A page also names the run that wrote it, and reads as withdrawn when that run's
+result was withdrawn or when it cites a discovery or page that was, until it is written again.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from nailong_agent_sdk.starter import FunctionTool, tool
 from nailong_agent_sdk.tools.policy import sensitive_pattern_for
 
 from .memory_refs import actor, digest, may_write_authoritative, parse_ref
+from .run_status import RunStatus, marked, producing_run
 from .storage import append_durably, exclusive
 from .storage import atomic_write as _atomic_write
 
@@ -48,6 +50,7 @@ class Wiki:
         self._project = project.resolve() if project is not None else None
         self._index: Any = None
         self.events: Any = None
+        self.run_status: RunStatus | None = None
 
     def attach(self, index: Any) -> None:
         """Let pages cite discoveries, other pages and knowledge-base sources, not only files."""
@@ -127,6 +130,7 @@ class Wiki:
             "linked_from": self.backlinks(name),
             "sources": sources,
             "stale": any(item["status"] != "current" for item in sources),
+            **self._flags(name),
         }
 
     def backlinks(self, page: str) -> list[str]:
@@ -158,11 +162,45 @@ class Wiki:
                 continue
         return [item for item in entries if page is None or item.get("page") == page]
 
-    def _recorded_sources(self, name: str) -> dict[str, str]:
+    def _last_write(self, name: str) -> dict[str, Any]:
         for entry in reversed(self.journal(name)):
             if entry.get("action") != "recovered":
-                return dict(entry.get("sources") or {})
+                return entry
         return {}
+
+    def _recorded_sources(self, name: str) -> dict[str, str]:
+        return dict(self._last_write(name).get("sources") or {})
+
+    def withdrawn(self, page: str, seen: frozenset[str] = frozenset()) -> str | None:
+        """Why this page must not be relied on: its own run, or something it cites, was taken
+        back. None when nothing says so."""
+
+        name = self._name(page)
+        if self.run_status is None or name in seen:
+            return None
+        last = self._last_write(name)
+        found = self.run_status.of(last.get("run_id"))
+        if found is not None:
+            return f"{found.label}: {found.reason}"
+        for cited in last.get("sources") or {}:
+            ref = parse_ref(cited)
+            if ref.kind == "wiki" and ref.name in self.names():
+                reason = self.withdrawn(ref.name, seen | {name})
+            elif ref.kind == "discovery" and self._index is not None:
+                reason = self._index.withdrawn(ref)
+            else:
+                continue
+            if reason is not None:
+                return f"it cites {ref}, which is {reason}"
+        return None
+
+    def _flags(self, name: str) -> dict[str, Any]:
+        reason = self.withdrawn(name)
+        run_id = self._last_write(name).get("run_id")
+        return {
+            **({"withdrawn_because": reason} if reason else {}),
+            **({"producer_run_id": run_id} if run_id else {}),
+        }
 
     def source_status(self, page: str) -> list[dict[str, str]]:
         name = self._name(page)
@@ -189,17 +227,21 @@ class Wiki:
                 for item in self.source_status(name)
                 if item["status"] != "current"
             ]
+            reason = self.withdrawn(name)
+            if reason:
+                changed.append(reason)
             if changed:
                 stale[name] = changed
         return stale
 
-    def _source_path(self, relative: str, *, check: bool) -> Path | None:
+    def _source_path(self, relative: str, *, check: bool, base: Path | None = None) -> Path | None:
         if self._project is None:
             if check:
                 raise ValueError("This wiki is not attached to a project, so it cannot cite files.")
             return None
-        target = (self._project / relative).resolve()
-        if not target.is_relative_to(self._project):
+        root = self._project if base is None else base.resolve()
+        target = (root / relative).resolve()
+        if not target.is_relative_to(root):
             if check:
                 raise ValueError(f'Source "{relative}" is outside the project.')
             return None
@@ -216,6 +258,7 @@ class Wiki:
         base_revision: int | None = None,
         sources: list[str] | None = None,
         author: str = "main",
+        base: Path | None = None,
     ) -> dict[str, Any]:
         name = self._name(page)
         if name in RESERVED:
@@ -236,7 +279,7 @@ class Wiki:
                 f"The page would be {len(body)} characters; the limit is {MAX_PAGE_CHARS}. Split "
                 "it into linked pages."
             )
-        cited = self._recorded_sources(name) if sources is None else self._cite(sources)
+        cited = self._recorded_sources(name) if sources is None else self._cite(sources, base)
         self._directory.mkdir(parents=True, exist_ok=True)
         with self._locked():
             self._repair_if_interrupted()
@@ -325,7 +368,7 @@ class Wiki:
                 ) from error
         return result
 
-    def _cite(self, sources: list[str]) -> dict[str, str]:
+    def _cite(self, sources: list[str], base: Path | None = None) -> dict[str, str]:
         if len(sources) > MAX_SOURCES:
             raise ValueError(f"A page can cite at most {MAX_SOURCES} files; got {len(sources)}.")
         cited = {}
@@ -342,7 +385,7 @@ class Wiki:
                     raise ValueError(f'Source "{relative}" does not exist.')
                 cited[str(ref)] = now
                 continue
-            target = self._source_path(relative, check=True)
+            target = self._source_path(relative, check=True, base=base)
             assert target is not None
             if not target.is_file():
                 raise ValueError(f'Source "{relative}" is not a file in the project.')
@@ -380,6 +423,7 @@ class Wiki:
             "sources": cited,
             "scope": "authoritative",
             "actor": actor(author),
+            **({"run_id": run_id} if (run_id := producing_run()) else {}),
         }
         self._journal_append(entry)
         self._update_index(name, text)
@@ -460,7 +504,7 @@ class Wiki:
                 snippet = " ".join(text[max(0, at - 60) : at + SNIPPET_CHARS].split())
                 hits.append({"page": name, "score": score, "snippet": snippet})
         hits.sort(key=lambda item: -item["score"])
-        return hits[: min(limit, MAX_HITS)]
+        return [{**hit, **self._flags(hit["page"])} for hit in hits[: min(limit, MAX_HITS)]]
 
     @staticmethod
     def _log_line(entry: dict[str, Any]) -> str:
@@ -510,15 +554,25 @@ class Wiki:
             lines.append(f"- [[{name}]]: {first[:100]}")
         _atomic_write(self._directory / "index.md", "\n".join(lines) + "\n")
 
-    def tools(self, author: str = "main") -> list[FunctionTool]:
+    def tools(self, author: str = "main", *, base: Path | None = None) -> list[FunctionTool]:
+        def shown(rows: list[dict[str, Any]]) -> None:
+            if self.run_status is not None:
+                self.run_status.note_read(row.get("producer_run_id") for row in rows)
+
         def wiki_read(page: str) -> dict[str, Any]:
             """Read a wiki page: its text, revision, links, and whether the files it was written
-            from have changed since (stale)."""
-            return self.read(page)
+            from have changed since (stale). Do not rely on a page with withdrawn_because: write
+            it again from what holds now."""
+            found = self.read(page)
+            shown([found])
+            return marked(found, "text")
 
         def wiki_search(query: str) -> list[dict[str, Any]]:
-            """Find wiki pages that mention the words; check here before researching something."""
-            return self.search(query)
+            """Find wiki pages that mention the words; check here before researching something. A
+            page with withdrawn_because must not be relied on."""
+            hits = self.search(query)
+            shown(hits)
+            return [marked(hit, "snippet") for hit in hits]
 
         def wiki_write(
             page: str,
@@ -538,7 +592,13 @@ class Wiki:
             exist yet. Keep claims tied to a path or page number.
             """
             return self.write(
-                page, text, why, base_revision=base_revision, sources=sources, author=author
+                page,
+                text,
+                why,
+                base_revision=base_revision,
+                sources=sources,
+                author=author,
+                base=base,
             )
 
         return [

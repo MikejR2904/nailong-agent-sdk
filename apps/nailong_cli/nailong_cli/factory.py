@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+import weakref
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -22,6 +24,7 @@ from nailong_agent_sdk.starter import (
     core_tools,
     dev_tools,
     notebook_tools,
+    when_run_starts,
 )
 from nailong_agent_sdk.tools.authorization_policy import AuthorizationPolicy
 
@@ -53,6 +56,7 @@ from .pins import Pins
 from .post_edit import PostEdit
 from .repeat_guard import RepeatGuard
 from .rules import PermissionRules, Rule, rules_hook
+from .run_status import RunStatus
 from .shell_sessions import ShellSessions
 from .skills import SkillScope, skill_tool, skills_index
 from .taskstate import PlanJournal
@@ -139,6 +143,7 @@ class Parts:
     fallbacks: list[ModelSetup] = field(default_factory=list)
     exporter: TelemetryExport | None = None
     skill_scope: SkillScope = field(default_factory=SkillScope)
+    run_status: RunStatus | None = None
 
 
 def authorization_policy(config: CliConfig) -> AuthorizationPolicy | None:
@@ -172,6 +177,7 @@ class AgentBuilder:
         self.parts = parts
         self._built: list[Agent] = []
         self.setup_in_use: ModelSetup | None = None
+        self._given: weakref.WeakKeyDictionary[Agent, frozenset[str]] = weakref.WeakKeyDictionary()
 
     def build(self, setup: ModelSetup, mode: str | None = None) -> Agent:
         parts = self.parts
@@ -225,10 +231,28 @@ class AgentBuilder:
             effects=effect_recorder(parts),
         )
         self._built.append(agent)
+        if parts.discoveries is not None:
+            self._given[agent] = frozenset(parts.discoveries.projected_runs())
         parts.current_agent = agent
         if parts.exporter is not None:
             parts.exporter.watch(agent.services)
         return agent
+
+    @contextmanager
+    def noting_what_it_was_given(self, agent: Agent) -> Iterator[None]:
+        """Record that the next run of this agent starts with the findings in its instructions, so
+        a withdrawal reaches it like any run that looked them up."""
+
+        status, given = self.parts.run_status, self._given.get(agent)
+        if status is None or not given:
+            yield
+            return
+        with when_run_starts(lambda run_id: status.note_given(run_id, given)):
+            yield
+
+    def was_given_something_withdrawn(self, agent: Agent) -> bool:
+        status = self.parts.run_status
+        return status is not None and any(status.of(run) for run in self._given.get(agent, ()))
 
     async def _ask_user(self, question: str) -> str | None:
         console = self.parts.console
@@ -248,6 +272,12 @@ class AgentBuilder:
         except EOFError:
             return None
         return answer or None
+
+    def adopt(self, other: AgentBuilder) -> None:
+        """Close the agents another builder made when this one closes."""
+
+        self._built.extend(other._built)
+        other._built.clear()
 
     def close(self) -> None:
         for agent in self._built:
@@ -375,13 +405,17 @@ class AgentBuilder:
             tools.append(memory_status_tool(parts.memory_index))
         if parts.discoveries is not None:
             tools.extend(
-                parts.discoveries.tools("main", can_decide=not planning, can_publish=not planning)
+                parts.discoveries.tools(
+                    "main", can_decide=not planning, can_publish=not planning, base=project
+                )
             )
         if parts.knowledge is not None:
             tools.extend(parts.knowledge.tools())
         if parts.wiki is not None:
             tools.extend(
-                item for item in parts.wiki.tools() if not planning or item.name != "wiki_write"
+                item
+                for item in parts.wiki.tools(base=project)
+                if not planning or item.name != "wiki_write"
             )
         loader = skill_tool(parts.skills, parts.skill_scope)
         if loader is not None:
@@ -439,7 +473,11 @@ class AgentBuilder:
                         record_writes=parts.config.workspace,
                         **(parts.sandbox_kwargs if level == "all" else {}),
                     ),
-                    *(parts.discoveries.tools(f"sub-{name}") if parts.discoveries else []),
+                    *(
+                        parts.discoveries.tools(f"sub-{name}", base=parts.config.project)
+                        if parts.discoveries
+                        else []
+                    ),
                 ],
             ),
             approve=ScopedApprover(name, spec.get("allow", []))

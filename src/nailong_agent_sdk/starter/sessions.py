@@ -153,6 +153,7 @@ def _turn_record(prompt: str, answer: Answer) -> dict[str, Any]:
         "status": answer.status,
         "answer": _clip(answer.text if answer.ok else (answer.reason or ""), _STORED_ANSWER_CHARS),
         "steps": answer.steps,
+        "run_id": answer.result.task_id,
         "tools": [_clip(episode.summary, _TOOL_CHARS) for episode in answer.result.episodes],
     }
 

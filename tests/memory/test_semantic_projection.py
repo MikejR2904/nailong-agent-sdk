@@ -245,3 +245,94 @@ def test_the_projector_restores_episodes_only_within_its_rehydration_budget():
             assert all(
                 parts[1].get(i).state is EpisodeState.CLOSED for i in result.restored_episode_ids
             )
+
+
+def from_other_runs(store, graph, count, withdrawn):
+    """Every even result came from run ``helper-N``, the way an agent's answer names its run."""
+    observations = []
+    journal = InMemoryToolResultJournal()
+    projector = ContextProjector(ContextProjectionPolicy(context_token_budget=20_000))
+    for index in range(count):
+        output = {"answer": f"fact {index} " + "ipsum " * 90}
+        if index % 2 == 0:
+            output["agent_run_id"] = f"helper-{index}"
+        call = ToolCall(id=f"c{index}", name="ask", arguments={})
+        result = ToolExecutionResult(status="succeeded", output=output)
+        episode = graph.add_exploratory(f"ask fact {index}", {})
+        record = store.open_exploratory(
+            "agent",
+            content={
+                "call": call.model_dump(mode="json"),
+                "result": result.model_dump(mode="json"),
+            },
+        )
+        store.close(record.id, description=f"ask fact {index}")
+        observations.append(
+            ModelObservation(
+                kind="tool-result",
+                iteration=index + 1,
+                message="ok",
+                tool_call_id=call.id,
+                tool_name="ask",
+                episode_id=episode.id,
+                result=projector.project_tool_result(call, result, journal),
+            )
+        )
+    store.follow_status(lambda run_id: withdrawn.get(run_id))
+    return observations
+
+
+def test_a_live_result_withdrawn_later_is_left_out_and_its_episode_says_why():
+    withdrawn = {}
+    store, graph = InMemoryEpisodeStore(), InMemoryEpisodeGraph()
+    observations = from_other_runs(store, graph, 4, withdrawn)
+    projector = ContextProjector(ContextProjectionPolicy(context_token_budget=20_000))
+    assert len(projector.project(PROMPT, observations, graph.list(), store).observations) == 4
+    withdrawn["helper-2"] = "withdrawn: wrong clock"
+    shown = projector.project(PROMPT, observations, graph.list(), store)
+    assert [item.tool_call_id for item in shown.observations] == ["c0", "c1", "c3"]
+    assert "Do not use this result: withdrawn: wrong clock" in shown.episodes[2].summary
+    assert shown.metadata.omitted_observation_count == 1
+
+
+def test_a_summary_made_from_a_withdrawn_result_is_not_shown_until_it_is_accepted_again():
+    withdrawn = {}
+    store = InMemoryEpisodeStore(
+        semantic=SemanticCompactor(
+            ExtractiveEpisodeSummarizer(),
+            policy=SemanticCompactionPolicy(consolidate_when_summaries=0),
+        )
+    )
+    graph = InMemoryEpisodeGraph()
+    observations = from_other_runs(store, graph, 12, withdrawn)
+    policy = ContextProjectionPolicy(context_token_budget=20_000, episode_token_budget=600)
+    projector = ContextProjector(policy)
+    first = projector.project(PROMPT, observations, graph.list(), store)
+    made = {item.summary_id: item for item in store.active_summaries()}
+    target = next(item for item in made.values() if item.producer_run_ids)
+    run_id = target.producer_run_ids[0]
+    assert target.summary_id in {item.summary_id for item in first.summaries}
+    withdrawn[run_id] = "withdrawn: wrong clock"
+    shown = projector.project(PROMPT, observations, graph.list(), store)
+    assert target.summary_id not in {item.summary_id for item in shown.summaries}
+    assert store.withdrawn_summaries() == {target.summary_id: "withdrawn: wrong clock"}
+    episode = next(name for name in store.withdrawn_episodes())
+    stub = next(item for item in shown.compacted_episodes if item.episode_id == episode)
+    assert "Do not use this result" in stub.summary
+    assert store.rehydration_quote([episode])[0].reason == "withdrawn: wrong clock"
+    withdrawn.clear()
+    assert target.summary_id in {item.summary_id for item in store.active_summaries()}
+
+
+def test_a_record_with_no_producing_run_is_stored_as_it_was_before_they_were_recorded():
+    store = InMemoryEpisodeStore()
+    record = store.open_exploratory("agent", content={"result": {"output": {"text": "x"}}})
+    assert "producer_run_ids" not in record.model_dump(mode="json")
+    assert "producer_run_ids" not in record.model_dump_json()
+    named = {"result": {"output": {"rows": [{"producer_run_id": "r"}], "agent_run_id": "s"}}}
+    kept = store.open_exploratory("agent", content=named)
+    assert kept.producer_run_ids == ["r", "s"]
+    assert type(kept).model_validate_json(kept.model_dump_json()) == kept
+    marked = {"producer_run_id": "gone", "withdrawn_because": "wrong clock"}
+    mixed = {"result": {"output": [marked, {"producer_run_id": "good"}]}}
+    assert store.open_exploratory("agent", content=mixed).producer_run_ids == ["good"]

@@ -74,6 +74,7 @@ from .post_edit import PostEdit, checkers_from_table
 from .render import Renderer
 from .repl import after_plan, command_descriptions, cycle_mode, mode_hint, repl, toolbar_text
 from .rules import DEFAULT_RULES, PermissionRules, Rule, rule_from_table
+from .run_status import RunStatus
 from .session_hygiene import discard_if_unused, latest_with_turns
 from .setup import SetupCancelled, run_setup
 from .shell import run_shell
@@ -693,6 +694,8 @@ def _context(
     )
     wiki = Wiki(config.project / ".nailong" / "wiki", config.project)
     discoveries = DiscoveryStore(config.project / ".nailong" / "discoveries", config.project)
+    run_status = RunStatus(config.workspace, config.project / ".nailong" / "status")
+    wiki.run_status = discoveries.run_status = run_status
     memory_index = MemoryIndex(config.project, wiki, discoveries, knowledge)
     wiki.attach(memory_index)
     events_dir = config.project / ".nailong" / "events"
@@ -729,6 +732,7 @@ def _context(
         events=events,
         tracer=ToolTracer(events),
         memory_index=memory_index,
+        run_status=run_status,
         claims=ArtifactClaims(config.project / ".nailong" / "claims", config.project),
         pins=Pins(config.project, home),
         plans=PlanJournal(config.project / ".nailong" / "tasks"),
@@ -851,6 +855,8 @@ def _shutdown(
         parts.post_edit.close()
     if parts.shells is not None:
         runner.run(parts.shells.close())
+    if parts.run_status is not None:
+        parts.run_status.close()
     for group in parts.mcp_groups:
         runner.run(group.aclose())
     if worktree is not None:

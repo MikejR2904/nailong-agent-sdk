@@ -12,6 +12,7 @@ from nailong_agent_sdk.starter import Agent, Answer, ModelSetup, Session, TeamCo
 
 from .config import CliConfig
 from .console import Console
+from .doubts import Doubts
 from .factory import AgentBuilder, Parts
 from .live import LiveWork
 from .paste import PasteStore
@@ -44,6 +45,7 @@ class ReplState:
     variant: str | None = None
     pastes: PasteStore = field(default_factory=PasteStore)
     team: TeamControl | None = None
+    doubts: Doubts = field(default_factory=Doubts)
 
     @property
     def live(self) -> LiveWork:

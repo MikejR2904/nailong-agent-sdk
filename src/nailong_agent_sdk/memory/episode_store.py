@@ -77,6 +77,7 @@ from .memory_snapshot import (
     SnapshotRejection,
     snapshot_problems,
 )
+from .producers import producing_runs
 from .retention_outcomes import RetentionDecision, build_decision
 from .semantic_compaction import (
     SemanticCompactor,
@@ -159,6 +160,7 @@ class InMemoryEpisodeStore:
         self._scheduler: SummarizationScheduler | None = None
         self._jobs: dict[str, dict[str, Any]] = {}
         self._version = 0
+        self._withdrawn: Callable[[str], str | None] | None = None
 
     def _default_archive(self) -> EpisodeArchive:
         return InMemoryEpisodeArchive()
@@ -204,7 +206,44 @@ class InMemoryEpisodeStore:
         return self._ledger.resident()
 
     def active_summaries(self) -> list[SemanticEpisodeSummary]:
-        return self._ledger.active()
+        """The summaries that may be shown: a withdrawn one is left out while it is withdrawn."""
+
+        return [item for item in self._ledger.active() if self.withdrawal_of(item) is None]
+
+    def follow_status(self, withdrawn: Callable[[str], str | None]) -> None:
+        """Ask ``withdrawn`` why a run's output must not be used, or None, each time an episode or
+        a summary that came from another run is read."""
+
+        self._withdrawn = withdrawn
+
+    @property
+    def follows_status(self) -> bool:
+        return self._withdrawn is not None
+
+    def withdrawal_of(self, item: EpisodeRecord | SemanticEpisodeSummary) -> str | None:
+        """Why this episode or summary must not be used now, or None."""
+
+        if self._withdrawn is None:
+            return None
+        reasons = (self._withdrawn(run_id) for run_id in item.producer_run_ids)
+        return next((reason for reason in reasons if reason is not None), None)
+
+    def withdrawn_episodes(self) -> dict[str, str]:
+        """Each episode that holds something withdrawn, with the reason."""
+
+        if self._withdrawn is None:
+            return {}
+        found = {name: self.withdrawal_of(item) for name, item in self._records.items()}
+        found |= {
+            name: self.withdrawal_of(item.to_record())
+            for name, item in self._evicted.items()
+            if item.producer_run_ids
+        }
+        return {name: reason for name, reason in found.items() if reason is not None}
+
+    def withdrawn_summaries(self) -> dict[str, str]:
+        found = {item.summary_id: self.withdrawal_of(item) for item in self._ledger.active()}
+        return {name: reason for name, reason in found.items() if reason is not None}
 
     def summary_refs(self) -> list[SummaryRef]:
         return self._ledger.refs()
@@ -1291,6 +1330,7 @@ class InMemoryEpisodeStore:
             snapshot_version=snapshot_version,
             depends_on=list(dependencies or []),
             content=content,
+            producer_run_ids=producing_runs(content),
         )
         self._next_id += 1
         self._records[record.id] = record
@@ -1912,6 +1952,7 @@ class InMemoryEpisodeStore:
                 summary_id=record.summary_id,
                 archive_id=record.archive_id or "",
                 content_hash=record.content_hash or "",
+                producer_run_ids=list(record.producer_run_ids),
             )
             del self._records[record.id]
             evicted.append(record.id)
@@ -1928,6 +1969,12 @@ class InMemoryEpisodeStore:
                 quotes.append(
                     RehydrationQuote(
                         episode_id=episode_id, restorable=False, reason="unknown episode"
+                    )
+                )
+            elif (withdrawn := self.withdrawal_of(record)) is not None:
+                quotes.append(
+                    RehydrationQuote(
+                        episode_id=episode_id, restorable=False, reason=withdrawn[:300]
                     )
                 )
             elif record.state is not EpisodeState.COMPACTED:

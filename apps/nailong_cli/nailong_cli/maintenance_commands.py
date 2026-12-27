@@ -225,10 +225,25 @@ def _stale(state: ReplState, arguments: list[str]) -> bool:
 def _discoveries(state: ReplState, arguments: list[str]) -> bool:
     console = state.console
     store = state.parts.discoveries
+    if arguments[:1] == ["accept"]:
+        if len(arguments) < 2:
+            console.line("Usage: /discoveries accept ID [why]  (one you checked yourself)")
+            return True
+        done = store.accept(arguments[1], " ".join(arguments[2:]) or "accepted by the user")
+        console.line(f"  {done['id']} is accepted project knowledge.")
+        return True
     if arguments and arguments[0].startswith("d-"):
         found = store.get(arguments[0])
         console.line(f"  {found['id']} [{found['status']}] {found['topic']} by {found['owner']}")
         console.line(f"  {found['claim']}")
+        if "withdrawn_because" in found:
+            console.line(
+                console.style(
+                    f"  {found['withdrawn_because']}. If you checked it and it holds: "
+                    f"/discoveries accept {found['id']}",
+                    "yellow",
+                )
+            )
         for item in found["evidence"]:
             quote = f' "{item["quote"]}"' if item["quote"] else ""
             console.line(f"    {item['path']} ({item['status']}){quote}")
@@ -339,7 +354,7 @@ MAINTENANCE_HELP = {
     "cleanup": "/cleanup [days]: remove old runs' audit and telemetry records (asks first)",
     "schedule": "/schedule [list|add|remove|install]: prompts that run on a timetable",
     "stale": "/stale [REF]: what in the wiki, discoveries and knowledge base no longer holds",
-    "discoveries": "/discoveries [open|accepted|rejected|all|ID]: findings agents published",
+    "discoveries": "/discoveries [open|accepted|rejected|all|ID]: findings; or accept ID [why]",
     "kb": "/kb [add PATH|list|remove PATH|refresh|embed|search TEXT]: files the agent can cite",
     "wiki": (
         "/wiki [PAGE|search TEXT|history PAGE|repair|packs|install PACK]: the pages the agent keeps"

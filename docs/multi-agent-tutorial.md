@@ -152,7 +152,60 @@ result = await proposal.run_team(
 tell. `TaskVerdict("rejected", why, blames=("research",))` says an earlier result was wrong: that task is
 redone with only the tasks its result reached. While a result is undecided, later tasks that rely on it
 may not make calls that cannot be undone. `review_with(factory)` turns an agent built with
-`output=ReviewReply` into a check. The proposal also carries
+`output=ReviewReply` into a check.
+
+**How independent a check is.** A second opinion from the model that did the work tends to miss the same
+mistakes. Each outcome therefore says what its check rested on:
+
+```python
+check = check_all(                               # accepted only when every check accepts
+    checked_by("program", run_the_tests),        # say what a plain function does
+    review_with(lambda: reviewer_on_another_model),
+)
+kinds_of_support(result.outcomes["build"].support)   # e.g. a program, a different model
+```
+
+An empty answer means nothing beyond the worker's own model, or a check that declared nothing, accepted
+it. "A different model" does not mean its mistakes are unrelated: models share many.
+
+**What the answer leaves out.** `review.unmentioned` lists tool results the worker saw and its answer does
+not mention: failed calls first, then results with a warning in them, then the rest. The match is by
+words such as numbers, paths and names, so it points at what to read and decides nothing.
+
+**Where a redo starts.** A check often blames the last task that carried a mistake. Quote the wrong words
+in `TaskVerdict(..., wrong_text=("10 MHz",))` and the team looks for the earliest task that already gave
+them, in the answers and, with `behind=runs_behind(workspace, workspace)`, through files and tool
+results. The check is then asked about that task on its own, with `review.suspected` set. The redo starts
+there only if it is rejected too; otherwise the blame stands and `result.suggestions` names the task.
+
+Two more options keep a wrong result from spreading through files or records:
+
+```python
+services = AgentRuntimeServices.open(workspace)
+files = TaskFiles(project, record_writes=workspace)
+try:
+    with StatusRecord(services) as record:   # every verdict and withdrawal, signed
+        result = await proposal.run_team(
+            worker_factory,                  # now called with (role, task, directory)
+            check=my_check,
+            record=record,
+            files=files,                     # each attempt edits a copy; merged once accepted
+        )
+finally:
+    files.close()
+verify_local_run(services, record.run_id)    # fails if a verdict was changed or removed
+```
+
+Build each worker's file tools on the `directory` it is given. `result.unmerged` names files that were
+kept out because nothing accepted their task. When two tasks changed different lines of one file, the
+edits are joined and the check is asked with `review.combined` set, because edits that join cleanly can
+still be wrong together. `TaskFiles(..., git=True)` lets a task read the project's git history; commits
+it makes stay in the copy. `result.changed_directly` names project files that changed while a task ran
+and not through a merge. A tool that returns work of another run should name it
+as `producer_run_id`, so a later withdrawal also hides it from agents that already read it. The copy is
+not a sandbox: a tool that uses a full path or the network still acts on the real thing.
+
+The proposal also carries
 `proposal.plan` and `proposal.gap_metadata`, so you can hand the same plan to the `Orchestrator`
 (Part 4) when you need approvals and recovery. Run `examples/multi_agent_planner.py` to see it.
 

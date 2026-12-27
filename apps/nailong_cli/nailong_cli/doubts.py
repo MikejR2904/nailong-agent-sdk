@@ -1,0 +1,95 @@
+"""Follow a withdrawn result into the conversation: the turns, and so the summary, that used it.
+
+A summary keeps what a turn said and loses where it came from. The turns stay in the session with
+the run that made each one, so what a withdrawal reaches can still be found after /compact.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+from nailong_agent_sdk.developer_tools import runs_reached
+
+from .config import CliConfig
+from .run_status import RunStatus
+
+if TYPE_CHECKING:
+    from .state import ReplState
+
+
+def linked_runs(config: CliConfig, status: RunStatus | None) -> Callable[[str], set[str]]:
+    """The runs one run's output reached: by answers, files and results, and by the findings and
+    pages other runs were shown."""
+
+    through_records = runs_reached(config.workspace, config.workspace)
+
+    def reached(run_id: str) -> set[str]:
+        linked = set(through_records(run_id))
+        if status is not None:
+            linked |= status.readers({run_id, *linked})
+        return linked - {run_id}
+
+    return reached
+
+
+class Doubts:
+    """Which turns of the session used a result that was withdrawn; looked up again only when
+    another result has been withdrawn or the session is another one."""
+
+    def __init__(self) -> None:
+        self._known: tuple[str, int] | None = None
+        self._told: set[int] = set()
+        self._turns: dict[int, str] = {}
+
+    def turns(self, state: ReplState) -> dict[int, str]:
+        status = state.parts.run_status
+        if status is None:
+            return {}
+        withdrawn = status.withdrawn()
+        now = (state.session.id, len(withdrawn))
+        if now == self._known:
+            return self._turns
+        if self._known is None or self._known[0] != state.session.id:
+            self._told = set()
+        self._known, self._turns = now, {}
+        if not withdrawn:
+            return self._turns
+        reached = linked_runs(state.config, status)
+        reasons: dict[str, str] = {}
+        for run_id, reason in withdrawn.items():
+            for linked in (run_id, *sorted(reached(run_id))):
+                reasons.setdefault(linked, reason)
+        for turn in state.session.turns:
+            reason = reasons.get(str(turn.get("run_id")))
+            if reason is not None:
+                self._turns[turn["number"]] = reason
+        return self._turns
+
+    def notice(self, state: ReplState) -> str | None:
+        """What the agent is told with its next message, or None when nothing was withdrawn."""
+
+        found = self.turns(state)
+        if not found:
+            return None
+        lines = [f"turn {number}: {reason}" for number, reason in sorted(found.items())]
+        return (
+            "Since these earlier turns, a result they used was found wrong. Their answers, and any "
+            "summary that covers them, may repeat it. Do not rely on them for it; look again. "
+            + "; ".join(lines)
+        )
+
+    def tell(self, state: ReplState) -> None:
+        """Tell the user once about each turn."""
+
+        fresh = sorted(set(self.turns(state)) - self._told)
+        self._told.update(fresh)
+        if fresh:
+            numbers = ", ".join(str(number) for number in fresh)
+            state.console.line(
+                state.console.style(
+                    f"  Turn {numbers} of this conversation used a result that was withdrawn "
+                    f"since: {self._turns[fresh[0]]}. The agent is told not to rely on it.",
+                    "yellow",
+                )
+            )

@@ -74,6 +74,7 @@ class TaskRecord:
     run_id: str = ""
     verdict: str = ""
     checked: bool = False
+    waiting: bool = False
 
 
 @dataclass
@@ -94,12 +95,15 @@ class PlanState:
         return not self.finished and not self.abandoned
 
     def committed(self, current: dict[str, str] | None = None) -> dict[str, str]:
-        """Results still valid: committed under the key the task has now (current, if given)."""
+        """Results still valid: committed under the key the task has now (current, if given), with
+        their files in the project."""
         wanted = self.keys if current is None else current
         return {
             task_id: record.text
             for task_id, record in self.tasks.items()
-            if record.status == "completed" and record.key == wanted.get(task_id)
+            if record.status == "completed"
+            and not record.waiting
+            and record.key == wanted.get(task_id)
         }
 
     def results(self, current: dict[str, str]) -> dict[str, TaskOutcome]:
@@ -253,6 +257,9 @@ class PlanJournal:
                     record.verdict = event.get("verdict") or ""
                     record.reason = event.get("reason") or ""
                     record.checked = bool(event.get("checked"))
+                    record.waiting = bool(event.get("waiting"))
+                elif kind == "merged":
+                    record.waiting = False
                 elif kind == "accepted":
                     record.verdict, record.checked = "accepted", True
                 elif kind in {"failed", "escalated"}:
@@ -315,6 +322,8 @@ def describe(state: PlanState) -> list[str]:
     committed = state.committed()
     for task_id, record in state.tasks.items():
         mark = "kept" if task_id in committed else record.status
+        if record.waiting:
+            mark = "to run again (its files were never added)"
         detail = f": {record.reason[:80]}" if record.reason else ""
         lines.append(f"    {task_id} {mark}{detail}")
     return lines

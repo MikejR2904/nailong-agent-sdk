@@ -96,7 +96,9 @@ class MemoryIndex:
         if item.kind == "wiki":
             if self._wiki is None or item.name not in self._wiki.names():
                 return None
-            return self._wiki.content_digest(item.name)
+            content = self._wiki.content_digest(item.name)
+            withdrawn = self._wiki.withdrawn(item.name)
+            return digest(f"{content}|{withdrawn}") if content and withdrawn else content
         if item.kind == "discovery":
             if self._discoveries is None:
                 return None
@@ -106,6 +108,21 @@ class MemoryIndex:
                 return None
             return digest(f"{found['status']}|{found['claim']}|{found['stale']}")
         raise ValueError(f"Unknown memory kind {item.kind!r}; the kinds are {list(KINDS)}.")
+
+    def withdrawn(self, ref: Ref | str) -> str | None:
+        """Why a discovery or page must not be relied on because a result was taken back."""
+
+        item = parse_ref(ref) if isinstance(ref, str) else ref
+        if item.kind == "wiki" and self._wiki is not None and item.name in self._wiki.names():
+            return self._wiki.withdrawn(item.name)
+        if item.kind != "discovery" or self._discoveries is None:
+            return None
+        try:
+            found = self._discoveries.get(item.name)
+        except ValueError:
+            return None
+        because = found.get("withdrawn_because")
+        return f"{found['status']}: {because}" if because else None
 
     def status(self, ref: Ref | str, recorded: str | None = None) -> str:
         """current, changed (differs from what was recorded) or missing."""
@@ -129,6 +146,9 @@ class MemoryIndex:
         if item.kind == "wiki" and info["exists"] and self._wiki is not None:
             page = self._wiki.read(item.name)
             info.update(revision=page["revision"], stale=page["stale"])
+        withdrawn = self.withdrawn(item) if info["exists"] else None
+        if withdrawn:
+            info["withdrawn_because"] = withdrawn
         return info
 
     def dependents(self, ref: Ref | str) -> list[str]:
@@ -146,6 +166,10 @@ class MemoryIndex:
             for row in self._discoveries.listing("all"):
                 if row["stale"] and row["status"] in {"proposed", "accepted"}:
                     report.setdefault("discovery", []).append(f"{row['id']} {row['topic']}")
+                elif row["status"] in {"withdrawn", "unverified"}:
+                    report.setdefault("discovery", []).append(
+                        f"{row['id']} {row['topic']} ({row['status']}: {row['withdrawn_because']})"
+                    )
         if self._knowledge is not None:
             for line in self._knowledge.listing():
                 if not line.endswith("current"):

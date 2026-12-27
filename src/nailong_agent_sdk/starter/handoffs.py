@@ -66,6 +66,23 @@ def answers_given(
         _SOURCES.reset(token)
 
 
+_WATCHERS: ContextVar[tuple[Callable[[str], None], ...]] = ContextVar(
+    "nailong_run_watchers", default=()
+)
+
+
+@contextmanager
+def when_run_starts(watcher: Callable[[str], None]) -> Iterator[None]:
+    """Tell ``watcher`` the id of the next agent run started inside this block, as it begins. Runs
+    that run starts in turn are not reported."""
+
+    token = _WATCHERS.set((*_WATCHERS.get(), watcher))
+    try:
+        yield
+    finally:
+        _WATCHERS.reset(token)
+
+
 @dataclass(frozen=True)
 class HandoffRecord:
     """The handoff that started one run, or nothing when no agent handed it the work."""
@@ -95,8 +112,10 @@ class HandoffRecord:
         _SOURCES.set(())
         started = _STARTED.get()
         _STARTED.set(None)
-        if started is not None:
-            started(run_id)
+        watchers = _WATCHERS.get()
+        _WATCHERS.set(())
+        for watcher in (*([started] if started is not None else []), *watchers):
+            watcher(run_id)
         if record.linked:
             record._emit(
                 HANDOFF_RECEIVED_EVENT,

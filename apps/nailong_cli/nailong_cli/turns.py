@@ -43,10 +43,15 @@ def _watch_remote_cancel(console, token) -> threading.Event:
 
 
 async def _run_listening(state: ReplState, text: str, images, token, span=None) -> Answer:
+    notice = state.doubts.notice(state)
+    given = None if notice is None else {"found_wrong_since": notice}
     marker = events_current.set(span) if span is not None else None
     try:
-        with listening_to_command_output(state.parts.renderer.command_output):
-            return await state.session.run(text, images=images, cancellation=token)
+        with (
+            listening_to_command_output(state.parts.renderer.command_output),
+            state.builder.noting_what_it_was_given(state.agent),
+        ):
+            return await state.session.run(text, input=given, images=images, cancellation=token)
     finally:
         if marker is not None:
             events_current.reset(marker)
@@ -79,9 +84,10 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
     console = state.console
     parts = state.parts
     parts.spending.check()
-    if state.mode_dirty:
+    if state.mode_dirty or state.builder.was_given_something_withdrawn(state.agent):
         switch_agent(state)
         state.mode_dirty = False
+    state.doubts.tell(state)
     if state.config.autocompact and state.session.history()["omitted_turns"] > 0:
         _autocompact(state)
     prompt = delegate_to_mentioned_agent(state, _after_prompt_hooks(state, prompt))

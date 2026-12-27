@@ -126,6 +126,7 @@ from .reasoning_trace import (
     locate_text,
     show_reasoning,
 )
+from .redo_report import runs_behind
 from .replay_repair import (
     ReplayArm,
     ReplayPlan,
@@ -293,6 +294,7 @@ __all__ = [
     "Exposure",
     "ExposureKind",
     "ImpactReport",
+    "runs_behind",
     "runs_reached",
     "trace_impact",
     "inspect_run",

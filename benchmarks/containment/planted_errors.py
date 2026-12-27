@@ -3,7 +3,9 @@
 Scripted workers and scripted checks only; no model is called. A worker copies any wrong input into
 its own result, which is the worst case for spread. A check has a stated rate of catching a wrong
 result, of being unable to tell, and of rejecting a right one, and it blames the true source of a
-wrong input or the nearest parent. What the numbers show is what the runner does with checks of a
+wrong input or the nearest parent. ``quotes`` is how often a rejection also quotes the wrong text,
+which lets the runner look for an earlier start; the suggested task is then judged with the same
+rates as any other. What the numbers show is what the runner does with checks of a
 given quality, not how good any real check is.
 
     python -m benchmarks.containment.planted_errors --plans 200
@@ -43,6 +45,7 @@ class CheckQuality:
     false_alarm: float = 0.0
     blames_source: float = 1.0
     same_every_time: bool = False
+    quotes: float = 0.0
 
 
 SETTINGS: dict[str, CheckQuality | None] = {
@@ -52,6 +55,19 @@ SETTINGS: dict[str, CheckQuality | None] = {
     "catches 50%": CheckQuality(0.5),
     "catches 50%, same answer every time": CheckQuality(0.5, same_every_time=True),
     "catches 50%, blames nearest": CheckQuality(0.5, blames_source=0.0),
+    "catches 50%, blames nearest, quotes the wrong text": CheckQuality(
+        0.5, blames_source=0.0, quotes=1.0
+    ),
+    "catches 50%, blames nearest, quotes it half the time": CheckQuality(
+        0.5, blames_source=0.0, quotes=0.5
+    ),
+    "catches 80%, blames nearest": CheckQuality(0.8, blames_source=0.0),
+    "catches 80%, blames nearest, quotes the wrong text": CheckQuality(
+        0.8, blames_source=0.0, quotes=1.0
+    ),
+    "catches 80%, 5% false alarms, blames nearest, quotes the wrong text": CheckQuality(
+        0.8, false_alarm=0.05, blames_source=0.0, quotes=1.0
+    ),
     "catches 50%, unsure of the rest": CheckQuality(0.5, unsure=1.0),
     "catches 80%, 5% false alarms": CheckQuality(0.8, false_alarm=0.05),
 }
@@ -132,7 +148,8 @@ class World:
         if not bad:
             return TaskVerdict("rejected", "wrong")
         source = self.rng.random() < quality.blames_source
-        return TaskVerdict("rejected", "wrong", (self.planted if source else bad[0],))
+        quote = ("WRONG",) if self.rng.random() < quality.quotes else ()
+        return TaskVerdict("rejected", "wrong", (self.planted if source else bad[0],), quote)
 
 
 async def one(seed: int, quality: CheckQuality | None) -> dict[str, float]:
@@ -148,6 +165,7 @@ async def one(seed: int, quality: CheckQuality | None) -> dict[str, float]:
         check=world.check if quality else None,
     )
     ended = result.outcomes.values()
+    elsewhere = [item for item in result.containments if item.task != planted]
     late = result.containments
     undone = sum(len(item.reached) + 1 for item in late)
     kept = sum(len(item.kept) for item in late)
@@ -165,6 +183,7 @@ async def one(seed: int, quality: CheckQuality | None) -> dict[str, float]:
         "false_stops": world.false_stops,
         "runs": sum(world.runs.values()),
         "late": len(late),
+        "started_elsewhere": len(elsewhere),
         "undone": undone,
         "kept": kept,
         "clean": float(all(item.text == "right" for item in ended)),
@@ -181,6 +200,10 @@ async def measure(plans: int, report: Callable[[str], None] = lambda text: None)
         mean = {key: round(sum(row[key] for row in rows) / plans, 3) for key in rows[0]}
         if mean["caught"]:
             mean["delay_when_caught"] = round(mean["delay_when_caught"] / mean["caught"], 3)
+        late = mean["late"]
+        mean["share_redone_from_source"] = (
+            round(1 - mean["started_elsewhere"] / late, 3) if late else None
+        )
         started = mean["undone"] + mean["kept"]
         mean["share_of_started_work_kept"] = round(mean["kept"] / started, 3) if started else None
         table[name] = mean

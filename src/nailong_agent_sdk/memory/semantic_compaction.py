@@ -46,6 +46,7 @@ from .episode_models import (
     VerificationMethod,
 )
 from .episode_scoring import _episode_tokens
+from .producers import merged_producers
 
 _EPISODE_NUMBER = re.compile(r"(\d+)$")
 _IDENTIFIER = re.compile(
@@ -457,6 +458,7 @@ class SemanticCompactor:
             policy_hash=self._policy_hash,
             summary_tokens=0,
             source_tokens=source_tokens,
+            producer_run_ids=merged_producers(record.producer_run_ids for record in records),
         )
         summary = summary.model_copy(update={"summary_tokens": _summary_tokens(summary)})
         report = self._verify_group(
@@ -562,6 +564,7 @@ class SemanticCompactor:
             policy_hash=self._policy_hash,
             summary_tokens=0,
             source_tokens=sum(child.summary_tokens for child in children),
+            producer_run_ids=merged_producers(child.producer_run_ids for child in children),
         )
         summary = summary.model_copy(update={"summary_tokens": _summary_tokens(summary)})
         report = self._verify_consolidation(request, summary, children, episode_exists)
