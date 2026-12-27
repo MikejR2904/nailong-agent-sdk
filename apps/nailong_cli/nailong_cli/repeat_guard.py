@@ -19,6 +19,8 @@ LEAVES_FILES_ALONE = READ_ONLY | {
     "memory_status",
     "notes_read",
     "read_document",
+    "recall_read",
+    "recall_search",
     "search_document",
     "todo_write",
     "use_skill",

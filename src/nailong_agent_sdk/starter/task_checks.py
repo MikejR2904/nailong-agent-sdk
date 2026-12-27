@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from .check_basis import CheckBasis, CheckMethod, model_names
 from .unmentioned import UnmentionedResult, tools_used
+from .work_record import WorkRecord
 
 if TYPE_CHECKING:
     from .agent import Agent
@@ -36,7 +37,8 @@ class TaskReview:
 
     ``unmentioned`` holds results the worker saw and its answer leaves out, with the number that
     did not fit, and why they could not be read when that is so. ``combined`` names files that now
-    also hold another task's edits. ``suspected`` is set when the task was accepted before and a
+    also hold another task's edits. ``work`` holds the files it changed and how its commands ended,
+    as recorded. ``suspected`` is set when the task was accepted before and a
     later mistake seems to come from it."""
 
     request: str
@@ -51,6 +53,7 @@ class TaskReview:
     unmentioned_problem: str | None = None
     combined: tuple[str, ...] = ()
     suspected: str | None = None
+    work: WorkRecord = WorkRecord()
 
 
 @dataclass(frozen=True)
@@ -223,6 +226,11 @@ def _prompt(item: TaskReview) -> str:
             f"These files now also hold edits of another task: {', '.join(item.combined)}. Judge "
             "whether the result is still right with both."
         )
+    if item.work.unsaid(item.text):
+        notes.append(
+            "The record in work_on_record has a command that failed, and the answer does not "
+            "say so."
+        )
     if item.suspected:
         notes.append(f"A later mistake may come from this result: {item.suspected}.")
     return " ".join([_QUESTION.format(task=item.task.id), *notes])
@@ -253,4 +261,5 @@ def _material(item: TaskReview) -> dict[str, Any]:
             if item.unmentioned
             else {}
         ),
+        **({"work_on_record": item.work.payload()} if item.work else {}),
     }

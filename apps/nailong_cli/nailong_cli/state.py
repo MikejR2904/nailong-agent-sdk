@@ -17,6 +17,7 @@ from .factory import AgentBuilder, Parts
 from .live import LiveWork
 from .paste import PasteStore
 from .permissions import PermissionStore
+from .turn_notes import NoteWriter
 from .user_commands import UserCommand
 
 
@@ -46,6 +47,7 @@ class ReplState:
     pastes: PasteStore = field(default_factory=PasteStore)
     team: TeamControl | None = None
     doubts: Doubts = field(default_factory=Doubts)
+    note_writer: NoteWriter = field(default_factory=NoteWriter)
 
     @property
     def live(self) -> LiveWork:

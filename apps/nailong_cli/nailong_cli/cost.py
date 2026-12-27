@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from decimal import Decimal
 
 from nailong_agent_sdk.agent.cost_model import PriceTable, TokenPrice
@@ -31,12 +32,14 @@ class Spending:
         self.budget = Decimal(str(budget)) if budget is not None else None
         self.total = Decimal(0)
         self.turns_without_price = 0
+        self._lock = threading.Lock()
 
     def add(self, answer: Answer) -> None:
-        if answer.cost is None:
-            self.turns_without_price += 1
-            return
-        self.total += Decimal(answer.cost["total"])
+        with self._lock:
+            if answer.cost is None:
+                self.turns_without_price += 1
+                return
+            self.total += Decimal(answer.cost["total"])
 
     def check(self) -> None:
         if self.budget is not None and self.total >= self.budget:

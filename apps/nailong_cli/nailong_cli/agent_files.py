@@ -7,11 +7,18 @@ import contextvars
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from nailong_agent_sdk.starter import CancelToken, FunctionTool, tool
+from nailong_agent_sdk.starter import (
+    Answer,
+    CancelToken,
+    FunctionTool,
+    WorkRecord,
+    tool,
+    work_record,
+)
 from nailong_agent_sdk.starter.skill_files import parse_frontmatter
 
 from .approvals import subject_of
@@ -121,6 +128,8 @@ class BackgroundRun:
     reason: str = ""
     steps: int = 0
     agent_run_id: str = ""
+    work: WorkRecord = field(default_factory=WorkRecord)
+    collected: bool = False
 
 
 class BackgroundAgents:
@@ -130,7 +139,9 @@ class BackgroundAgents:
         live: LiveWork,
         readonly: set[str],
         claims: Any = None,
+        on_answer: Callable[[Answer], None] | None = None,
     ):
+        self._on_answer = on_answer
         self._claims = claims
         self._make_helper = make_helper
         self._live = live
@@ -145,7 +156,9 @@ class BackgroundAgents:
             return []
 
         def agent_start(agent: str, task: str) -> dict[str, Any]:
-            """Start a read-only subagent on a task in the background and return its id at once."""
+            """Start a subagent on a task in the background and return its id at once. It sees
+            nothing of this conversation: put the goal, the paths, every limit in the user's own
+            words and what to return in task."""
             return self.start(agent, task)
 
         def agent_result(run: str, wait_seconds: float = 0.0) -> dict[str, Any]:
@@ -191,6 +204,9 @@ class BackgroundAgents:
             answer = asyncio.run(helper.run(run.task, cancellation=token))
             run.steps = answer.steps
             run.agent_run_id = answer.result.task_id
+            run.work = work_record(helper.services, run.agent_run_id)
+            if self._on_answer is not None:
+                self._on_answer(answer)
             if answer.ok:
                 run.status, run.text = "done", answer.text
             else:
@@ -223,9 +239,33 @@ class BackgroundAgents:
             out["answer"] = run.text
         elif run.status != "running":
             out["reason"] = run.reason
+        run.collected = run.status != "running"
+        if run.work:
+            out["work"] = run.work.payload()
+        unsaid = [str(item) for item in run.work.unsaid(run.text)] if run.text else []
+        if unsaid:
+            out["failed_and_not_said_in_the_answer"] = unsaid
         if run.agent_run_id:
             out["agent_run_id"] = run.agent_run_id
         return out
+
+    def running(self) -> list[str]:
+        return [f"{run.id} [{run.agent}]" for run in self._runs.values() if run.status == "running"]
+
+    def uncollected(self) -> list[dict[str, str]]:
+        """The runs that ended and whose result nobody has read, for the agent that started them."""
+
+        return [
+            {
+                "run": run.id,
+                "agent": run.agent,
+                "status": run.status,
+                "task": run.task[:200],
+                "next": "agent_result gives its answer",
+            }
+            for run in self._runs.values()
+            if run.status != "running" and not run.collected
+        ]
 
     def ids(self) -> list[str]:
         return sorted(self._runs)

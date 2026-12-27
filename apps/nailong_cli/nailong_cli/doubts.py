@@ -10,6 +10,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from nailong_agent_sdk.developer_tools import runs_reached
+from nailong_agent_sdk.starter.sessions import runs_of
 
 from .config import CliConfig
 from .run_status import RunStatus
@@ -57,11 +58,13 @@ class Doubts:
             return self._turns
         reached = linked_runs(state.config, status)
         reasons: dict[str, str] = {}
-        for run_id, reason in withdrawn.items():
+        for run_id, why in withdrawn.items():
             for linked in (run_id, *sorted(reached(run_id))):
-                reasons.setdefault(linked, reason)
+                reasons.setdefault(linked, why)
         for turn in state.session.turns:
-            reason = reasons.get(str(turn.get("run_id")))
+            reason: str | None = next(
+                (reasons[run] for run in runs_of(turn) if run in reasons), None
+            )
             if reason is not None:
                 self._turns[turn["number"]] = reason
         return self._turns

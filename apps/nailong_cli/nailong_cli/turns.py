@@ -7,12 +7,13 @@ import threading
 import time
 from typing import Any
 
-from nailong_agent_sdk.starter import Answer, CancelToken, ModelSetup
+from nailong_agent_sdk.starter import Answer, CancelToken, ModelSetup, WorkRecord
 from nailong_agent_sdk.tools.supervisor import listening_to_command_output
 
 from .cost import BudgetReached
 from .events import Span
 from .events import current as events_current
+from .handing_over import history_room, unsaid_lines
 from .keys import EscapeWatcher
 from .live import MAIN
 from .live_commands import handle_typed, release_pause
@@ -44,7 +45,10 @@ def _watch_remote_cancel(console, token) -> threading.Event:
 
 async def _run_listening(state: ReplState, text: str, images, token, span=None) -> Answer:
     notice = state.doubts.notice(state)
-    given = None if notice is None else {"found_wrong_since": notice}
+    given: dict[str, Any] = {} if notice is None else {"found_wrong_since": notice}
+    helpers = state.parts.bg_agents
+    if helpers is not None and state.parts.mode.value != "plan" and helpers.uncollected():
+        given["background_agents_finished"] = helpers.uncollected()
     marker = events_current.set(span) if span is not None else None
     try:
         with (
@@ -88,6 +92,7 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
         switch_agent(state)
         state.mode_dirty = False
     state.doubts.tell(state)
+    state.note_writer.write(state)
     if state.config.autocompact and state.session.history()["omitted_turns"] > 0:
         _autocompact(state)
     prompt = delegate_to_mentioned_agent(state, _after_prompt_hooks(state, prompt))
@@ -149,6 +154,7 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
         parts.events.end(turn, "cancelled" if token.is_cancelled() else str(answer.status))
     parts.renderer.finish_turn(answer)
     _report_created_files(state)
+    _report_unsaid(state, answer)
     parts.spending.add(answer)
     state.last_answer = answer
     state.turns_run += 1
@@ -162,6 +168,28 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
     ):
         console.write("\a")
     return answer
+
+
+def _report_unsaid(state: ReplState, answer: Answer) -> None:
+    """Tell the user what the record of the turn has and its answer leaves out."""
+
+    from .stream_json import JsonStream
+
+    helpers = state.parts.bg_agents
+    if isinstance(state.parts.renderer, JsonStream):
+        return
+    lines = []
+    if answer.ok:
+        work = WorkRecord.of(state.session.turns[-1].get("work"))
+        lines = [f"Check this: {line}" for line in unsaid_lines(work, answer.text)]
+    running = [] if helpers is None else helpers.running()
+    if running:
+        lines.append(
+            f"Still working in the background: {', '.join(running)}. The agent hears of the result "
+            "with your next message."
+        )
+    for line in lines:
+        state.console.line(state.console.style(f"  {line}", "yellow"))
 
 
 def _report_created_files(state: ReplState) -> None:
@@ -207,7 +235,7 @@ def switch_agent(
         state.setup = setup
     previous = state.agent
     state.agent = state.builder.build(state.setup, state.parts.mode.value)
-    state.session = state.agent.resume(state.session.id)
+    state.session = state.agent.resume(state.session.id, **history_room(state.config))
     previous.close()
 
 

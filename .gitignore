@@ -24,6 +24,7 @@ benchmarks/*
 !benchmarks/dfl/
 !benchmarks/containment/
 !benchmarks/cross_sdk/
+!benchmarks/learning/
 benchmarks/dfl/results/**/synthetic_results.json
 benchmarks/dfl/*.log
 benchmarks/dfl/results/**/outcomes-*.jsonl

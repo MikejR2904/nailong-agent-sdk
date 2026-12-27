@@ -6,6 +6,7 @@ from .memory import memory_text
 from .pins import MAX_PIN_CHARS
 from .state import ReplState
 from .token_commands import estimate
+from .turn_notes import note_lines
 
 
 def _loaded_text(state: ReplState) -> str:
@@ -46,6 +47,8 @@ def overview(state: ReplState) -> list[str]:
     )
     sent, left_out = len(history["turns"]), history["omitted_turns"]
     lines.append(f"  {sent} recent turn(s) sent, {left_out} left out{covered}")
+    noted = sum("note" in turn for turn in history["turns"])
+    lines.append(f"  {noted} of them sent as a short note   (/memory turns)")
     lines.append("Looked up on demand (in the prompt only when the agent searches):")
     notes = parts.notes.titles() if parts.notes is not None else []
     lines.append(f"  notes: {len(notes)}   (/notes)")
@@ -77,8 +80,13 @@ def _memory(state: ReplState, arguments: list[str]) -> bool:
         console.line(
             f"  files: {state.parts.pins.path('project')} and {state.parts.pins.path('user')}"
         )
+    elif action == "turns":
+        for line in note_lines(state):
+            console.line("  " + line)
     elif action:
-        raise ValueError("Usage: /memory   or   /memory pins   or   /memory show")
+        raise ValueError(
+            "Usage: /memory   or   /memory pins   or   /memory show   or   /memory turns"
+        )
     else:
         for line in overview(state):
             console.line("  " + line if not line.startswith("  ") else line)

@@ -195,7 +195,7 @@ def test_task_keys_change_when_a_task_or_anything_upstream_of_it_changes():
 
         roles = cli_roles(SimpleNamespace(agents={}))
         plan, tasks = compile_draft(draft, REQUEST, roles)
-        return task_keys(SimpleNamespace(request=REQUEST, tasks=tasks))
+        return task_keys(SimpleNamespace(request=REQUEST, tasks=tasks, context=""))
 
     base, changed = keys_for("one"), keys_for("two")
     assert base["first"] != changed["first"] and base["second"] != changed["second"]

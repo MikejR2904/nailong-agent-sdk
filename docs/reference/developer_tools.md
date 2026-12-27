@@ -5,7 +5,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | File | Lines | Role |
 |---|---:|---|
 | [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 350 | public surface of the developer utilities |
-| [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 205 | the handoffs between agent runs, with both sides compared |
+| [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 207 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
 | [`developer_tools/attribute_defect.py`](#developer_toolsattribute_defectpy---which-write-of-an-artifact-introduced-a-defect-and-which-agent-made-it) | 286 | which write of an artifact introduced a defect, and which agent made it |
@@ -42,7 +42,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/agent_handoffs.py` - the handoffs between agent runs, with both sides compared
 
-*205 lines · depends on: `agent/verification.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `observability/audit_log.py`, `observability/telemetry_store.py` · used by: `developer_tools/lineage_walk.py` · not re-exported at the package root*
+*207 lines · depends on: `agent/verification.py`, `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `observability/audit_log.py`, `observability/telemetry_store.py` · used by: `developer_tools/lineage_walk.py` · not re-exported at the package root*
 
 **Role in the workflow.** Answers "who gave this agent its work, whose answers was it shown, and what came back?" The receiving run records digests of the message and of its answer (`starter/handoffs.py`); the sending run's journal holds the call and the result. `agent_handoffs(run_root)` reads both and compares them. A check is `pass` when they agree, `fail` when they differ and `unknown` when one side holds nothing to compare: a planner has no sending call, a background start returns before the answer exists, and a helper with its own workspace keeps its records in another run root.
 

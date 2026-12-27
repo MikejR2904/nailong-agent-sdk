@@ -4,6 +4,7 @@ import io
 
 import pytest
 from nailong_agent_sdk import ScriptedModel
+from nailong_agent_sdk.agent.model import _AGENT_TURN_ADAPTER
 from nailong_agent_sdk.starter import ModelSetup
 
 from nailong_cli.console import Console
@@ -75,6 +76,28 @@ def call(tool_name: str, **arguments: object) -> dict:
 
 def factory(*turns: dict):
     setup = ModelSetup(ScriptedModel(list(turns)), "scripted", "scripted-1")
+
+    def build(config, environ):
+        return setup
+
+    build.setup = setup
+    return build
+
+
+class InOrder:
+    """Gives the turns in the order they are asked for, whichever agent asks."""
+
+    def __init__(self, *turns: dict) -> None:
+        self.turns = list(turns)
+        self.calls: list = []
+
+    async def next_turn(self, context):
+        self.calls.append(context)
+        return _AGENT_TURN_ADAPTER.validate_python(self.turns[len(self.calls) - 1])
+
+
+def in_order(*turns: dict):
+    setup = ModelSetup(InOrder(*turns), "scripted", "scripted-1")
 
     def build(config, environ):
         return setup

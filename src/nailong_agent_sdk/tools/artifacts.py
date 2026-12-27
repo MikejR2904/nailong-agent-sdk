@@ -275,6 +275,16 @@ class ArtifactStore:
             if self._history_key_for(item.relative_path) == key
         ]
 
+    def last_kinds(self, sequences: Collection[int]) -> dict[str, str]:
+        """The paths these writes touched, each with the kind of its last one among them."""
+
+        chosen = set(sequences)
+        return {
+            record["relative_path"]: record["kind"]
+            for record in _log_records(self._write_log)
+            if record["write_sequence"] in chosen
+        }
+
     def verify_history(self, *, accept_unchained_prefix: bool = False) -> HistoryCheck:
         """Check the write log; records without an integrity hash fail it unless the caller
         knows the log predates the chain and accepts an unchained prefix."""

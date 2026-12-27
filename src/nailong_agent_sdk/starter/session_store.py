@@ -99,6 +99,29 @@ class SessionStore:
             record = {"kind": "summary", "upto": upto, "text": text, "at": _now()}
             return log.append(record if run_id is None else {**record, "written_by": run_id})
 
+    def add_notes(
+        self, session_id: str, notes: dict[int, dict[str, Any]], run_id: str | None = None
+    ) -> dict[str, Any]:
+        """Store what each of these turns comes down to; a later note of a turn replaces it."""
+
+        with self._lock:
+            log = self._existing(session_id)
+            turns = sum(1 for record in log.read() if record["kind"] == "turn")
+            unknown = sorted(number for number in notes if not 1 <= number <= turns)
+            if unknown or not notes:
+                raise ValueError(
+                    f'Session "{session_id}" has {turns} turn(s), so notes for {unknown} cannot '
+                    "be stored."
+                    if unknown
+                    else "There are no notes to store."
+                )
+            record = {
+                "kind": "notes",
+                "notes": {str(number): note for number, note in notes.items()},
+                "at": _now(),
+            }
+            return log.append(record if run_id is None else {**record, "written_by": run_id})
+
     def records(self, session_id: str) -> list[dict[str, Any]]:
         with self._lock:
             return self._existing(session_id).read()
@@ -121,6 +144,12 @@ class SessionStore:
             if record["kind"] == "summary" and record["upto"] > keep:
                 continue
             fields = {k: v for k, v in record.items() if k not in _DROPPED_ON_COPY}
+            if record["kind"] == "notes":
+                fields["notes"] = {
+                    number: note for number, note in record["notes"].items() if int(number) <= keep
+                }
+                if not fields["notes"]:
+                    continue
             if record["kind"] == "turn":
                 self.append(target, fields)
             else:

@@ -5,6 +5,7 @@ import pytest
 from nailong_agent_sdk import ScriptedModel
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.starter import Agent, ModelSetup, tool
+from nailong_agent_sdk.starter.sessions import runs_of
 
 
 def final(answer):
@@ -169,7 +170,39 @@ def test_a_session_can_be_compacted_and_the_model_then_sees_the_summary(tmp_path
         assert [t["number"] for t in session.uncompacted_turns()] == [4]
     digest = setup.model.calls[3].task.input["session_history"]
     assert digest["summary"] == {"covers_turns": 3, "text": "We covered questions 0 to 2."}
-    assert digest["turns"] == [] and digest["omitted_turns"] == 0
+    assert [turn["turn"] for turn in digest["turns"]] == [2, 3] and digest["omitted_turns"] == 0
+
+
+def test_the_last_turns_stay_word_for_word_even_when_a_summary_covers_them(tmp_path):
+    long = "The limit is 50 MHz. " + "x" * 3_000 + " Never touch the pads."
+    with agent_in(tmp_path, setup_with(*[f"answer {n} " + "y" * 3_000 for n in range(4)])) as agent:
+        session = agent.session("main", history_chars=16_000)
+        for _ in range(4):
+            session.run_sync(long)
+        session.compact("Everything so far.")
+        turns = session.history()["turns"]
+        assert [turn["turn"] for turn in turns] == [3, 4]
+        assert all(turn["prompt"] == long and "cut_characters" not in turn for turn in turns)
+
+
+def test_older_turns_are_cut_only_when_there_is_no_room_and_say_by_how_much(tmp_path):
+    long = "z" * 2_000
+    with agent_in(tmp_path, setup_with("a", "b", "c", "d")) as agent:
+        session = agent.session("main", history_chars=7_000)
+        for _ in range(4):
+            session.run_sync(long)
+        digest = session.history()
+        assert [turn.get("cut_characters") for turn in digest["turns"]] == [1_400, None, None, None]
+        roomy = agent.resume("main", history_chars=20_000).history()
+        assert all("cut_characters" not in turn for turn in roomy["turns"])
+
+
+def test_a_turn_other_agents_did_is_part_of_the_conversation(tmp_path):
+    with agent_in(tmp_path, setup_with("a")) as agent:
+        session = agent.session("main")
+        session.add_turn("Build it.", "Built by a team.", run_ids=["run-1", "run-2"])
+        assert session.history()["turns"][0]["answer"] == "Built by a team."
+        assert runs_of(session.turns[0]) == ("run-1", "run-2") and session.verify() == 1
 
 
 def test_a_summary_only_covers_turns_that_exist_and_needs_text(tmp_path):

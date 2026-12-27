@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from nailong_agent_sdk.starter import WorkRecord
 from nailong_agent_sdk.starter.planner import (
     DraftTask,
     PlanDraft,
@@ -54,6 +55,7 @@ def task_keys(proposal: PlanProposal) -> dict[str, str]:
                     sorted(task.produces),
                     sorted(task.needs),
                     parents,
+                    *([proposal.context] if proposal.context else []),
                 ]
             )
             keys[task.id] = hashlib.sha256(material.encode("utf-8")).hexdigest()[:16]
@@ -75,6 +77,7 @@ class TaskRecord:
     verdict: str = ""
     checked: bool = False
     waiting: bool = False
+    work: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -89,6 +92,7 @@ class PlanState:
     tasks: dict[str, TaskRecord] = field(default_factory=dict)
     finished: bool = False
     abandoned: bool = False
+    context: str = ""
 
     @property
     def unfinished(self) -> bool:
@@ -116,6 +120,7 @@ class PlanState:
                 self.tasks[task_id].run_id or None,
                 self.tasks[task_id].checked,
                 self.tasks[task_id].verdict or None,
+                work=WorkRecord.of(self.tasks[task_id].work),
             )
             for task_id, text in self.committed(current).items()
         }
@@ -140,7 +145,13 @@ class PlanState:
         )
         plan, tasks = compile_draft(draft, self.request, roles)
         return PlanProposal(
-            self.request, self.rationale, tasks, plan, choose_architecture(tasks), tuple(roles)
+            self.request,
+            self.rationale,
+            tasks,
+            plan,
+            choose_architecture(tasks),
+            tuple(roles),
+            self.context,
         )
 
 
@@ -185,6 +196,7 @@ class PlanJournal:
                 "draft": draft,
                 "roles": roles,
                 "keys": task_keys(proposal),
+                **({"context": proposal.context} if proposal.context else {}),
             },
         )
         return plan_id
@@ -229,6 +241,7 @@ class PlanJournal:
                         item["id"]: TaskRecord(key=event["keys"][item["id"]])
                         for item in event["draft"]
                     },
+                    context=event.get("context", ""),
                 )
             elif state is None:
                 raise ValueError(f"{path} does not start with a plan event.")
@@ -258,6 +271,7 @@ class PlanJournal:
                     record.reason = event.get("reason") or ""
                     record.checked = bool(event.get("checked"))
                     record.waiting = bool(event.get("waiting"))
+                    record.work = event.get("work") or {}
                 elif kind == "merged":
                     record.waiting = False
                 elif kind == "accepted":

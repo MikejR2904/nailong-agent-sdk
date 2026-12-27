@@ -43,8 +43,10 @@ from .discoveries import DiscoveryStore
 from .documents import VISION_INSTRUCTIONS, DocumentReader, document_tools
 from .environment import environment_note
 from .events import EventLog, ToolTracer
+from .handing_over import TASK_NOTE, helper_instructions
 from .hooks import LifecycleHooks
 from .knowledge import KnowledgeBase
+from .lessons import Lessons
 from .live import LiveWork
 from .lsp import navigation_tools
 from .mcp_config import refusal_for
@@ -54,6 +56,7 @@ from .modes import ModeRef, parse_rule
 from .notes import NotesStore
 from .pins import Pins
 from .post_edit import PostEdit
+from .recall import Recall
 from .repeat_guard import RepeatGuard
 from .rules import PermissionRules, Rule, rules_hook
 from .run_status import RunStatus
@@ -82,7 +85,8 @@ DEFAULT_INSTRUCTIONS = (
     "- Independent lookups can go in one step; do not run several web searches at once.\n"
     "- Stop gathering as soon as the evidence answers the question, then answer once: lead with "
     "the answer, give the supporting facts with their source URLs or file paths, and say what "
-    "is uncertain or could not be confirmed. Do not draft the answer before the final reply."
+    "is uncertain or could not be confirmed. When you chose between ways, say in a sentence what "
+    "decided it and what you ruled out. Do not draft the answer before the final reply."
 )
 PLAN_NOTE = (
     "You are in plan mode: you can read and search but you cannot change anything or run "
@@ -144,6 +148,8 @@ class Parts:
     exporter: TelemetryExport | None = None
     skill_scope: SkillScope = field(default_factory=SkillScope)
     run_status: RunStatus | None = None
+    recall: Recall | None = None
+    lessons: Lessons | None = None
 
 
 def authorization_policy(config: CliConfig) -> AuthorizationPolicy | None:
@@ -329,6 +335,24 @@ class AgentBuilder:
                 "The project wiki holds what earlier work learned: check wiki_search first, and "
                 "record durable findings as short linked pages with wiki_write."
             )
+        if parts.recall is not None:
+            pieces.append(
+                "Earlier turns of this conversation are in session_history. One with "
+                "cut_characters is shortened, and one with a note is only what it came down to: "
+                "read it with recall_read before you rely on a detail of it. Do not try again "
+                "what a note says was ruled out unless something changed. What was said or done "
+                "in earlier conversations is not in front of you; when the user refers to it or "
+                "it would settle a question, use recall_search."
+            )
+        if parts.lessons is not None:
+            pieces.append(
+                "Before you work on a problem that may have come up before, such as a failure or "
+                "an optimisation, search past work with its observable facts, not its name. Look "
+                "for the cause: what explains the attempts that failed as well as the one that "
+                "worked. A lesson applies only when its signs are there and its limits are not; "
+                "check them first, then report with lesson_outcome whether it held. When two or "
+                "more cases share a cause, propose it with lesson_propose."
+            )
         if parts.discoveries is not None:
             pieces.append(
                 "Publish a finding others should build on with discovery_publish (a claim plus the "
@@ -444,6 +468,10 @@ class AgentBuilder:
                 tools.extend(parts.shells.tools())
         if parts.notes is not None:
             tools.extend(parts.notes.tools())
+        if parts.recall is not None:
+            tools.extend(parts.recall.tools())
+        if parts.lessons is not None and not planning:
+            tools.extend(parts.lessons.tools())
         if not planning and parts.custom_tools is not None:
             tools.extend(self._custom(tools))
         tools.extend(self._subagents(setup))
@@ -466,9 +494,16 @@ class AgentBuilder:
                 for tool, pattern in (parse_rule(text) for text in spec.get("deny", []))
             ]
         )
+        approver = (
+            ScopedApprover(name, spec.get("allow", []))
+            if background and level != "read-only"
+            else parts.approver
+        )
+        before, after = self._helper_hooks(approver, denied, background)
         return Agent(
             model=chosen,
-            instructions=spec["instructions"],
+            context=context_policy(parts.config),
+            instructions=helper_instructions(spec["instructions"], parts),
             tools=cast(
                 Any,
                 [
@@ -488,11 +523,13 @@ class AgentBuilder:
                     ),
                 ],
             ),
-            approve=ScopedApprover(name, spec.get("allow", []))
-            if background and level != "read-only"
-            else parts.approver,
+            approve=approver,
             recoverable_refusals=True,
-            before_tool=[rules_hook(denied, parts.approver)] if denied.rules else [],
+            before_tool=before,
+            after_tool=after,
+            prices=price_table(parts.config, chosen),
+            model_turn_timeout_seconds=parts.config.model_timeout_seconds or None,
+            tool_timeout_seconds=parts.config.tool_timeout_seconds or None,
             max_steps=spec.get("steps") or parts.config.max_steps,
             workspace=parts.config.workspace,
             evidence=parts.evidence,
@@ -501,6 +538,30 @@ class AgentBuilder:
             authorization_policy=parts.policy,
             effects=effect_recorder(parts),
         )
+
+    def _helper_hooks(
+        self, approver: Any, denied: PermissionRules, background: bool
+    ) -> tuple[list[Any], list[Any]]:
+        """The user's rules, hooks, undo and file claims, which hold for a helper as for the agent
+        that called it. What it changes, the others may read again."""
+
+        parts = self.parts
+        repeats = parts.repeat_guard.for_agent()
+        rules = [rules_hook(item, approver) for item in (denied, parts.permission_rules) if item]
+        before = [
+            *([] if background else [parts.skill_scope.before_tool]),
+            *rules,
+            *parts.hooks_before,
+            parts.claims.before_tool,
+            parts.checkpoints.before_tool,
+            *([parts.tracer.before] if parts.tracer else []),
+        ]
+        after = [repeats.after_tool, *parts.hooks_after]
+        if parts.tracer is not None:
+            after.append(parts.tracer.after)
+        if parts.post_edit is not None and parts.post_edit.active and not background:
+            after.append(parts.post_edit.after_tool)
+        return before, after
 
     def _background_agents(self, setup: ModelSetup) -> BackgroundAgents:
         parts = self.parts
@@ -518,6 +579,7 @@ class AgentBuilder:
                 parts.live,
                 readonly,
                 parts.claims,
+                parts.spending.add,
             )
         self.setup_in_use = setup
         return parts.bg_agents
@@ -581,8 +643,10 @@ class AgentBuilder:
             tools.append(
                 helper.as_tool(
                     name=f"agent_{name}",
-                    description=spec["description"],
+                    description=spec["description"] + TASK_NOTE,
                     read_only=level == "read-only",
+                    report_work=level != "read-only",
+                    on_answer=parts.spending.add,
                 )
             )
         return tools

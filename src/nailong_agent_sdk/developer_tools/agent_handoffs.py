@@ -167,6 +167,8 @@ def _checked(root: Path, texts: RunText, item: AgentHandoff) -> AgentHandoff:
         if isinstance(task, str):
             message = _compare(task, item.message_sha256)
         output = result.get("output")
+        if isinstance(output, dict) and isinstance(output.get("answer"), str):
+            output = output["answer"]
         if isinstance(output, str) and item.answer_sha256 is not None:
             answer = _compare(output, item.answer_sha256)
     sources = []

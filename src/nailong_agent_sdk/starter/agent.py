@@ -60,9 +60,10 @@ from .hooks import AfterTool, BeforeTool, after_tool_hooks, before_tool_hooks
 from .images import with_images
 from .models import ModelSetup
 from .session_store import SessionStore, validate_session_id
-from .sessions import DEFAULT_HISTORY_CHARS, DEFAULT_HISTORY_TURNS, Session
+from .sessions import DEFAULT_HISTORY_CHARS, DEFAULT_HISTORY_TURNS, DEFAULT_WHOLE_TURNS, Session
 from .toolbox import Approver, Toolbox, ToolGroup
 from .tools import FunctionTool, tool
+from .work_record import WORK_KEY, work_record
 
 DEFAULT_WORKSPACE = Path(".nailong-agent")
 DEFAULT_CRITERION = "The request is answered completely and accurately."
@@ -254,10 +255,11 @@ class Agent:
         *,
         history_turns: int = DEFAULT_HISTORY_TURNS,
         history_chars: int = DEFAULT_HISTORY_CHARS,
+        whole_turns: int = DEFAULT_WHOLE_TURNS,
     ) -> Session:
         session_id = validate_session_id(name) if name else f"session-{uuid.uuid4().hex[:8]}"
         self._sessions.create(session_id, self._name)
-        return Session(self, self._sessions, session_id, history_turns, history_chars)
+        return Session(self, self._sessions, session_id, history_turns, history_chars, whole_turns)
 
     def resume(
         self,
@@ -265,9 +267,10 @@ class Agent:
         *,
         history_turns: int = DEFAULT_HISTORY_TURNS,
         history_chars: int = DEFAULT_HISTORY_CHARS,
+        whole_turns: int = DEFAULT_WHOLE_TURNS,
     ) -> Session:
         self._sessions.verify(name)
-        return Session(self, self._sessions, name, history_turns, history_chars)
+        return Session(self, self._sessions, name, history_turns, history_chars, whole_turns)
 
     def sessions(self) -> list[str]:
         return self._sessions.ids()
@@ -398,12 +401,32 @@ class Agent:
         description: str,
         needs_approval: bool = False,
         read_only: bool = False,
+        report_work: bool = False,
+        on_answer: Callable[[Answer], None] | None = None,
     ) -> FunctionTool:
-        async def delegate(task: str) -> str:
+        """This agent as a tool of another. With ``report_work`` the caller gets, beside the
+        answer, the files the agent changed and how its commands ended. ``on_answer`` is told of
+        every answer, a failed one too, such as to add up what the agents cost."""
+
+        async def delegate(task: str) -> Any:
             answer = await self.run(task)
+            if on_answer is not None:
+                on_answer(answer)
+            work = work_record(self.services, answer.result.task_id)
             if not answer.ok:
-                raise RuntimeError(f'Agent "{self._name}" did not complete: {answer.reason}')
-            return answer.text
+                done = "".join(f" {line}." for line in work.lines())
+                left = (
+                    f" Before it stopped it did this, which is still there:{done}" if done else ""
+                )
+                raise RuntimeError(f'Agent "{self._name}" did not complete: {answer.reason}{left}')
+            if not report_work:
+                return answer.text
+            unsaid = [str(item) for item in work.unsaid(answer.text)]
+            return {
+                "answer": answer.text,
+                **({WORK_KEY: work.payload()} if work else {}),
+                **({"failed_and_not_said_in_the_answer": unsaid} if unsaid else {}),
+            }
 
         return tool(
             delegate,

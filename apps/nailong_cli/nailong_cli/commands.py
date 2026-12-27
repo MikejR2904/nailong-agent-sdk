@@ -13,6 +13,7 @@ from .commandline import is_read_only_command
 from .compaction import compact_session
 from .cost import BudgetReached
 from .custom_tools import create_tool_file, reload_custom_tools
+from .handing_over import history_room
 from .modes import MODE_HELP, parse_rule
 from .run_verification import verify_runs
 from .session_hygiene import discard_if_unused, turn_count
@@ -195,7 +196,7 @@ def _resume(state: ReplState, arguments: list[str]) -> bool:
         state.console.line("Usage: /resume <session id>")
         return True
     previous = state.session.id
-    state.session = state.agent.resume(chosen)
+    state.session = state.agent.resume(chosen, **history_room(state.config))
     if previous != chosen:
         discard_if_unused(state.agent, previous)
     state.console.line(_session_line(state, "resumed"))
@@ -211,7 +212,7 @@ def _fork(state: ReplState, arguments: list[str]) -> bool:
 
 def _new(state: ReplState, arguments: list[str]) -> bool:
     previous = state.session.id
-    state.session = state.agent.session()
+    state.session = state.agent.session(**history_room(state.config))
     discard_if_unused(state.agent, previous)
     state.parts.todos.items.clear()
     state.console.line(_session_line(state, "started"))

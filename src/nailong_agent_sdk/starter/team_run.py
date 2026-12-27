@@ -26,6 +26,7 @@ from .agent import Agent, Answer
 from .cancel import CancelToken
 from .check_basis import CheckSupport, support_of
 from .handoffs import AnswerSource, answers_given
+from .handover import background
 from .holds import HeldCall, HoldRule, holding
 from .redo_origin import Behind, OriginSuggestion
 from .status_record import StatusRecord
@@ -33,6 +34,7 @@ from .task_checks import ACCEPTED, REJECTED, UNKNOWN, TaskCheck, TaskVerdict
 from .task_files import TaskFiles
 from .team_checks import Earlier, TaskJudge, Work, work_of
 from .team_ledger import BY_HOST, HOST, Attempt, TeamLedger
+from .work_record import WorkRecord
 
 if TYPE_CHECKING:
     from .planner import PlannedTask, PlanProposal, WorkerFactory
@@ -47,7 +49,8 @@ class TaskOutcome:
     """How a task ended. ``verdict`` is what the task check said, None when there was none, and
     ``held`` names the calls refused because an earlier result was not verified. ``support`` says
     what the check rested on; ``kinds_of_support`` counts what goes beyond the worker's own model.
-    ``combined`` names the files joined with another task's edits."""
+    ``combined`` names the files joined with another task's edits. ``work`` is what its run did, as
+    recorded."""
 
     status: str
     text: str = ""
@@ -58,6 +61,7 @@ class TaskOutcome:
     held: tuple[str, ...] = ()
     support: tuple[CheckSupport, ...] = ()
     combined: tuple[str, ...] = ()
+    work: WorkRecord = WorkRecord()
 
 
 @dataclass(frozen=True)
@@ -219,7 +223,9 @@ class TeamRun:
         self._judge = (
             None
             if options.check is None
-            else TaskJudge(options.check, proposal.request, options.behind)
+            else TaskJudge(
+                options.check, background(proposal.request, proposal.context), options.behind
+            )
         )
         self._ledger = TeamLedger(
             options.record,
@@ -537,7 +543,7 @@ class TeamRun:
         if live.stopping:
             return answer, None
         seen = {
-            "request": self._proposal.request,
+            "request": background(self._proposal.request, self._proposal.context),
             "instructions": task.instructions,
             "done_when": task.done_when,
             "answer": answer.text,
@@ -569,6 +575,7 @@ class TeamRun:
             held=tuple(live.held),
             support=support,
             combined=combined,
+            work=ended.work.record,
         )
         return answer, None
 
@@ -675,8 +682,8 @@ class TeamRun:
             prompt = self._proposal.worker_prompt(task, self.outcomes)
             given = [
                 AnswerSource(name, self.outcomes[name].run_id, self.outcomes[name].text)
-                for name in task.depends_on
-                if name in self._given[task.id]
+                for name in sorted(self._upstream(task.id))
+                if name in self.outcomes
             ]
 
             def started(run_id: str) -> None:

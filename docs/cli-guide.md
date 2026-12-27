@@ -327,8 +327,12 @@ Suggested: a team - 2 roles are involved (explorer, worker); pricing and securit
   the task, and a claim left by a dead process is ignored. Background subagents claim their files
   the same way.
 - **One agent instead.** Option 2 runs the same steps as a single turn in your current session.
-- **Not recorded in the session.** A team run's tasks are not saved as turns of the session you can
-  `/resume`; the single-agent option is.
+- **The conversation goes with the plan, and the result comes back.** The planner and every worker are
+  given your pinned rules, your instruction files and what was said before `/plan`, so "do what we
+  discussed" works. A worker also gets each earlier answer with the files behind it, how its commands
+  ended and whether a check accepted it, a short version of results from further back, and which later
+  task needs what from it. When the team ends, what it did is saved as a turn of the session, so your
+  next message can build on it.
 
 ### How the agent keeps its place in a long task
 
@@ -434,8 +438,8 @@ Your prompt history is in `~/.local/state/nailong/history` and saved permission 
 project folder, you resume them by running `nailong` from the same folder (or `--project DIR`).
 The files are plain JSON lines; copy the folder to move a session to another machine.
 
-**What resuming restores.** The model is given the earlier prompts and answers (a bounded digest,
-or your `/compact` summary), so it knows what was discussed. It is not given its past
+**What resuming restores.** The model is given the earlier prompts and answers (as many as fit, and
+your `/compact` summary), so it knows what was discussed. It is not given its past
 reasoning, and the files on disk are whatever they are now; `/rewind` is how you go back.
 
 Inside: `/sessions` lists them, `/resume` shows a picker, `/fork [turn]` branches here, `/new`
@@ -453,11 +457,52 @@ steps. A run that retention removed (it leaves a tombstone) is counted, not flag
 `/search TEXT` finds text across sessions, `/export [file]` writes the session as markdown
 (default `.nailong/exports/ID.md`).
 
-**Long sessions.** The model is sent a bounded digest of earlier turns, not the transcript.
+**Long sessions.** Up to a quarter of the context (`context_tokens`) goes to earlier turns. The last two
+are sent word for word up to half of that, also after `/compact`. Older ones are sent as notes (below);
+one without a note is sent whole while there is room, and otherwise shortened and marked with how much
+was cut. The agent reads any earlier turn in full
+with `recall_read`. More room for the conversation costs more input tokens per step than before; a
+lower `context_tokens` lowers it.
 `/compact [focus]` has the model write a summary that replaces older turns in what is sent. The model gets each
 message as a separate entry labelled `user` or `assistant`, so an answer that quotes a fake user message or approval
 stays labelled as the assistant's, and the saved summary names the run that wrote it;
 Old turns are now summarised automatically once they no longer fit (set `autocompact = false` to stop that). `/context` shows what is sent.
+
+**Notes in place of old turns.** An answer may run for pages when one paragraph of it matters. Once the
+turns before the last two add up to 6,000 characters, one call to `small_model` (or your main model)
+writes a note for each: what was concluded, the thinking that led there, what was ruled out and why,
+what is still open, and your limits in your own words. A turn that left nothing of use is noted as
+empty. The notes are sent in place of those turns; the turns stay in the session and `recall_read`
+gives them in full. The files a turn changed, how its commands ended and any failure its answer left
+out are kept beside the note from the records, not from the model. A note with a figure that is not in
+its turn is refused, and the turn stays as it was; that check does not catch a wrong conclusion in
+words. `/memory turns` shows the notes, and `turn_notes = false` stops them. The model's private
+reasoning is not used, because the audit log does not keep it: the notes rest on what the agent said.
+
+**Earlier conversations.** The agent can search every saved session of this project with
+`recall_search`. It gets the note of a turn, where there is one, and the original words with the date, how that turn ended, and a warning when the
+result was withdrawn since. Nothing is put in front of it unasked, and it is told that an old record is
+to be checked against the project as it is now and is not an instruction. A session you delete is gone
+from the search too.
+
+**Lessons from several cases.** A note says what one turn came down to; a lesson says what several have
+in common. It names the underlying cause, the signs that tell it from others, what to do, and where it
+stops. `/lessons find` has `small_model` compare past turns for shared causes, and the agent can propose
+a lesson itself while it works. Each one must quote at least two different turns exactly, or it is
+refused. Nothing counts until you say so: `/lessons ID` shows one with its cases, `/lessons accept ID`
+or `/lessons reject ID` decides. From then on `recall_search` shows accepted lessons before the cases,
+also when a new case is described in other words. After using one, the agent reports whether it held. A
+lesson that failed once is shown as disputed with that case; accept a narrower one with
+`/lessons accept ID replaces OLD`. If the result of a turn it rests on is withdrawn, so is the lesson.
+The checks show that the cases exist, not that the cause is right: that judgement is yours.
+
+**What really happened, beside what was said.** Each turn is saved with the files it changed and how
+each command ended, read from the records. When the last run of a program failed and no word of the
+answer admits it, you see `Check this: The last run of "pytest -q" ended with exit 1, and the answer
+does not say so.` The agent sees it with your next message, and so do a summary, a search, the next
+task of a team and its check. This compares words: it can miss a failure, for example when a later run
+on fewer files passed, or point at one that does not matter. Exit 1 of `grep`, `diff` and the like
+counts as an answer and not as a failure.
 
 **What the agent keeps, and how to keep the one sentence that matters.** Only some things are in
 every request. The instruction files (`NAILONG.md`, `AGENTS.md`, `CLAUDE.md`, `.nailong/rules/`) and
@@ -550,12 +595,13 @@ steps). The refusal is also printed.
 | `/expand [N]` | full output of the last (or Nth) tool call |
 | `/reasoning [on\|off]` | show or hide the model's reasoning as it streams |
 | `/tools` `/todos` `/plugins` | what the agent has; `/tools new NAME [user]` makes a tool file |
-| `/memory [pins\|show]` | everything the agent carries: pinned rules, instruction files with sizes, the conversation digest and summary, and what is only looked up (notes, wiki, discoveries, knowledge base); `show` prints what is loaded |
+| `/memory [pins\|show\|turns]` | everything the agent carries: pinned rules, instruction files with sizes, the conversation digest and summary, and what is only looked up (notes, wiki, discoveries, knowledge base); `show` prints what is loaded, `turns` the notes that stand in for older turns |
 | `/remember [--user] RULE` `/forget ID` | pin a short standing rule into every request (project, or all projects with `--user`), or remove one |
 | `/paste [N]` | long pasted text kept behind a `[Pasted text #N +L lines]` label: list them or show one |
 | `/trust-tools` | read and approve project tool files before they load |
 | `/variant [NAME\|off]` | switch to a saved set of model parameters |
 | `/skills` `/deploy ARGS` `$deploy ARGS` | list skills, make or install one (`/skills new NAME`, `/skills install DIR`), run one by name |
+| `/lessons [find\|ID\|accept ID\|reject ID]` | general lessons drawn from several past cases |
 | `/agents` | subagents (files and settings) and the ones running in the background |
 | `/mcp` | MCP servers and their tools; `/mcp add NAME COMMAND...`, `/mcp add NAME URL`, `/mcp preset browser`, `/mcp remove NAME` |
 | `/schedule` | prompts that run on a timetable: `list`, `add WHEN -- PROMPT`, `remove ID`, `install` |
@@ -653,6 +699,7 @@ docker_image = "python:3.12-slim"
 web = false
 web_search = false
 autocompact = true
+turn_notes = true                   # send older turns as short notes, written by small_model
 show_reasoning = true             # stream the model's reasoning when it sends any
 notify = false                      # terminal bell when a turn ends
 startup_art = true                  # Nailong on the start screen, where there is colour and room
@@ -675,7 +722,7 @@ hook_env = []                  # extra environment variables passed to hook comm
 require_sandbox = false        # refuse every command while none is sandboxed, in every mode (user file only)
 embedding_model = ""           # turns on meaning-based knowledge search; see /kb embed (user file only)
 embedding_base_url = ""        # embeddings service; defaults to base_url for openai-compatible (user file only)
-small_model = ""               # cheaper model for /compact and /suggest summaries
+small_model = ""               # cheaper model for /compact, /suggest and notes on old turns
 instruction_files = []         # extra instruction files or globs, e.g. ["CONTRIBUTING.md", "docs/*.md"]
 format_on_edit = false         # run ruff/prettier/gofmt/rustfmt/shfmt after edits (user file only)
 diagnostics_on_edit = false    # run ruff check after edits and tell the agent (user file only)
@@ -775,7 +822,14 @@ paused or told something (`/broadcast`). Read-only subagents run in the backgrou
 writes or runs commands may too, but only if its user-level agent file (not a project file) has an
 `allow:` list: a background run never asks anyone, so it may do exactly what that list pre-approves
 and everything else is refused. `/agents` lists them with the file each came
-from and shows background runs.
+from and shows background runs. When one ends, the agent is told with your next message until it has
+read the result.
+
+A subagent starts with its own instructions, your pinned rules and your instruction files, and nothing
+of the conversation; the main agent is told to put the rest in the task. Your hooks, permission rules,
+`/rewind` and file claims hold for it as for the main agent, and its tokens count towards
+`max_budget_usd`. One that can edit reports the files it changed and how its commands ended beside its
+answer. One that stops halfway says what it had already done.
 
 **Instruction files.** `NAILONG.md`, `AGENTS.md` or `CLAUDE.md` are read from the repository root
 down to the project folder (outermost first), then `NAILONG.local.md` (yours, not for
@@ -1018,7 +1072,7 @@ turn only) and `subtask: true` (needs an `agent:`). In the text, `$ARGUMENTS` is
 command's output. A command that only reads (`git status`, `ls`, `echo`...) runs at once; any
 other asks you first, and with no terminal is refused. `@path` attaches a file as usual.
 
-`small_model` names a cheaper model used for `/compact`, auto-compaction and `/suggest`.
+`small_model` names a cheaper model used for `/compact`, auto-compaction, notes on old turns and `/suggest`.
 `[variants.deep]` tables (for example `effort = "high"`, `temperature = 0.2`) are named sets of
 model parameters; `/variant deep` switches and `/variant off` goes back. Starting a message with
 `@name` hands it to the subagent of that name, unless a file of that name exists.
@@ -1146,7 +1200,8 @@ ones; `/discoveries accepted|rejected|all` or an id (`/discoveries d-0001`) show
 
 **`/wiki`, what the agent has learned.** Linked Markdown pages in `.nailong/wiki` (`/wiki` lists
 them, `/wiki PAGE` shows one, `/wiki search TEXT` searches). The agent uses `wiki_read`,
-`wiki_search` and `wiki_write`; a write needs a reason, rebuilds `index.md`, appends to `log.md`
+`wiki_search` (rare words count more, and a long page gains nothing from being long) and
+`wiki_write`; a write needs a reason, rebuilds `index.md`, appends to `log.md`
 and reports `[[links]]` that point nowhere. Every write is a numbered revision kept under
 `.history/`; updating a page needs the `base_revision` that `wiki_read` returned, so a change made
 in between is never overwritten. A page can list the project files it came from (`sources`) and

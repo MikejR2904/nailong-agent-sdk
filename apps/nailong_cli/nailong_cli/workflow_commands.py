@@ -12,6 +12,7 @@ from .build import effort_parameters
 from .custom_tools import reload_custom_tools, trust
 from .directories import add_directory
 from .extra_commands import EXTRA_COMMANDS, EXTRA_HELP
+from .lesson_finder import LESSON_COMMANDS, LESSON_HELP
 from .live_commands import LIVE_COMMANDS, LIVE_HELP
 from .maintenance_commands import MAINTENANCE_COMMANDS, MAINTENANCE_HELP
 from .mcp_config import PRESETS, add_server, remove_server, spec_from_words
@@ -465,6 +466,7 @@ WORKFLOW_HELP = {
     **MAINTENANCE_HELP,
     **MEMORY_HELP,
     **TOKEN_HELP,
+    **LESSON_HELP,
     **MODEL_HELP,
     **LIVE_HELP,
     **EXTRA_HELP,
@@ -497,6 +499,7 @@ WORKFLOW_COMMANDS = {
     **MAINTENANCE_COMMANDS,
     **MEMORY_COMMANDS,
     **TOKEN_COMMANDS,
+    **LESSON_COMMANDS,
     **MODEL_COMMANDS,
     **LIVE_COMMANDS,
     **EXTRA_COMMANDS,

@@ -5,7 +5,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 | File | Lines | Role |
 |---|---:|---|
 | [`starter/__init__.py`](#starter__init__py---the-short-path-public-names-of-the-starter-layer) | 120 | the short path: public names of the starter layer |
-| [`starter/agent.py`](#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 562 | one object that builds the definition, runtime and task, runs them and reports plainly |
+| [`starter/agent.py`](#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 585 | one object that builds the definition, runtime and task, runs them and reports plainly |
 | [`starter/cancel.py`](#startercancelpy---a-flag-a-caller-sets-to-stop-a-run-between-steps) | 16 | a flag a caller sets to stop a run between steps |
 | [`starter/checks.py`](#startercheckspy---output-checks-as-plain-functions-accept-an-answer-only-when-something-else-agrees) | 40 | output checks as plain functions: accept an answer only when something else agrees |
 | [`starter/chain_log.py`](#starterchain_logpy---an-append-only-jsonl-file-whose-records-are-chained-by-hash) | 79 | an append-only JSONL file whose records are chained by hash |
@@ -20,15 +20,15 @@ A wrapper over the existing parts for a caller who wants a working agent without
 | [`starter/images.py`](#starterimagespy---pictures-to-show-the-model-a-file-becomes-a-size-checked-base64-attachment) | 47 | pictures to show the model: a file becomes a size-checked, base64 attachment |
 | [`starter/mcp_tools.py`](#startermcp_toolspy---tools-from-external-mcp-servers-offered-to-an-agent-like-any-other-tool) | 96 | tools from external MCP servers, offered to an agent like any other tool |
 | [`starter/notebook_tools.py`](#starternotebook_toolspy---edit-a-cell-of-a-jupyter-notebook-anywhere-in-a-project-without-running-it) | 60 | edit a cell of a Jupyter notebook anywhere in a project, without running it |
-| [`starter/planner.py`](#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 609 | turn a plain request into a validated plan, then run it as one agent or as a team |
+| [`starter/planner.py`](#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 611 | turn a plain request into a validated plan, then run it as one agent or as a team |
 | [`starter/session_store.py`](#startersession_storepy---a-sessions-turns-on-disk-as-a-hash-chain) | 118 | a session's turns on disk as a hash chain |
-| [`starter/sessions.py`](#startersessionspy---sessions-continue-a-conversation-across-runs-and-processes-or-fork-it) | 174 | sessions: continue a conversation across runs and processes, or fork it |
+| [`starter/sessions.py`](#startersessionspy---sessions-continue-a-conversation-across-runs-and-processes-or-fork-it) | 330 | sessions: continue a conversation across runs and processes, or fork it |
 | [`starter/skills.py`](#starterskillspy---skills-as-files-a-markdown-file-becomes-task-context-the-model-is-given) | 23 | skills as files: a markdown file becomes task context the model is given |
 | [`starter/core_tools.py`](#startercore_toolspy---the-sdks-governed-file-tools-offered-to-an-agent-with-one-call) | 51 | the SDK's governed file tools, offered to an agent with one call |
 | [`starter/models.py`](#startermodelspy---name-a-model-once-the-adapter-and-the-binding-the-agent-definition-needs) | 92 | name a model once: the adapter and the binding the agent definition needs |
-| [`starter/team_run.py`](#starterteam_runpy---run-the-tasks-of-a-plan-check-each-result-and-contain-one-found-wrong-late) | 718 | run the tasks of a plan, check each result and contain one found wrong late |
+| [`starter/team_run.py`](#starterteam_runpy---run-the-tasks-of-a-plan-check-each-result-and-contain-one-found-wrong-late) | 725 | run the tasks of a plan, check each result and contain one found wrong late |
 | [`starter/toolbox.py`](#startertoolboxpy---everything-an-agent-may-call-behind-one-executor-that-runs-only-what-was-handed-to-it) | 129 | everything an agent may call, behind one executor that runs only what was handed to it |
-| [`starter/task_checks.py`](#startertask_checkspy---judge-the-result-of-one-task-of-a-plan-before-any-other-task-uses-it) | 256 | judge the result of one task of a plan before any other task uses it |
+| [`starter/task_checks.py`](#startertask_checkspy---judge-the-result-of-one-task-of-a-plan-before-any-other-task-uses-it) | 265 | judge the result of one task of a plan before any other task uses it |
 | [`starter/tools.py`](#startertoolspy---turn-a-plain-python-function-into-a-tool-the-sdk-can-declare-validate-and-run) | 110 | turn a plain Python function into a tool the SDK can declare, validate and run |
 | [`starter/status_record.py`](#starterstatus_recordpy---write-every-verdict-release-and-withdrawal-of-a-team-as-a-signed-event) | 165 | write every verdict, release and withdrawal of a team as a signed event |
 | [`starter/task_files.py`](#startertask_filespy---give-each-attempt-its-own-copy-of-the-project-and-merge-it-once-accepted) | 537 | give each attempt its own copy of the project and merge it once accepted |
@@ -36,8 +36,11 @@ A wrapper over the existing parts for a caller who wants a working agent without
 | [`starter/check_basis.py`](#startercheck_basispy---say-what-a-check-rests-on-and-how-independent-it-is) | 91 | say what a check rests on and how independent it is |
 | [`starter/copy_git.py`](#startercopy_gitpy---git-history-in-a-copy-and-joining-two-edits) | 67 | git history in a copy, and joining two edits |
 | [`starter/redo_origin.py`](#starterredo_originpy---suggest-which-earlier-task-a-mistake-came-from) | 85 | suggest which earlier task a mistake came from |
-| [`starter/team_checks.py`](#starterteam_checkspy---ask-the-check-about-results-and-about-suspects) | 140 | ask the check about results and about suspects |
+| [`starter/team_checks.py`](#starterteam_checkspy---ask-the-check-about-results-and-about-suspects) | 144 | ask the check about results and about suspects |
 | [`starter/unmentioned.py`](#starterunmentionedpy---find-tool-results-an-answer-leaves-out) | 158 | find tool results an answer leaves out |
+| [`starter/handover.py`](#starterhandoverpy---what-a-worker-of-a-team-is-told) | 140 | what a worker of a team is told |
+| [`starter/work_record.py`](#starterwork_recordpy---what-a-run-did-from-its-records) | 281 | what a run did, from its records |
+| [`starter/turn_notes.py`](#starterturn_notespy---what-an-older-turn-of-a-session-comes-down-to) | 103 | what an older turn of a session comes down to |
 
 ---
 
@@ -55,7 +58,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/agent.py` - one object that builds the definition, runtime and task, runs them and reports plainly
 
-*562 lines · depends on: `agent/base_agent/types.py`, `agent/cost_model.py`, `agent/evidence_profile/__init__.py`, `agent/model.py`, `agent/runtime.py`, `agent/verification.py`, `foundations/contracts.py`, `memory/context_projection.py`, `memory/episode_store.py`, `starter/checks.py`, `starter/hooks.py`, `starter/models.py`, `starter/session_store.py`, `starter/sessions.py`, `starter/toolbox.py`, `starter/tools.py` · used by: `starter/__init__.py`, `starter/sessions.py` · not re-exported at the package root*
+*585 lines · depends on: `agent/base_agent/types.py`, `agent/cost_model.py`, `agent/evidence_profile/__init__.py`, `agent/model.py`, `agent/runtime.py`, `agent/verification.py`, `foundations/contracts.py`, `memory/context_projection.py`, `memory/episode_store.py`, `starter/checks.py`, `starter/hooks.py`, `starter/models.py`, `starter/session_store.py`, `starter/sessions.py`, `starter/toolbox.py`, `starter/tools.py` · used by: `starter/__init__.py`, `starter/sessions.py` · not re-exported at the package root*
 
 **Role in the workflow.** `Agent` is the wrapper over `AgentDefinition`, `AgentRuntimeServices`, `ScopedAgentTask` and `BaseAgent`. Its constructor takes a `ModelSetup`, instructions and the tools the caller hands over, and builds the definition once (default output: an object with `status` `"complete"` and a string `answer`; or a JSON Schema dict; or a pydantic class). Each `run` makes a fresh task id and a fresh `BaseAgent`, so one `Agent` can serve concurrent runs. The result is an `Answer`: `ok`, `text`, `output`, `reason`, `steps`, and the full `AgentResult` in `result`.
 
@@ -70,8 +73,8 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Agent.__init__(self, *, model: ModelSetup, instructions: str, tools: Sequence[FunctionTool | ToolGroup]=(), fallbacks: Sequence[ModelSetup]=(), output: dict[str, Any] | type[BaseModel] | None=None, approve: Approver | None=None, recoverable_refusals: bool=False, before_tool: Sequence[BeforeTool]=(), after_tool: Sequence[AfterTool]=(), check: OutputCheck | None=None, on_stream: ModelStreamListener | None=None, skills: Sequence[SkillContext]=(), max_steps: int=12, deadline_seconds: float | None=None, model_turn_timeout_seconds: float | None=None, tool_timeout_seconds: float | None=None, context: ContextProjectionPolicy | None=None, memory: Callable[[], InMemoryEpisodeStore] | None=None, history_limit: int | None=None, prices: PriceTable | None=None, workspace: Path=DEFAULT_WORKSPACE, evidence: EvidenceProfile | None=None, services: AgentRuntimeServices | None=None, name: str='agent') -> None` - Builds the tool box, the model (a failover chain when `fallbacks` is given), the optional hooks, output check, skills, watchdog limits, context policy, memory factory, history limit and price table, then opens the durable stores below `workspace` (with `evidence` applied) unless `services` is given, and the session store beside them. `recoverable_refusals` runs the before-hooks inside the executor and returns refusals and declined approvals as failed results, so the model can adapt and the run goes on (an interactive application wants this); the default keeps the core's behaviour, where a refusal ends the run as blocked. Passing both `services` and `evidence` raises `ValueError`. `max_steps` becomes the termination policy's iteration limit. `authorization_policy=` makes every call that may write need a decider of the class the policy names (the toolbox enforces it and records each decision, signed with the run-head key when the services have one); `effects=` takes an `EffectRecorder`, and each call's report becomes a `tool.effects` telemetry event. `checkpoint_interval_seconds=` signs a checkpoint once a run has started and then at that interval, so a run that is killed can still be checked; None (the default) takes one only when the run ends.
   - `Agent.name(self) -> str` - Property: the agent's name, used in task ids and session records.
   - `Agent.definition(self) -> AgentDefinition` - Property: the `AgentDefinition` built from the agent's settings and its tools as they are now, so tools a forge activated since the last run are included.
-  - `Agent.session(self, name: str | None=None, *, history_turns: int=DEFAULT_HISTORY_TURNS, history_chars: int=DEFAULT_HISTORY_CHARS) -> Session` - Starts a new, empty session under this agent (a generated id when no name is given); an existing id raises `SESSION_EXISTS`.
-  - `Agent.resume(self, name: str, *, history_turns: int=DEFAULT_HISTORY_TURNS, history_chars: int=DEFAULT_HISTORY_CHARS) -> Session` - Opens an existing session after verifying its hash chain; raises `SESSION_NOT_FOUND` or `CHAIN_LOG_BROKEN` naming the session and line.
+  - `Agent.session(self, name: str | None=None, *, history_turns: int=DEFAULT_HISTORY_TURNS, history_chars: int=DEFAULT_HISTORY_CHARS, whole_turns: int=DEFAULT_WHOLE_TURNS) -> Session` - Starts a new, empty session under this agent (a generated id when no name is given); an existing id raises `SESSION_EXISTS`.
+  - `Agent.resume(self, name: str, *, history_turns: int=DEFAULT_HISTORY_TURNS, history_chars: int=DEFAULT_HISTORY_CHARS, whole_turns: int=DEFAULT_WHOLE_TURNS) -> Session` - Opens an existing session after verifying its hash chain; raises `SESSION_NOT_FOUND` or `CHAIN_LOG_BROKEN` naming the session and line.
   - `Agent.sessions(self) -> list[str]` - The ids of the sessions saved in this workspace.
   - `Agent.latest_session(self) -> str | None` - The id of the session written most recently, or none when there are no sessions.
   - `Agent.delete_session(self, session_id: str) -> None` - Deletes a saved session's log for good; raises `SESSION_NOT_FOUND` naming the saved sessions when there is none by that id. The caller decides whether to ask first and which session is in use.
@@ -81,7 +84,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Agent.stream.listener(event: ModelStreamEvent) -> None` - Passes each event to the `on_stream` callback, then to the queue the generator reads.
   - `Agent.stream.drive() -> Answer` - Runs the task in the background and always signals the generator when it ends, so the loop cannot hang.
   - `Agent.run_sync(self, prompt: str, *, input: dict[str, Any] | None=None, criteria: Sequence[str]=(), skills: Sequence[SkillContext]=(), session: str | None=None, resume_from: Answer | None=None) -> Answer` - `asyncio.run` of `run` for scripts; inside a running event loop, or with MCP tools whose connections belong to one loop, it raises a `RuntimeError` that says to await `run` instead.
-  - `Agent.as_tool(self, *, name: str, description: str, needs_approval: bool=False) -> FunctionTool` - Wraps this agent as a tool for another agent: the call runs a new task and returns its text, and a run that does not complete raises an error naming the agent and the reason, which the parent sees as a failed tool result.
+  - `Agent.as_tool(self, *, name: str, description: str, needs_approval: bool=False, read_only: bool=False, report_work: bool=False, on_answer: Callable[[Answer], None] | None=None) -> FunctionTool` - Wraps this agent as a tool for another agent: the call runs a new task and returns its text, and a run that does not complete raises an error naming the agent and the reason, which the parent sees as a failed tool result.
   - `Agent.as_tool.delegate(task: str) -> str` - The function the parent calls: runs the task and returns the answer text.
   - `Agent.say(self, message: str) -> None` - Tells the running agent something; it reads the message at its next step, or at the start of the next run if none is active. Raises `ValueError` from `MessageInbox.put` when the message is empty, too long or the queue is full.
   - `Agent.close(self) -> None` - Closes the audit-log handles and the telemetry connection so the workspace can be moved or deleted, which Windows refuses while they are open; repeated calls are safe. Tool groups the caller connected, such as MCP, are the caller's to close.
@@ -400,13 +403,12 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `PlanProposal.run_team(self, factory: WorkerFactory, *, max_parallel: int=DEFAULT_PARALLEL, on_task: TaskEvent | None=None, close: bool=True, completed: Mapping[str, str | TaskOutcome] | None=None, attempts: int=1, notes: Mapping[str, str] | None=None, should_retry: Callable[[PlannedTask], bool] | None=None, check: TaskCheck | None=None, hold: HoldRule=irreversible, redos: int=1, reached: Reached | None=None, control: TeamControl | None=None, record: StatusRecord | None=None, files: TaskFiles | None=None, behind: Behind | None=None) -> TeamResult` *(async)* - Runs the tasks as a team through `starter/team_run.py`. `check` judges each result, `hold` says which calls wait for a verified one, `redos` bounds withdrawals, `reached` adds links through files and `control` is the host's handle. Results in `completed` are replayed, `notes` go into a task's first prompt and `should_retry` can stop retries.
   - `PlanProposal.worker_prompt(self, task: PlannedTask, outcomes: Mapping[str, TaskOutcome]) -> str` - A task's prompt: the original request, its instructions, when it is done and the earlier results, an unverified one labelled as such.
   - `PlanProposal.final_text(self, outcomes: Mapping[str, TaskOutcome]) -> str` - The answer of the final task, or each final task's answer under its name when there are several.
-- `_labelled(name: str, outcome: TaskOutcome) -> str` - One earlier result as a prompt section, marked when its check could not decide.
 - `_signal(name: str, taker: str, takers: Mapping[str, Sequence[str]]) -> str` - The name of one hand-over: the result, or the result and the taker when several tasks need it.
-- `planner_instructions(roles: Sequence[Role], max_tasks: int) -> str` - The planner model's instructions: keep plans small, one task when the job is simple, how to name tasks and results, and the roles available.
+- `planner_instructions(roles: Sequence[Role], max_tasks: int, guidance: str='') -> str` - The planner model's instructions: keep plans small, one task when the job is simple, how to name tasks and results, and the roles available.
 - **class `Planner`** - Asks a model for a plan draft, compiles and validates it, and feeds problems back for a corrected draft, up to `max_attempts` times. Roles come from the caller; with none, a single generic worker.
-  - `Planner.__init__(self, *, model: ModelSetup, roles: Sequence[Role]=(), max_tasks: int=DEFAULT_MAX_TASKS, max_attempts: int=DEFAULT_ATTEMPTS, workspace: Path=DEFAULT_WORKSPACE / 'planner') -> None` - Takes the model, roles, task and attempt limits and the workspace; rejects a limit below one and duplicate role names.
-  - `Planner.plan(self, request: str) -> PlanProposal *(async)*` - Returns a `PlanProposal` for a request, or raises `PlannerError` naming the last problems; an empty request is refused.
-  - `Planner.plan_sync(self, request: str) -> PlanProposal` - `asyncio.run` of `plan`.
+  - `Planner.__init__(self, *, model: ModelSetup, roles: Sequence[Role]=(), max_tasks: int=DEFAULT_MAX_TASKS, max_attempts: int=DEFAULT_ATTEMPTS, workspace: Path=DEFAULT_WORKSPACE / 'planner', guidance: str='') -> None` - Takes the model, roles, task and attempt limits and the workspace; rejects a limit below one and duplicate role names.
+  - `Planner.plan(self, request: str, *, context: str='') -> PlanProposal` - Returns a `PlanProposal` for a request, or raises `PlannerError` naming the last problems; an empty request is refused.
+  - `Planner.plan_sync(self, request: str, *, context: str='') -> PlanProposal` - `asyncio.run` of `plan`.
   - `Planner._ask(self, prompt: str, problems: list[str]) -> PlanDraft | None *(async)*` - One planner run for one prompt; returns the draft or records why there was none.
 - `_retry_prompt(request: str, previous: str, problems: Sequence[str]) -> str` - The request, the previous draft and the problems, asking for a corrected plan.
 
@@ -436,6 +438,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `SessionStore._existing(self, session_id: str) -> ChainedLog` - The log for a session that must exist.
   - `SessionStore._copy(self, session_id: str, kind: str, fields: dict[str, Any]) -> None` - Copies a session's turns and the summaries they cover into a new session.
   - `SessionStore.add_summary(self, session_id: str, text: str, upto: int, *, run_id: str | None=None) -> dict[str, Any]` - Appends a summary record covering turns up to a number, on the same hash chain, with the run that wrote it (`written_by`) when given.
+  - `SessionStore.add_notes(self, session_id: str, notes: dict[int, dict[str, Any]], run_id: str | None=None) -> dict[str, Any]` - Store what each of these turns comes down to; a later note of a turn replaces it.
 - `_now() -> str` - The current UTC time as ISO text.
 
 ---
@@ -447,7 +450,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 **Contents**
 
 - **class `Session`** - A named conversation on one agent.
-  - `Session.__init__(self, agent: Agent, store: SessionStore, session_id: str, history_turns: int, history_chars: int) -> None` - Takes the agent, the store, the id and the two history bounds, each at least 1.
+  - `Session.__init__(self, agent: Agent, store: SessionStore, session_id: str, history_turns: int, history_chars: int, whole_turns: int=DEFAULT_WHOLE_TURNS) -> None` - Takes the agent, the store, the id and the two history bounds, each at least 1.
   - `Session.turns(self) -> list[dict[str, Any]]` - Property: the recorded turns, verified.
   - `Session.forked_from(self) -> dict[str, Any] | None` - Property: the source session, turn and hash if this session is a fork, otherwise none.
   - `Session.history(self) -> dict[str, Any]` - The bounded digest of earlier turns given to the model, oldest first, with `omitted_turns`.
@@ -458,9 +461,19 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Session.compact(self, summary: str, upto: int | None=None, *, run_id: str | None=None) -> int` - Records a summary of the turns not yet covered and returns how many turns it covers.
   - `Session.summary(self) -> dict[str, Any] | None` - Property: the latest summary record, or none.
   - `Session.uncompacted_turns(self) -> list[dict[str, Any]]` - The recorded turns after the last summary.
-- `_turn_record(prompt: str, answer: Answer) -> dict[str, Any]` - The stored fields of a finished turn, with the answer clipped to 4,000 characters.
-- `_digest_turn(record: dict[str, Any]) -> dict[str, Any]` - One turn as the model sees it, with the prompt, answer and tool lines clipped.
+  - `Session.add_turn(self, prompt: str, answer: str, *, status: str='completed', run_ids: Sequence[str]=(), steps: int=0, work: WorkRecord | None=None) -> None` - Add a turn that other agents did, such as a team, so that the next turn knows of it. `run_ids` names the runs its answer came from.
+  - `Session.notes(self) -> dict[int, TurnNote]` *(property)* - What each noted turn comes down to, by its number.
+  - `Session.turns_to_note(self) -> list[dict[str, Any]]` - The turns that are sent at length though they are not among the last: no summary covers them, they have no note, and one would be shorter.
+  - `Session.add_notes(self, notes: Mapping[int, TurnNote], *, run_id: str | None=None) -> None` - Keep a note for each turn number; `run_id` names the agent run that wrote them.
+- `_turn_record(prompt: str, answer: Answer, work: WorkRecord) -> dict[str, Any]` - The stored fields of a finished turn, with what the record says was done and what the answer leaves out.
+- `_digest_turn(record: dict[str, Any], room: int) -> dict[str, Any]` - One turn as the model sees it, cut to the room there is, with what was done.
 - `_clip(text: str, limit: int) -> str` - Truncates text with a marker.
+- `runs_of(turn: dict[str, Any]) -> tuple[str, ...]` - The runs a turn of a session came from.
+- `_work_of(work: WorkRecord, answer: str) -> dict[str, Any]` - The fields of a turn that hold its recorded work and what its answer leaves out.
+- `_size(entry: dict[str, Any]) -> int` - The length of an entry as it is sent.
+- `notes_in(records: Sequence[Mapping[str, Any]]) -> dict[int, TurnNote]` - The latest note of each turn in a session's records.
+- `_noted_turn(record: dict[str, Any], note: TurnNote) -> dict[str, Any]` - One turn as its note, with what was done and what its answer left out.
+- `_what_happened(record: dict[str, Any]) -> dict[str, Any]` - What the record says of a turn beside its answer.
 
 ---
 
@@ -527,7 +540,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/team_run.py` - run the tasks of a plan, check each result and contain one found wrong late
 
-*718 lines · depends on: `starter/agent.py`, `starter/cancel.py`, `starter/handoffs.py`, `starter/holds.py`, `starter/task_checks.py` · used by: `starter/__init__.py`, `starter/planner.py` · not re-exported at the package root*
+*725 lines · depends on: `starter/agent.py`, `starter/cancel.py`, `starter/handoffs.py`, `starter/holds.py`, `starter/task_checks.py` · used by: `starter/__init__.py`, `starter/planner.py` · not re-exported at the package root*
 
 **Role in the workflow.** The engine behind `PlanProposal.run_team`. A task starts as soon as everything it needs is done. A result the check rejects is tried again before any other task sees it. A result found wrong later, by the check of a task that used it or by the host through `TeamControl`, is withdrawn: every task it reached is stopped or has its result dropped, it is redone with the reason in its prompt, and those tasks run again. Other tasks keep running.
 
@@ -536,7 +549,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 **Contents**
 
 - **class `TaskOutcome`** - How a task ended: `completed`, `failed` or `skipped`, its text, reason and run id, whether a check accepted it, the verdict, and the calls that were held.
-  - fields: `status`, `text`, `reason`, `run_id`, `checked`, `verdict`, `held`, `support`, `combined`
+  - fields: `status`, `text`, `reason`, `run_id`, `checked`, `verdict`, `held`, `support`, `combined`, `work`
 - **class `Containment`** - One withdrawn result: why, the tasks it reached, which were stopped while running, which started tasks were left alone, whether it was redone, and a note when file links could not be read.
   - fields: `task`, `reason`, `reached`, `stopped`, `kept`, `redone`, `note`, `left`
 - **class `TeamResult`** - Whether every task completed, the final text, the outcomes, the order tasks started and the containments.
@@ -623,7 +636,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/task_checks.py` - judge the result of one task of a plan before any other task uses it
 
-*256 lines · depends on: `starter/agent.py` and `starter/planner.py` (types only) · used by: `starter/planner.py`, `starter/team_run.py` · not re-exported at the package root*
+*265 lines · depends on: `starter/agent.py` and `starter/planner.py` (types only) · used by: `starter/planner.py`, `starter/team_run.py` · not re-exported at the package root*
 
 **Role in the workflow.** `run_team(check=...)` calls the caller's check with a `TaskReview`. It returns True, False, None, a reason string, `(accepted, reason)` or a `TaskVerdict`. `review_with(factory)` makes a check from an agent the caller builds with `output=ReviewReply`; that reviewer always sees the original request and the inputs of the task, since a reviewer shown only the answer cannot see that the answer drifted from the request.
 
@@ -632,7 +645,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 **Contents**
 
 - **class `TaskReview`** - What a check is shown: the request, the task, the answer, the run id, the earlier results it was given and the attempt.
-  - fields: `request`, `task`, `text`, `run_id`, `inputs`, `attempt`, `directory`, `unmentioned`, `unmentioned_omitted`, `unmentioned_problem`, `combined`, `suspected`
+  - fields: `request`, `task`, `text`, `run_id`, `inputs`, `attempt`, `directory`, `unmentioned`, `unmentioned_omitted`, `unmentioned_problem`, `combined`, `suspected`, `work`
 - **class `TaskVerdict`** - `accepted`, `rejected` or `unknown`, the reason, and in `blames` the earlier tasks whose results are the real problem.
   - fields: `verdict`, `reason`, `blames`, `wrong_text`, `basis`
 - `judge(check: TaskCheck, review: TaskReview, upstream: frozenset[str] | None) -> TaskVerdict` *(async)* - Calls a check, sync or async, and turns whatever it does into a verdict.
@@ -818,14 +831,14 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/team_checks.py` - ask the check about results and about suspects
 
-*140 lines · depends on: `starter/task_checks.py`, `starter/redo_origin.py`, `starter/unmentioned.py` · used by: `starter/team_run.py` · not re-exported at the package root*
+*144 lines · depends on: `starter/task_checks.py`, `starter/redo_origin.py`, `starter/unmentioned.py` · used by: `starter/team_run.py` · not re-exported at the package root*
 
 **Role in the workflow.** Stands between the team runner and the caller's check.
 
 **Contents**
 
 - **class `Work`** - What a check needs to know of a finished attempt beside its answer.
-  - fields: `models`, `unmentioned`
+  - fields: `models`, `unmentioned`, `record`
 - **class `Earlier`** - A completed earlier task, as a check is asked about it again.
   - fields: `task`, `text`, `run_id`, `inputs`
 - `work_of(agent: Any, answer: Any) -> Work` - The models behind an attempt and the results its answer leaves out. An agent that keeps no records, such as a stand-in of the caller, gives none.
@@ -855,6 +868,75 @@ A wrapper over the existing parts for a caller who wants a working agent without
 - `_tokens(text: str) -> set[str]` - The particular words of a text: those with a digit, an underscore, a slash, a dot or a capital inside. Ordinary words say too little about which result is meant.
 - `_text(value: Any) -> str` - A tool output or its arguments as plain text.
 - `_cut(text: str, limit: int) -> str` - Shortens a text and says how much was left out.
+
+---
+
+### `starter/handover.py` - what a worker of a team is told
+
+*140 lines · depends on: `starter/task_checks.py` · used by: `starter/planner.py`, `starter/team_run.py` · not re-exported at the package root*
+
+**Role in the workflow.** Writes the task text of a worker. Beside its own task it gets each earlier answer with the recorded files, commands and verdict behind it, the results from further back in short, what was said before the request, and which later task needs what from it. It is asked to pass on what must hold as exactly that.
+
+**Contents**
+
+- `background(request: str, context: str) -> str` - The request, with what was said before it when there is any.
+- `handover(request: str, context: str, task: PlannedTask, tasks: Sequence[PlannedTask], outcomes: Mapping[str, TaskOutcome]) -> str` - The whole task text of a worker.
+- `named_results(task: PlannedTask) -> list[str]` - The results a task was asked for by name, without the ones that only set the order.
+- `_has_text(name: str, outcomes: Mapping[str, TaskOutcome]) -> bool` - Whether an earlier task left an answer.
+- `_behind(names: Sequence[str], by_id: Mapping[str, PlannedTask]) -> list[str]` - The tasks behind these, the nearest first.
+- `_result(task: PlannedTask, outcome: TaskOutcome, limit: int | None=None) -> str` - One earlier result: its answer, what the record has of its work and what its check said.
+- `_what_follows(task: PlannedTask, tasks: Sequence[PlannedTask]) -> str` - Who works on from this task and what each needs from it.
+
+---
+
+### `starter/work_record.py` - what a run did, from its records
+
+*281 lines · depends on: `memory/context_projection.py`, `tools/artifact_locations.py`, `tools/artifacts.py` · used by: `starter/sessions.py`, `starter/agent.py`, `starter/team_run.py`, `starter/task_checks.py`, `starter/team_checks.py` · not re-exported at the package root*
+
+**Role in the workflow.** An answer is what an agent says happened. This reads what did happen: the files the run changed, from its signed list of writes, and how each command ended, from the stored tool results. The next turn, the next agent, a check and the user get it beside the answer. `unsaid` names a command whose last run failed when no word of the answer admits a failure; it compares words, so it says where to look and decides nothing.
+
+**Contents**
+
+- **class `CommandRun`** - The last run of one command. `exit_code` is None when it was stopped, and then `outcome` says how.
+  - fields: `command`, `exit_code`, `outcome`
+  - `CommandRun.failed(self) -> bool` *(property)* - Whether it ended badly; exit 1 of a search or a comparison is an answer, not a failure.
+  - `CommandRun.ended(self) -> str` *(property)* - How it ended, in words.
+  - `CommandRun.__str__(self) -> str` - The command with how it ended.
+- **class `WorkRecord`** - `problem` says why part of the record could not be read; the rest still holds.
+  - fields: `files`, `commands`, `problem`
+  - `WorkRecord.__bool__(self) -> bool` - Whether it holds anything.
+  - `WorkRecord.failures(self) -> tuple[CommandRun, ...]` - The commands that ended badly and that no later run of the same program made good. A later run on fewer files counts, so this can miss a failure; it does not invent one.
+  - `WorkRecord.unsaid(self, answer: str) -> tuple[CommandRun, ...]` - Those failures, when nothing in the answer says that something failed. It compares words, so it is a reason to look and not a verdict.
+  - `WorkRecord.lines(self) -> list[str]` - The record in short, for a prompt.
+  - `WorkRecord.payload(self) -> dict[str, Any]` - The record as JSON; `WorkRecord.of` reads it back.
+  - `WorkRecord.of(cls, body: Any) -> WorkRecord` - The record a payload holds; an empty one when it holds none.
+- `work_record(services: AgentRuntimeServices, run_id: str) -> WorkRecord` - What one run did, with the work of agents it called that reported theirs.
+- `_files_written(services: AgentRuntimeServices, run_id: str) -> list[str]` - The files the run declared as its own writes, a deleted one marked so.
+- `_add_call(call: Any, result: Any, files: dict[str, None], commands: dict[str, CommandRun]) -> None` - Adds what one tool result says of a command, or of the work of an agent it called.
+- `_command_text(call: Mapping[str, Any]) -> str` - The command of a call, cut when long.
+- `_program(command: str) -> str` - What a command runs, without its folder, variables and arguments: `pytest` for `cd app && python -m pytest -q`.
+- `_bare(word: str) -> str` - A program's name without its folder and suffix.
+- `_some(names: Sequence[str], limit: int) -> str` - The first names of a list and how many are left.
+
+---
+
+### `starter/turn_notes.py` - what an older turn of a session comes down to
+
+*103 lines · depends on: `foundations/contracts.py` · used by: `starter/sessions.py` · not re-exported at the package root*
+
+**Role in the workflow.** Holds the note that stands in for an older turn: the conclusion, the reasoning behind it, what was ruled out, what is open and the user's own limits. `Session.history` sends it instead of the turn; the turn stays in the session. The caller writes the note, usually with a cheap model, and `checked_note` refuses one with a figure the turn does not have.
+
+**Contents**
+
+- **class `TurnNote`** *(bases: StrictModel)* - The use of one turn. All of it empty says that the turn left nothing worth keeping.
+  - fields: `concluded`, `because`, `ruled_out`, `still_open`, `user_said`
+  - `TurnNote.__bool__(self) -> bool` - Whether the turn left anything.
+  - `TurnNote.payload(self) -> dict[str, str | list[str]]` - The filled fields as JSON.
+  - `TurnNote.text(self) -> str` - The note as lines of text.
+- `checked_note(note: TurnNote, prompt: str, sources: Sequence[str], *, must_keep: Sequence[str]=()) -> TurnNote` - The note as it may be kept. A figure that is in none of `sources` raises `ValueError`. A quotation the user did not write is left out, and `must_keep` is added to the quotations. Long fields are cut.
+- `_items(values: Sequence[str]) -> list[str]` - The items that are not blank, each cut and at most six.
+- `_cut(text: str, limit: int) -> str` - Text cut to a limit, marked when it was.
+- `_flat(text: str) -> str` - Text without case and extra spaces, to compare wordings.
 
 ---
 

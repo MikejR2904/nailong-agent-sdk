@@ -70,6 +70,7 @@ DEFAULTS: dict[str, Any] = {
     "notify": False,
     "startup_art": True,
     "autocompact": True,
+    "turn_notes": True,
     "show_reasoning": True,
     "allow_insecure_http": False,
     "require_sandbox": False,
@@ -184,6 +185,7 @@ class CliConfig:
     notify: bool
     startup_art: bool
     autocompact: bool
+    turn_notes: bool
     show_reasoning: bool
     allow_insecure_http: bool
     require_sandbox: bool
@@ -339,6 +341,7 @@ def load_config(
         notify=bool(merged["notify"]),
         startup_art=bool(merged["startup_art"]),
         autocompact=bool(merged["autocompact"]),
+        turn_notes=bool(merged["turn_notes"]),
         show_reasoning=bool(merged["show_reasoning"]),
         allow_insecure_http=bool(merged["allow_insecure_http"]),
         require_sandbox=bool(merged["require_sandbox"]),

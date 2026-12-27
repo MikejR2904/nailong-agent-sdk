@@ -14,6 +14,7 @@ from .check_basis import model_names
 from .redo_origin import Behind, OriginSuggestion, OriginVerdict, suggest_origin, usable_quotes
 from .task_checks import ACCEPTED, REJECTED, TaskCheck, TaskReview, TaskVerdict, judge
 from .unmentioned import Unmentioned, unmentioned_results
+from .work_record import WorkRecord, work_record
 
 if TYPE_CHECKING:
     from .planner import PlannedTask
@@ -25,6 +26,7 @@ class Work:
 
     models: tuple[str, ...] = ()
     unmentioned: Unmentioned = Unmentioned()
+    record: WorkRecord = WorkRecord()
 
 
 @dataclass(frozen=True)
@@ -49,7 +51,8 @@ def work_of(agent: Any, answer: Any) -> Work:
         found = unmentioned_results(journal, answer.result.task_id, answer.text)
     except (OSError, ValueError) as error:
         found = Unmentioned(problem=f"{type(error).__name__}: {error}")
-    return Work(model_names(agent), found)
+    done = work_record(services, answer.result.task_id)
+    return Work(model_names(agent), found, done)
 
 
 class TaskJudge:
@@ -87,6 +90,7 @@ class TaskJudge:
             left_out.problem,
             combined,
             suspected,
+            WorkRecord() if work is None else work.record,
         )
         return await judge(self._check, review, upstream)
 

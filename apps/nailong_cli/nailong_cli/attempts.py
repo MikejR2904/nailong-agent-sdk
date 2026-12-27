@@ -18,7 +18,16 @@ from .hooks import EDIT_TOOL_NAMES, build_hooks
 from .post_edit import PostEdit, checkers_from_table
 from .shell_sessions import make_shell_sessions
 
-WRITES_PROSE = frozenset({"discovery_publish", "notes_write", "todo_write", "wiki_write"})
+WRITES_PROSE = frozenset(
+    {
+        "discovery_publish",
+        "lesson_outcome",
+        "lesson_propose",
+        "notes_write",
+        "todo_write",
+        "wiki_write",
+    }
+)
 SHARED_FOLDERS = (".venv", "venv", "node_modules")
 ONE_MB = 1_000_000
 

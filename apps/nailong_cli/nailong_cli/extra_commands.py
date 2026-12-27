@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from .config import project_config_path, user_config_path
+from .handing_over import history_room
 from .hook_protocol import CLAUDE_NAMES
 from .setup import SetupCancelled, run_setup
 
@@ -100,6 +101,7 @@ def _config(state, arguments: list[str]) -> bool:
         ("max steps per turn", config.max_steps),
         ("web / search", f"{config.web} / {config.web_search}"),
         ("autocompact", config.autocompact),
+        ("notes on old turns", config.turn_notes),
         ("offline", config.offline),
         ("hooks", len(config.hooks)),
         ("mcp servers", ", ".join(config.mcp_servers) or "(none)"),
@@ -142,7 +144,7 @@ def _rename(state, arguments: list[str]) -> bool:
     if new in state.agent.sessions():
         raise ValueError(f'A session called "{new}" already exists; pick another name.')
     SessionStore(state.agent.services.run_root).fork(old, new, state.agent.name, None)
-    state.session = state.agent.resume(new)
+    state.session = state.agent.resume(new, **history_room(state.config))
     state.agent.delete_session(old)
     state.console.line(f"  Renamed {old} to {new} ({len(state.session.turns)} turn(s) kept).")
     return True

@@ -22,6 +22,7 @@ from nailong_agent_sdk.starter import FunctionTool, tool
 from nailong_agent_sdk.tools.policy import sensitive_pattern_for
 
 from .memory_refs import actor, digest, may_write_authoritative, parse_ref
+from .ranking import best_passage, rank, words
 from .run_status import RunStatus, marked, producing_run
 from .storage import append_durably, exclusive
 from .storage import atomic_write as _atomic_write
@@ -29,7 +30,8 @@ from .storage import atomic_write as _atomic_write
 MAX_PAGE_CHARS = 20_000
 MAX_PAGES = 500
 MAX_SOURCES = 10
-SNIPPET_CHARS = 160
+SNIPPET_CHARS = 220
+NAME_WEIGHT = 3
 MAX_HITS = 10
 LOCK_WAIT_SECONDS = 10.0
 LOCK_STALE_SECONDS = 60.0
@@ -489,22 +491,25 @@ class Wiki:
         return fixed
 
     def search(self, query: str, limit: int = MAX_HITS) -> list[dict[str, Any]]:
-        words = [word.lower() for word in re.findall(r"\w+", query) if len(word) > 1]
-        if not words:
+        if not words(query):
             raise ValueError("query needs at least one word of two or more letters.")
-        hits: list[dict[str, Any]] = []
-        for name in self.names():
-            text = (self._directory / f"{name}.md").read_text(encoding="utf-8")
-            lowered = text.lower()
-            score = sum(lowered.count(word) for word in words) + 3 * sum(
-                word in name for word in words
-            )
-            if score:
-                at = min((lowered.find(word) for word in words if word in lowered), default=0)
-                snippet = " ".join(text[max(0, at - 60) : at + SNIPPET_CHARS].split())
-                hits.append({"page": name, "score": score, "snippet": snippet})
-        hits.sort(key=lambda item: -item["score"])
-        return [{**hit, **self._flags(hit["page"])} for hit in hits[: min(limit, MAX_HITS)]]
+        texts = {
+            name: (self._directory / f"{name}.md").read_text(encoding="utf-8")
+            for name in self.names()
+        }
+        ranked = rank(
+            query,
+            {name: f"{text}\n{' '.join([name] * NAME_WEIGHT)}" for name, text in texts.items()},
+        )
+        return [
+            {
+                "page": name,
+                "score": score,
+                "snippet": " ".join(best_passage(query, texts[name], SNIPPET_CHARS).split()),
+                **self._flags(name),
+            }
+            for name, score in ranked[: min(limit, MAX_HITS)]
+        ]
 
     @staticmethod
     def _log_line(entry: dict[str, Any]) -> str:

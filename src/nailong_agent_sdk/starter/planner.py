@@ -25,11 +25,12 @@ from ..state.planning import (
     TaskSignalUse,
 )
 from .agent import DEFAULT_WORKSPACE, Agent, Answer
+from .handover import ORDER_ONLY, background, handover
 from .holds import HoldRule, irreversible
 from .models import ModelSetup
 from .redo_origin import Behind
 from .status_record import StatusRecord
-from .task_checks import UNKNOWN, TaskCheck
+from .task_checks import TaskCheck
 from .task_files import TaskFiles
 from .team_run import (
     Reached,
@@ -221,7 +222,7 @@ def _task(tasks: Sequence[DraftTask], task_id: str) -> DraftTask:
 
 
 def _turn_signal(task_id: str) -> str:
-    return "turn_after_" + task_id.replace("-", "_")
+    return ORDER_ONLY + task_id.replace("-", "_")
 
 
 def _planned(
@@ -357,6 +358,7 @@ class PlanProposal:
     plan: Plan
     choice: ArchitectureChoice
     roles: tuple[Role, ...]
+    context: str = ""
 
     @property
     def gap_metadata(self) -> GapMetadata:
@@ -460,16 +462,7 @@ class PlanProposal:
             control.release()
 
     def worker_prompt(self, task: PlannedTask, outcomes: Mapping[str, TaskOutcome]) -> str:
-        parts = [
-            f"Original request: {self.request}",
-            f"Your task ({task.id}): {task.instructions}",
-            f"Done when: {task.done_when}",
-        ]
-        upstream = [parent for parent in task.depends_on if outcomes[parent].text]
-        if upstream:
-            parts.append("Results from earlier tasks:")
-            parts.extend(_labelled(parent, outcomes[parent]) for parent in upstream)
-        return "\n\n".join(parts)
+        return handover(self.request, self.context, task, self.tasks, outcomes)
 
     def final_text(self, outcomes: Mapping[str, TaskOutcome]) -> str:
         parents = {parent for task in self.tasks for parent in task.depends_on}
@@ -480,16 +473,7 @@ class PlanProposal:
         return "\n\n".join(f"## {item}\n{outcomes[item].text}" for item in done)
 
 
-def _labelled(name: str, outcome: TaskOutcome) -> str:
-    if outcome.verdict != UNKNOWN:
-        return f"## {name}\n{outcome.text}"
-    return (
-        f"## {name} (not verified: {outcome.reason})\n"
-        f"Confirm what you use from it before you rely on it.\n{outcome.text}"
-    )
-
-
-def planner_instructions(roles: Sequence[Role], max_tasks: int) -> str:
+def planner_instructions(roles: Sequence[Role], max_tasks: int, guidance: str = "") -> str:
     listing = "\n".join(f"- {role.name}: {role.description}" for role in roles)
     return (
         "You turn a request into a small plan of tasks. Reply with the plan only.\n"
@@ -500,7 +484,16 @@ def planner_instructions(roles: Sequence[Role], max_tasks: int) -> str:
         "produces (snake_case names of results it hands on) and needs (results other tasks "
         "produce that it must wait for). Every name in needs must be produced by exactly one "
         "other task. Do not write dependencies; they follow from produces and needs.\n"
+        "A worker sees the request, its own instructions, its done_when and the results of the "
+        "tasks before it, and nothing you do not write down. Put into its instructions every "
+        "requirement, file name and limit that bears on that task, in the original words; what "
+        "must happen before something else may stays a must.\n"
         f"Available roles:\n{listing}"
+        + (
+            f"\n\nRules that hold for the whole job:\n{guidance.strip()}"
+            if guidance.strip()
+            else ""
+        )
     )
 
 
@@ -513,7 +506,10 @@ class Planner:
         max_tasks: int = DEFAULT_MAX_TASKS,
         max_attempts: int = DEFAULT_ATTEMPTS,
         workspace: Path = DEFAULT_WORKSPACE / "planner",
+        guidance: str = "",
     ) -> None:
+        """``guidance`` holds the caller's standing rules, which the plan must respect."""
+
         if max_tasks < 1 or max_attempts < 1:
             raise ValueError("max_tasks and max_attempts must be at least 1.")
         self._model = model
@@ -521,17 +517,22 @@ class Planner:
         self._max_tasks = max_tasks
         self._max_attempts = max_attempts
         self._workspace = workspace
+        self._guidance = guidance
         names = [role.name for role in self.roles]
         if len(set(names)) != len(names):
             raise ValueError(f"Role names must be unique; got {names}.")
 
-    async def plan(self, request: str) -> PlanProposal:
+    async def plan(self, request: str, *, context: str = "") -> PlanProposal:
+        """Plan a request. ``context`` is what was said before it; the planner and every worker
+        are given it as background, so a request may refer to it."""
+
         if not request.strip():
             raise ValueError("The request to plan is empty.")
         problems: list[str] = []
         previous = ""
         for _ in range(self._max_attempts):
-            prompt = request if not problems else _retry_prompt(request, previous, problems)
+            asked = background(request, context)
+            prompt = asked if not problems else _retry_prompt(asked, previous, problems)
             draft = await self._ask(prompt, problems)
             if draft is None:
                 continue
@@ -548,19 +549,20 @@ class Planner:
                 plan=plan,
                 choice=choose_architecture(tasks),
                 roles=self.roles,
+                context=context,
             )
         raise PlannerError(
             f"No valid plan after {self._max_attempts} attempts. Last problems: "
             + "; ".join(problems[:5])
         )
 
-    def plan_sync(self, request: str) -> PlanProposal:
-        return asyncio.run(self.plan(request))
+    def plan_sync(self, request: str, *, context: str = "") -> PlanProposal:
+        return asyncio.run(self.plan(request, context=context))
 
     async def _ask(self, prompt: str, problems: list[str]) -> PlanDraft | None:
         agent = Agent(
             model=self._model,
-            instructions=planner_instructions(self.roles, self._max_tasks),
+            instructions=planner_instructions(self.roles, self._max_tasks, self._guidance),
             output=PlanDraft,
             max_steps=2,
             workspace=self._workspace,

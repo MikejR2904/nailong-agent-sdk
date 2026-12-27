@@ -34,6 +34,7 @@ from .doubts import linked_runs
 from .events import Span
 from .events import current as events_current
 from .factory import AgentBuilder
+from .handing_over import remember_team, said_before, standing_guidance, unsaid_lines
 from .keys import EscapeWatcher
 from .live_commands import handle_typed
 from .state import ReplState
@@ -84,10 +85,11 @@ def _plan(state: ReplState, request: str) -> PlanProposal | None:
         model=state.setup,
         roles=cli_roles(state.config),
         workspace=state.config.workspace / "planner",
+        guidance=standing_guidance(state.parts),
     )
     console.start_spinner("Planning…")
     try:
-        return state.runner.run(planner.plan(request))
+        return state.runner.run(planner.plan(request, context=said_before(state)))
     except (PlannerError, ValueError, AgentSdkError) as error:
         console.error(str(error))
         return None
@@ -315,6 +317,7 @@ def _run_tasks(
                 checked=outcome.checked,
                 reason=outcome.reason,
                 waiting=files is not None and task.id in files.pending(),
+                work=outcome.work.payload(),
             )
             close_task(task.id, "completed")
             if outcome.verdict == "unknown":
@@ -413,6 +416,8 @@ def _run_tasks(
         )
     for line in _what_the_checks_showed(result, set(completed)):
         console.line(console.style(f"  {line}", "yellow"))
+    ended = {name: control.outcome(name) or item for name, item in result.outcomes.items()}
+    remember_team(state, proposal.request, plan_id, result, ended)
     problems = []
     for task_id, outcome in result.outcomes.items():
         if outcome.status == "failed":
@@ -460,6 +465,9 @@ def _what_the_checks_showed(result: TeamResult, kept: set[str]) -> list[str]:
             f"Checked only by the workers' own model: {', '.join(alone)}. It tends to miss its own "
             "mistakes; task_check or task_review_model adds a check of another kind."
         )
+    for name, item in result.outcomes.items():
+        if name not in kept and item.status == "completed":
+            lines.extend(f"{name}: {line}" for line in unsaid_lines(item.work, item.text))
     for name, item in result.outcomes.items():
         if item.combined and item.status == "completed":
             checked = "and checked together" if item.checked else "and nothing checked them since"

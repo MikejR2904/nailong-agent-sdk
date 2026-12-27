@@ -144,6 +144,7 @@ async def _command(config: CliConfig, review: TaskReview) -> TaskVerdict:
         "unmentioned_results": [item.payload() for item in review.unmentioned],
         "unmentioned_results_not_shown": review.unmentioned_omitted,
         "joined_files": list(review.combined),
+        "work_on_record": review.work.payload(),
         "suspected": review.suspected,
     }
     record = await run_hook_command(

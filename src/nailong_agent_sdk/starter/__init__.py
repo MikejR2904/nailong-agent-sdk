@@ -48,7 +48,9 @@ from .task_files import FileChange, TaskFiles
 from .team_run import Containment, TaskOutcome, TeamControl
 from .toolbox import ApprovalRequest, Approver, Decision, Refusal, Toolbox, ToolGroup
 from .tools import FunctionTool, tool, writer_manifest
+from .turn_notes import TurnNote, checked_note
 from .unmentioned import UnmentionedResult
+from .work_record import CommandRun, WorkRecord, work_record
 
 __all__ = [
     "CheckBasis",
@@ -60,6 +62,11 @@ __all__ = [
     "check_all",
     "checked_by",
     "UnmentionedResult",
+    "CommandRun",
+    "TurnNote",
+    "WorkRecord",
+    "checked_note",
+    "work_record",
     "OPENAI_COMPATIBLE_BASE_URLS",
     "AfterTool",
     "Agent",

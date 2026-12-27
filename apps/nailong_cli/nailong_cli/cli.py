@@ -57,10 +57,12 @@ from .events import EventLog, Span, ToolTracer, mark_alive, mark_done, recover_d
 from .evidence import load_evidence
 from .factory import AgentBuilder, Parts, authorization_policy, visible_result_chars
 from .forge_review import review_proposal
+from .handing_over import history_room
 from .history import enable_history
 from .hooks import LifecycleHooks, build_hooks
 from .keys import KeySource, system_keys
 from .knowledge import KnowledgeBase
+from .lessons import Lessons
 from .lsp import LspManager, specs_from_table
 from .mascot import show_beside
 from .mcp_config import load_managed, servers_from_table, table_from_json_file
@@ -72,6 +74,7 @@ from .permissions import PermissionStore, permissions_path
 from .pins import Pins
 from .plugins import load_plugins, plugin_directories
 from .post_edit import PostEdit, checkers_from_table
+from .recall import Recall
 from .render import Renderer
 from .repeat_guard import RepeatGuard
 from .repl import after_plan, command_descriptions, cycle_mode, mode_hint, repl, toolbar_text
@@ -388,7 +391,7 @@ def main(
             return EXIT_USAGE
         try:
             agent = builder.build(setup)
-            session = _session(args, agent, console)
+            session = _session(args, agent, console, config)
         except (AgentSdkError, ValueError) as error:
             console.error(str(error))
             _shutdown(runner, builder, parts, worktree, console)
@@ -413,6 +416,8 @@ def main(
             plugin_names,
             first_images=list(args.image),
         )
+        if parts.recall is not None:
+            parts.recall.current = lambda: state.session.id
         try:
             state.reader = make_reader(
                 console,
@@ -705,6 +710,9 @@ def _context(
     events = EventLog(events_dir / f"{run_id}.jsonl", run_id=run_id)
     wiki.events = events
     discoveries.events = events
+    recall = Recall(config.workspace, run_status)
+    lessons = Lessons(config.project / ".nailong" / "lessons", recall)
+    recall.lessons = lessons
     parts = Parts(
         config=config,
         policy=authorization_policy(config),
@@ -736,6 +744,8 @@ def _context(
         tracer=ToolTracer(events),
         memory_index=memory_index,
         run_status=run_status,
+        recall=recall,
+        lessons=lessons,
         claims=ArtifactClaims(config.project / ".nailong" / "claims", config.project),
         pins=Pins(config.project, home),
         plans=PlanJournal(config.project / ".nailong" / "tasks"),
@@ -931,18 +941,19 @@ def _chosen_session(agent, console) -> str:
     return ids[int(answer) - 1]
 
 
-def _session(args: argparse.Namespace, agent, console) -> Session:
+def _session(args: argparse.Namespace, agent, console, config: CliConfig) -> Session:
+    room = history_room(config)
     if args.fork:
-        return agent.resume(args.fork).fork(at_turn=args.at)
+        return agent.resume(args.fork, **room).fork(at_turn=args.at)
     if args.resume is not None:
-        base = agent.resume(args.resume or _chosen_session(agent, console))
+        base = agent.resume(args.resume or _chosen_session(agent, console), **room)
         return base.fork(at_turn=args.at) if args.fork_session else base
     if args.continue_:
         latest = latest_with_turns(agent)
         if latest:
-            base = agent.resume(latest)
+            base = agent.resume(latest, **room)
             return base.fork(at_turn=args.at) if args.fork_session else base
-    return agent.session(args.name)
+    return agent.session(args.name, **room)
 
 
 def _first_message(state: ReplState, text: str) -> None:

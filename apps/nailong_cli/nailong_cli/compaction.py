@@ -38,7 +38,10 @@ def conversation(
         )
     for turn in turns:
         entries.append(_entry("user", turn, "prompt"))
-        entries.append({**_entry("assistant", turn, "answer"), "status": turn["status"]})
+        said = {**_entry("assistant", turn, "answer"), "status": turn["status"]}
+        if turn.get("not_said"):
+            said["failed_and_not_said_in_the_answer"] = turn["not_said"]
+        entries.append(said)
     return entries
 
 
