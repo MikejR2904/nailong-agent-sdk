@@ -78,7 +78,25 @@ def said_before(state: ReplState, limit: int = CONVERSATION_CHARS) -> str:
     notice = state.doubts.notice(state)
     if pieces and notice is not None:
         pieces.append(notice)
+    pieces += inquiry_lines(state)
     return "\n\n".join(pieces)
+
+
+def inquiry_lines(state: ReplState) -> list[str]:
+    """What the agent is still finding out, for a planner: which work is pruned and which is not."""
+
+    inquiries = state.parts.inquiries
+    lines = []
+    for item in inquiries.now() if inquiries is not None else []:
+        pieces = [
+            f"Inquiry {item['id']}, not finished. Goal: {item['goal']}",
+            f"The plan must have a task that checks this: {item['done_when']}",
+            *(f"Learned about the scope: {text}" for text in item.get("learned_about_scope", ())),
+            *(f"Still possible cause: {text}" for text in item["open_causes"].values()),
+            *(f"Ruled out, plan no work on it: {text}" for text in item["ruled_out"].values()),
+        ]
+        lines.append("\n".join(pieces))
+    return lines
 
 
 def _noted(turn: dict[str, Any]) -> str:

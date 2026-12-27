@@ -15,6 +15,11 @@ WHOLE_OR_NOTHING = frozenset({"write_file", "edit_file"})
 LEAVES_FILES_ALONE = READ_ONLY | {
     "discovery_list",
     "discovery_read",
+    "inquiry_close",
+    "inquiry_observe",
+    "inquiry_open",
+    "inquiry_predict",
+    "inquiry_revise",
     "knowledge_search",
     "memory_status",
     "notes_read",

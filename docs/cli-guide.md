@@ -494,7 +494,39 @@ or `/lessons reject ID` decides. From then on `recall_search` shows accepted les
 also when a new case is described in other words. After using one, the agent reports whether it held. A
 lesson that failed once is shown as disputed with that case; accept a narrower one with
 `/lessons accept ID replaces OLD`. If the result of a turn it rests on is withdrawn, so is the lesson.
+When you see one fail yourself, `/lessons failed ID WHAT HAPPENED` marks it.
 The checks show that the cases exist, not that the cause is right: that judgement is yours.
+
+**Predict, then look.** When the cause of a failure or a poor result is not plain, the agent opens an
+inquiry: the goal, what will show that it is reached, and at least two causes that could explain the
+problem. Before each check or change it writes what each cause would make it see. Afterwards it gives the
+value with the words of the tool result it stands in, and the program compares the two. A cause whose
+prediction fails is ruled out with that evidence; it can be opened again. When none is left, the agent has
+to look for a new one. A check on which all causes agree is refused, since it cannot decide between them,
+unless the goal itself needs it, such as running the tests. A result that was already on the screen before
+the prediction confirms nothing, and the goal counts as reached only with words of a tool result that show
+it. `/inquiries` lists them and `/inquiries ID` shows what was predicted and what came out.
+
+**Lessons and the record serve each other.** The record keeps which lessons and earlier inquiries each run
+was shown and which lessons it built on, that is, named as the source of a cause or reported on. When a
+lesson turns out wrong, `/lessons ID` lists the turns, wiki pages and findings built on it, and the agent is
+told which turns of the conversation to look at again; a run that tested the lesson itself is left out. In
+the other direction, a result of `/plan` that a check refused, or that was withdrawn after use, is kept as
+an error with the reason, the wrong words, what it reached and the answer that replaced it. `/lessons find`
+compares errors with the other cases, a lesson may quote them, and `recall_search` shows those that fit the
+question. If the record later says that the result was right, the error and what rests on it no longer count.
+`/trace WRONG TEXT` follows words of an answer back to the file, tool result, agent or remembered item that
+already held them, and the same is done by itself when a check quotes what is wrong. The match is on the
+words, so it shows where they stood before, not that the agent believed them there. Findings and notes that
+go with the instructions are not in the trace; only what a tool gave back is.
+
+What it learns stays. A new inquiry starts with the checks that decided earlier ones like it and the checks
+that told nothing. A lesson that led to a prediction is marked as held or disputed by the result, and
+`/lessons find` sees what was tested in each case. What the agent learned about the limits of the task is
+shown to you and kept with the inquiry; the goal stays yours to change. An unfinished inquiry comes back
+with your next message, and `/plan` is told which causes are ruled out and what the plan must still check.
+The comparison is exact, but the agent chooses the causes and the figures: a cause nobody thought of shows
+only when nothing fits.
 
 **What really happened, beside what was said.** Each turn is saved with the files it changed and how
 each command ended, read from the records. When the last run of a program failed and no word of the
@@ -601,7 +633,9 @@ steps). The refusal is also printed.
 | `/trust-tools` | read and approve project tool files before they load |
 | `/variant [NAME\|off]` | switch to a saved set of model parameters |
 | `/skills` `/deploy ARGS` `$deploy ARGS` | list skills, make or install one (`/skills new NAME`, `/skills install DIR`), run one by name |
-| `/lessons [find\|ID\|accept ID\|reject ID]` | general lessons drawn from several past cases |
+| `/lessons [find\|ID\|accept ID\|reject ID\|failed ID WHAT]` | general lessons drawn from several past cases |
+| `/trace WRONG TEXT` | where a wrong text in an answer came from |
+| `/inquiries [ID]` | what the agent predicted, what came out and what it ruled out |
 | `/agents` | subagents (files and settings) and the ones running in the background |
 | `/mcp` | MCP servers and their tools; `/mcp add NAME COMMAND...`, `/mcp add NAME URL`, `/mcp preset browser`, `/mcp remove NAME` |
 | `/schedule` | prompts that run on a timetable: `list`, `add WHEN -- PROMPT`, `remove ID`, `install` |

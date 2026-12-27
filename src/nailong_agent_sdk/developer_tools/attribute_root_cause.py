@@ -40,7 +40,7 @@ from .decision_records import (
     delegation_records,
     verification_records,
 )
-from .lineage_records import text_fails
+from .lineage_records import failing_memory, text_fails
 from .reasoning_layout import ReasoningLayout, reasoning_layout
 from .reasoning_trace import ReasoningLookup
 from .recorded_coverage import coverage_notes
@@ -67,6 +67,8 @@ REPEATED_NOTE = (
     "agent wrote in the call"
 )
 
+MEMORY_NOTE = "the result gave back something from memory that already fails the check"
+
 type DefectCheck = Callable[[bytes, ArtifactVersion], bool]
 _NO_VERSION = cast(ArtifactVersion, None)
 
@@ -92,6 +94,7 @@ class FaultClass(StrEnum):
     TOOL_RESULT = "tool-result"
     AGENT_DECISION = "agent-decision"
     REFERENCE = "reference"
+    MEMORY = "memory"
     UNCLASSIFIED = "unclassified"
 
 
@@ -484,11 +487,16 @@ def _result_candidates(
     call = record.get("call")
     arguments = call.get("arguments") if isinstance(call, dict) else None
     repeated = isinstance(arguments, dict) and text_fails(check, item.tool, arguments)
+    result = record.get("result")
+    output = result.get("output") if isinstance(result, dict) else None
+    remembered = failing_memory(check, item.tool, output)
     return [
         _candidate(
             CauseKind.DEFECTIVE_RESULT,
             CauseBasis.CHECKED_EXACT,
-            f"{item.tool} call {item.tool_call_id}",
+            f"{', '.join(remembered)} ({item.tool} call {item.tool_call_id})"
+            if remembered
+            else f"{item.tool} call {item.tool_call_id}",
             run_id,
             found.summary,
             decision=item.decision,
@@ -497,6 +505,7 @@ def _result_candidates(
                 f"result {item.position} of {found.results} fails the check ({found.check})",
                 f"{found.evaluations} result(s) examined in the order they were produced",
                 *([REPEATED_NOTE] if repeated else []),
+                *([MEMORY_NOTE] if remembered else []),
             ],
         )
     ]
@@ -682,7 +691,7 @@ def _lineage_candidates(
     elif traced.origin is not None:
         subject = traced.origin.tool_call_id or run_id
     elif traced.origin_input is not None:
-        subject = f"{traced.origin_input.tool} call {traced.origin_input.tool_call_id}"
+        subject = _input_subject(traced.origin_input)
     else:
         read = traced.hops[-1].defective_read
         subject = read.tool_call_id if read is not None else run_id
@@ -732,6 +741,11 @@ def _runs_of(traced: LineageAttribution) -> list[str]:
     return list(dict.fromkeys(run for run in runs if run is not None))
 
 
+def _input_subject(ref: InputRef) -> str:
+    call = f"{ref.tool} call {ref.tool_call_id}"
+    return f"{', '.join(ref.memory_refs)} ({call})" if ref.memory_refs else call
+
+
 def _other_candidate(run_id: str, item: LineageOrigin) -> RootCauseCandidate:
     unclear = item.ambiguous or item.may_repeat_call is not None or item.kind is OriginKind.NONE
     evidence = [
@@ -748,7 +762,7 @@ def _other_candidate(run_id: str, item: LineageOrigin) -> RootCauseCandidate:
     elif item.writer is not None:
         subject = item.writer.tool_call_id or item.reached_from_call
     elif item.input is not None:
-        subject = f"{item.input.tool} call {item.input.tool_call_id}"
+        subject = _input_subject(item.input)
     else:
         subject = item.reached_from_call
     return _candidate(
@@ -1056,6 +1070,8 @@ def _fault_class(
 ) -> FaultClass:
     if item.kind is CauseKind.DEFECTIVE_RESULT and REPEATED_NOTE in item.evidence:
         return FaultClass.UNCLASSIFIED
+    if MEMORY_NOTE in item.evidence or (item.input is not None and item.input.memory_refs):
+        return FaultClass.MEMORY
     if item.kind in {CauseKind.RECORD_INCONSISTENCY, CauseKind.DEFECTIVE_RESULT}:
         return FaultClass.TOOL_RESULT
     if item.kind in {CauseKind.REFERENCE_DEVIATION, CauseKind.REFERENCE_DRIFT}:

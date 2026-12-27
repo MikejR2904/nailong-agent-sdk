@@ -212,7 +212,7 @@ class Bench:
             "spent": str(self.purse.spent),
             "runs": self.purse.calls,
             "runs_without_a_known_cost": self.purse.unknown,
-            "summary": summary(self.rows),
+            "summary": self.summary(),
             "learned": self.learned,
             "rows": self.rows,
         }
@@ -220,20 +220,34 @@ class Bench:
         print(json.dumps({key: report[key] for key in ("spent", "summary")}), flush=True)
         return report
 
+    def unseen(self, seed: int) -> list[Any]:
+        return unseen_tasks(seed)
+
+    def summary(self) -> dict[str, Any]:
+        return summary(self.rows)
+
+    def arms(self) -> list[str]:
+        return list(dict.fromkeys(row["arm"] for row in self.rows))
+
+    async def prepare(self, seed: int, arm: str) -> Recall | None:
+        """What this arm may look up."""
+
+        if arm == "nothing":
+            return None
+        folder = self.root / f"{seed}-{arm}"
+        recall, causes = fill(folder, seed)
+        if arm == "notes":
+            await self.write_notes(seed, folder, recall)
+        elif arm == "lessons":
+            recall.lessons = await self.draw_lessons(seed, folder, recall)
+        elif arm == "taught":
+            recall.lessons = perfect_lessons(folder, recall, causes)
+        return recall
+
     async def round(self, seed: int, arms: tuple[str, ...], tasks: int | None) -> None:
-        chosen = unseen_tasks(seed)[:tasks]
         for arm in arms:
-            recall = None
-            if arm != "nothing":
-                folder = self.root / f"{seed}-{arm}"
-                recall, causes = fill(folder, seed)
-                if arm == "notes":
-                    await self.write_notes(seed, folder, recall)
-                elif arm == "lessons":
-                    recall.lessons = await self.draw_lessons(seed, folder, recall)
-                elif arm == "taught":
-                    recall.lessons = perfect_lessons(folder, recall, causes)
-            await self.solve_all(seed, arm, chosen, recall)
+            recall = await self.prepare(seed, arm)
+            await self.solve_all(seed, arm, self.unseen(seed)[:tasks], recall)
 
 
 def app_settings(folder: Path) -> CliConfig:
@@ -265,8 +279,8 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return found
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+def run(kind: type[Bench], arms: tuple[str, ...], about: str | None) -> None:
+    parser = argparse.ArgumentParser(description=about)
     parser.add_argument("--model", required=True)
     parser.add_argument("--base-url", default="https://openrouter.ai/api/v1")
     parser.add_argument("--key-env", default="OPENROUTER_API_KEY")
@@ -275,7 +289,7 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=2)
     parser.add_argument("--first-seed", type=int, default=0)
     parser.add_argument("--tasks", type=int)
-    parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
+    parser.add_argument("--arms", nargs="+", choices=arms, default=list(arms))
     parser.add_argument("--out", type=Path, required=True)
     asked = parser.parse_args()
     setup = openai_chat(
@@ -287,7 +301,7 @@ def main() -> None:
         output_per_million=asked.output_price,
     )
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
-        bench = Bench(
+        bench = kind(
             setup,
             PriceTable({(setup.provider, setup.name): price}),
             Purse(asked.cap),
@@ -305,4 +319,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run(Bench, ARMS, __doc__)

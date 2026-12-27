@@ -35,7 +35,7 @@ from .lineage_records import (
 MAX_PATHS = 200
 START = "task"
 _MAY_REPEAT = frozenset(
-    {InputKind.PROCESS_OUTPUT, InputKind.TOOL_RESULT, InputKind.UNREGISTERED_FILE}
+    {InputKind.PROCESS_OUTPUT, InputKind.TOOL_RESULT, InputKind.UNREGISTERED_FILE, InputKind.MEMORY}
 )
 
 
@@ -465,6 +465,13 @@ class LineageTracer:
             return answering, None
         if ref.kind is not InputKind.STORED_RESULT:
             traced.kind = OriginKind.EXTERNAL_INPUT
+            if ref.kind is InputKind.MEMORY:
+                traced.reason = (
+                    f'Call "{ref.tool_call_id}" ({ref.tool}) of run "{run_id}" gave back '
+                    f"{', '.join(ref.memory_refs)} from memory, which already fails the check, so "
+                    "the defect was remembered before this run used it."
+                )
+                return None
             traced.reason = (
                 f'The defective {ref.kind.value} came from call "{ref.tool_call_id}" ({ref.tool}) '
                 f'of run "{run_id}"; its content comes from outside the SDK\'s records, so the '

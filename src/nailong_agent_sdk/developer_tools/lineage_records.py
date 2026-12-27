@@ -25,6 +25,8 @@ FILE_WRITE_TOOLS = WRITE_TOOLS | {"write_file", "edit_file"}
 _PROCESS_KEYS = frozenset({"template_name", "output", "exit_kind"})
 _COMMAND_KEYS = frozenset({"exit_code", "outcome", "output"})
 
+MEMORY_REF = "memory_ref"
+
 type ContentCheck = Callable[[str, bytes], bool]
 type ResultCheck = Callable[[str, dict[str, Any], dict[str, Any]], bool]
 
@@ -38,6 +40,7 @@ class InputKind(StrEnum):
     UNREGISTERED_FILE = "unregistered-file"
     AGENT_ANSWER = "agent-answer"
     TOOL_RESULT = "tool-result"
+    MEMORY = "memory"
 
 
 class FlowBasis(StrEnum):
@@ -62,6 +65,7 @@ class InputRef(StrictModel):
 
     Position 0 is what the run was given when it started. ``in_arguments`` means the arguments of
     the call fail the same check, so the result may only repeat what the agent wrote.
+    ``memory_refs`` names the remembered items in the result that fail the check on their own.
     """
 
     kind: InputKind
@@ -78,6 +82,7 @@ class InputRef(StrictModel):
     derived_from_run_id: str | None = None
     defective: bool = False
     in_arguments: bool = False
+    memory_refs: list[str] = Field(default_factory=list)
 
 
 class FlowRelation(StrictModel):
@@ -188,6 +193,10 @@ def _inputs(
         if check is not None:
             subject = _checked_subject(journal, entry, ref)
             defective = bool(check(*subject))
+            if defective and ref.kind is InputKind.TOOL_RESULT:
+                items = failing_memory(check, entry.tool, entry.output)
+                if items:
+                    ref = ref.model_copy(update={"kind": InputKind.MEMORY, "memory_refs": items})
             ref = ref.model_copy(
                 update={
                     "defective": defective,
@@ -214,6 +223,29 @@ def text_fails(check: ResultCheck, tool: str, value: dict[str, Any] | str) -> bo
         )
     except Exception:
         return False
+
+
+def failing_memory(check: ResultCheck, tool: str, output: object) -> list[str]:
+    """The remembered items of a tool result that fail a check on their own.
+
+    A tool that answers from an agent's memory puts ``memory_ref`` in each item it returns, such
+    as "lesson:l-0001", so that a trace can end at the item and not only at the call.
+    """
+
+    found: dict[str, None] = {}
+    waiting = [output]
+    while waiting:
+        value = waiting.pop(0)
+        if isinstance(value, dict):
+            name = value.get(MEMORY_REF)
+            if isinstance(name, str) and name:
+                if text_fails(check, tool, value):
+                    found[name] = None
+                continue
+            waiting.extend(value.values())
+        elif isinstance(value, list):
+            waiting.extend(value)
+    return list(found)
 
 
 def _base(entry: _Entry) -> dict[str, Any]:

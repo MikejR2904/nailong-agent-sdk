@@ -45,6 +45,7 @@ from .environment import environment_note
 from .events import EventLog, ToolTracer
 from .handing_over import TASK_NOTE, helper_instructions
 from .hooks import LifecycleHooks
+from .inquiry import Inquiries, Results
 from .knowledge import KnowledgeBase
 from .lessons import Lessons
 from .live import LiveWork
@@ -54,6 +55,7 @@ from .memory import MemoryFile, memory_text, nested_note
 from .memory_refs import MemoryIndex, memory_status_tool
 from .modes import ModeRef, parse_rule
 from .notes import NotesStore
+from .past_errors import PastErrors
 from .pins import Pins
 from .post_edit import PostEdit
 from .recall import Recall
@@ -150,6 +152,8 @@ class Parts:
     run_status: RunStatus | None = None
     recall: Recall | None = None
     lessons: Lessons | None = None
+    errors: PastErrors | None = None
+    inquiries: Inquiries | None = None
 
 
 def authorization_policy(config: CliConfig) -> AuthorizationPolicy | None:
@@ -212,6 +216,8 @@ class AgentBuilder:
             *([parts.tracer.before] if parts.tracer else []),
         ]
         after = [repeats.after_tool, parts.renderer.after_tool, *parts.hooks_after]
+        results = Results()
+        after.append(results.after_tool)
         if parts.tracer is not None:
             after.append(parts.tracer.after)
         if parts.post_edit is not None and parts.post_edit.active:
@@ -224,7 +230,7 @@ class AgentBuilder:
             context=context_policy(parts.config),
             fallbacks=parts.fallbacks,
             instructions=self.instructions_for(active),
-            tools=self._tools(setup, active),
+            tools=self._tools(setup, active, results),
             approve=parts.approver,
             recoverable_refusals=True,
             before_tool=before,
@@ -353,6 +359,17 @@ class AgentBuilder:
                 "check them first, then report with lesson_outcome whether it held. When two or "
                 "more cases share a cause, propose it with lesson_propose."
             )
+        if parts.inquiries is not None and mode != "explore":
+            pieces.append(
+                "When the cause of a failure or of a poor result is not plain, or before a costly "
+                "try, open an inquiry with inquiry_open: name the causes that could explain it, "
+                "then write with inquiry_predict what each would make you see, before you look. "
+                "Prefer the cheap check on which they differ, and report what came out with "
+                "inquiry_observe. Leave out checks that cannot change what you do next, and never "
+                "one that done_when needs, such as running the tests again. When a prediction "
+                "fails, your view was wrong: find out why before the next try. An ordinary edit "
+                "or question needs no inquiry."
+            )
         if parts.discoveries is not None:
             pieces.append(
                 "Publish a finding others should build on with discovery_publish (a claim plus the "
@@ -401,7 +418,9 @@ class AgentBuilder:
 
         return fan_out
 
-    def _tools(self, setup: ModelSetup, mode: str) -> list[FunctionTool | ToolGroup]:
+    def _tools(
+        self, setup: ModelSetup, mode: str, results: Results
+    ) -> list[FunctionTool | ToolGroup]:
         parts = self.parts
         project = parts.config.project
         planning = mode in {"plan", "explore"}
@@ -472,6 +491,8 @@ class AgentBuilder:
             tools.extend(parts.recall.tools())
         if parts.lessons is not None and not planning:
             tools.extend(parts.lessons.tools())
+        if parts.inquiries is not None and mode != "explore":
+            tools.extend(parts.inquiries.tools(results))
         if not planning and parts.custom_tools is not None:
             tools.extend(self._custom(tools))
         tools.extend(self._subagents(setup))

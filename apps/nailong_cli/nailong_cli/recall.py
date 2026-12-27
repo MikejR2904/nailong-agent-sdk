@@ -11,6 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from nailong_agent_sdk.developer_tools.lineage_records import MEMORY_REF
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.starter import FunctionTool, WorkRecord, tool
 from nailong_agent_sdk.starter.session_store import SessionStore
@@ -21,6 +22,7 @@ from .run_status import RunStatus, marked
 
 if TYPE_CHECKING:
     from .lessons import Lessons
+    from .past_errors import PastErrors
 
 MAX_HITS = 5
 EXCERPT_CHARS = 700
@@ -35,9 +37,10 @@ CHECK_FIRST = (
 class Recall:
     def __init__(self, workspace: Path, status: RunStatus | None = None) -> None:
         self._store = SessionStore(workspace)
-        self._status = status
+        self._status = self.status = status
         self.current: Callable[[], str | None] = lambda: None
         self.lessons: Lessons | None = None
+        self.errors: PastErrors | None = None
 
     def search(self, query: str, limit: int = MAX_HITS) -> dict[str, Any]:
         if not query.strip():
@@ -53,6 +56,9 @@ class Recall:
         lessons = self.lessons.search(query) if self.lessons is not None else []
         if lessons:
             found = {"note": CHECK_FIRST, "lessons": lessons, "found": rows}
+        errors = self.errors.search(query) if self.errors is not None else []
+        if errors:
+            found["found_wrong_before"] = errors
         if len(ranked) > len(rows):
             found["more"] = len(ranked) - len(rows)
         if unreadable:
@@ -118,15 +124,17 @@ class Recall:
 
     def tools(self) -> list[FunctionTool]:
         def noted(found: dict[str, Any], *rows: dict[str, Any]) -> dict[str, Any]:
+            runs = [run for row in rows for run in row.pop("runs", ())]
+            kept = [*found.get("lessons", ()), *found.get("found_wrong_before", ())]
             if self._status is not None:
-                self._status.note_read(run for row in rows for run in row.pop("runs", ()))
+                self._status.note_read(runs, shown=[item[MEMORY_REF] for item in kept])
             return found
 
         def recall_search(query: str) -> dict[str, Any]:
             """Search this conversation and earlier ones in this project for what was said, decided
-            or done. Returns accepted lessons, then turns: what each came down to, the
-            original words, the date, how it ended and, when its result was withdrawn since, why
-            not to rely on it."""
+            or done. Returns accepted lessons, then turns: what each came down to, the original
+            words, the date, how it ended and, when its result was withdrawn since, why not to rely
+            on it. found_wrong_before holds results a check refused, with what fixed them."""
             found = self.search(query)
             return noted(found, *found["found"])
 
@@ -156,6 +164,7 @@ class Recall:
             withdrawn = next((found for run in runs if (found := self._status.of(run))), None)
         done = WorkRecord.of(turn.get("work")).lines()
         return {
+            MEMORY_REF: f"turn:{session}#{turn['number']}",
             "session": session,
             "turn": turn["number"],
             "date": str(turn.get("at", ""))[:16],

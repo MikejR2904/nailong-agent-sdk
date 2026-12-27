@@ -1,7 +1,8 @@
-"""Follow a withdrawn result into the conversation: the turns, and so the summary, that used it.
+"""Follow what was found wrong into the conversation: the turns, and so the summary, that used it.
 
 A summary keeps what a turn said and loses where it came from. The turns stay in the session with
-the run that made each one, so what a withdrawal reaches can still be found after /compact.
+the run that made each one, so what a withdrawal reaches can still be found after /compact. A
+turn that built on a lesson found wrong since, and did not test it, is followed the same way.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ class Doubts:
     another result has been withdrawn or the session is another one."""
 
     def __init__(self) -> None:
-        self._known: tuple[str, int] | None = None
+        self._known: tuple[str, int, tuple[str, ...]] | None = None
         self._told: set[int] = set()
         self._turns: dict[int, str] = {}
 
@@ -48,17 +49,19 @@ class Doubts:
         if status is None:
             return {}
         withdrawn = status.withdrawn()
-        now = (state.session.id, len(withdrawn))
+        lessons = state.parts.lessons
+        doubtful = {} if lessons is None else lessons.doubtful()
+        now = (state.session.id, len(withdrawn), tuple(sorted(doubtful)))
         if now == self._known:
             return self._turns
         if self._known is None or self._known[0] != state.session.id:
             self._told = set()
         self._known, self._turns = now, {}
-        if not withdrawn:
+        if not withdrawn and not doubtful:
             return self._turns
         reached = linked_runs(state.config, status)
         reasons: dict[str, str] = {}
-        for run_id, why in withdrawn.items():
+        for run_id, why in {**doubtful, **withdrawn}.items():
             for linked in (run_id, *sorted(reached(run_id))):
                 reasons.setdefault(linked, why)
         for turn in state.session.turns:
@@ -77,8 +80,8 @@ class Doubts:
             return None
         lines = [f"turn {number}: {reason}" for number, reason in sorted(found.items())]
         return (
-            "Since these earlier turns, a result they used was found wrong. Their answers, and any "
-            "summary that covers them, may repeat it. Do not rely on them for it; look again. "
+            "Since these earlier turns, something they used was found wrong. Their answers, and "
+            "any summary that covers them, may repeat it. Do not rely on them for it; look again. "
             + "; ".join(lines)
         )
 
@@ -91,7 +94,7 @@ class Doubts:
             numbers = ", ".join(str(number) for number in fresh)
             state.console.line(
                 state.console.style(
-                    f"  Turn {numbers} of this conversation used a result that was withdrawn "
+                    f"  Turn {numbers} of this conversation used something found wrong "
                     f"since: {self._turns[fresh[0]]}. The agent is told not to rely on it.",
                     "yellow",
                 )

@@ -60,6 +60,7 @@ from .forge_review import review_proposal
 from .handing_over import history_room
 from .history import enable_history
 from .hooks import LifecycleHooks, build_hooks
+from .inquiry import Inquiries
 from .keys import KeySource, system_keys
 from .knowledge import KnowledgeBase
 from .lessons import Lessons
@@ -70,6 +71,7 @@ from .memory import load_memory
 from .memory_refs import MemoryIndex
 from .modes import ModeRef, parse_rule
 from .notes import NotesStore
+from .past_errors import PastErrors
 from .permissions import PermissionStore, permissions_path
 from .pins import Pins
 from .plugins import load_plugins, plugin_directories
@@ -713,6 +715,17 @@ def _context(
     recall = Recall(config.workspace, run_status)
     lessons = Lessons(config.project / ".nailong" / "lessons", recall)
     recall.lessons = lessons
+    errors = PastErrors(config.project / ".nailong" / "errors", run_status)
+    recall.errors = lessons.errors = errors
+    inquiries = Inquiries(
+        config.project / ".nailong" / "inquiries",
+        lessons=lessons,
+        withdrawn=recall.withdrawn,
+        session=lambda: recall.current(),
+        status=run_status,
+        events=events,
+        say=lambda text: console.line(console.style(f"  {text}", "yellow")),
+    )
     parts = Parts(
         config=config,
         policy=authorization_policy(config),
@@ -746,6 +759,8 @@ def _context(
         run_status=run_status,
         recall=recall,
         lessons=lessons,
+        errors=errors,
+        inquiries=inquiries,
         claims=ArtifactClaims(config.project / ".nailong" / "claims", config.project),
         pins=Pins(config.project, home),
         plans=PlanJournal(config.project / ".nailong" / "tasks"),

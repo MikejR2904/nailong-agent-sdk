@@ -5,7 +5,8 @@ them, how to recognise it, what to do and where it stops being true. The agent p
 must name at least two turns that show it, each with the turn's own words. A person accepts it.
 From then on a search of past work shows it before the cases. When it is used, the agent reports
 whether it held; one failure marks it as disputed, with the case, so that it is narrowed and not
-repeated. When the result of a supporting turn is withdrawn, so is the lesson.
+repeated. When the result of a supporting turn is withdrawn, so is the lesson. An error that a
+check found can support a lesson too, for as long as the record says that it was one.
 """
 
 from __future__ import annotations
@@ -15,11 +16,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from nailong_agent_sdk.developer_tools.lineage_records import MEMORY_REF
 from nailong_agent_sdk.starter import FunctionTool, tool
 from nailong_agent_sdk.starter.sessions import runs_of
 from pydantic import BaseModel, Field
 
 from .discoveries import LOCK_STALE_SECONDS, LOCK_WAIT_SECONDS, _words
+from .past_errors import PastErrors
 from .ranking import rank
 from .recall import Recall
 from .run_status import producing_run
@@ -35,9 +38,10 @@ FIELDS = ("cause", "signs", "do", "limits")
 
 
 class Case(BaseModel):
-    turn: int
+    turn: int = Field(default=0, description="Its number; 0 when the case is an error.")
     session: str = Field(default="", description="Empty for the conversation of now.")
-    quote: str = Field(description="Words of that turn, copied exactly, that show it.")
+    error: str = Field(default="", description="The id of an error found before, or empty.")
+    quote: str = Field(description="Words of that turn or error, copied exactly, that show it.")
 
 
 class LessonDraft(BaseModel):
@@ -52,6 +56,7 @@ class Lessons:
     def __init__(self, directory: Path, recall: Recall) -> None:
         self._directory = directory
         self._recall = recall
+        self.errors: PastErrors | None = None
 
     def propose(self, draft: LessonDraft, by: str = "main") -> dict[str, Any]:
         body = {name: " ".join(getattr(draft, name).split()) for name in FIELDS}
@@ -92,8 +97,45 @@ class Lessons:
             self._write("rejected", ident, reason=reason[:300])
         return self.get(ident)
 
-    def outcome(self, ident: str, held: bool, what: str) -> dict[str, Any]:
-        """Record that a lesson was used and whether it was right this time."""
+    def used(self, ident: str) -> None:
+        """Note that the run of now builds on a lesson, so that it can be found if it is wrong."""
+
+        if self._recall.status is not None:
+            runs = [run for case in self.get(ident)["cases"] for run in case["runs"]]
+            self._recall.status.note_read(runs, used=[f"lesson:{ident}"])
+
+    def built_on(self, ident: str) -> set[str]:
+        return self._runs(ident, "used")
+
+    def shown_to(self, ident: str) -> set[str]:
+        return self._runs(ident, "shown")
+
+    def _runs(self, ident: str, how: str) -> set[str]:
+        status = self._recall.status
+        return set() if status is None else status.runs_with(f"lesson:{ident}", how)
+
+    def doubtful(self) -> dict[str, str]:
+        """The runs that built on a lesson found wrong since and did not test it themselves."""
+
+        found: dict[str, str] = {}
+        for state in self._states().values():
+            failed = next((item["what"] for item in state["outcomes"] if not item["held"]), None)
+            why = {
+                "rejected": state.get("why") or "a person rejected it",
+                "withdrawn": state.get("withdrawn_because"),
+            }.get(state["status"], failed)
+            if why is None:
+                continue
+            tested = {run for item in state["outcomes"] for run in _runs_in(item)}
+            for run in self.built_on(state["id"]) - tested:
+                found.setdefault(run, f"lesson {state['id']} was found wrong: {why}")
+        return found
+
+    def outcome(
+        self, ident: str, held: bool, what: str, runs: list[str] | None = None
+    ) -> dict[str, Any]:
+        """Record that a lesson was used and whether it was right this time. ``runs`` are the runs
+        that worked on the test, when more than the run of now did."""
 
         text = " ".join(what.split())
         if not text:
@@ -105,8 +147,11 @@ class Lessons:
             run = producing_run()
             if run is not None and any(item.get("run_id") == run for item in state["outcomes"]):
                 raise ValueError(f"This run already reported on {ident}.")
-            extra = {} if run is None else {"run_id": run}
+            extra: dict[str, Any] = {} if run is None else {"run_id": run}
+            if runs:
+                extra["runs"] = runs
             self._write("held" if held else "failed", ident, what=text[:300], **extra)
+        self.used(ident)
         return _brief(self.get(ident))
 
     def get(self, ident: str) -> dict[str, Any]:
@@ -132,7 +177,7 @@ class Lessons:
         fitting = [ident for ident, _ in rank(query, texts)]
         found: list[dict[str, Any]] = []
         for ident in [*fitting, *(ident for ident in usable if ident not in fitting)]:
-            brief = _brief(usable[ident])
+            brief = {MEMORY_REF: f"lesson:{ident}", **_brief(usable[ident])}
             room -= len(json.dumps(brief))
             if room < 0 and found:
                 break
@@ -145,7 +190,8 @@ class Lessons:
         ) -> dict[str, Any]:
             """Propose a general lesson when two or more past turns turn out to have the same
             underlying cause. cases is a list of {"session": name or "" for this conversation,
-            "turn": number, "quote": exact words of that turn}. A person decides on it."""
+            "turn": number, "quote": exact words of that turn}, or {"error": id, "quote": its
+            words} for a result that was found wrong. A person decides on it."""
             return self.propose(
                 LessonDraft(
                     cause=cause,
@@ -165,14 +211,16 @@ class Lessons:
 
     def _cases(self, cases: list[Case]) -> list[dict[str, Any]]:
         checked: dict[tuple[str, str], dict[str, Any]] = {}
+        plans: list[str] = []
+        answers: list[str] = []
         for case in cases:
+            if case.error:
+                plan, found = self._error_case(case)
+                checked["error", plan] = found
+                plans.append(plan)
+                continue
             session, turn = self._recall.turn(case.turn, case.session)
-            quote = " ".join(case.quote.split())
-            if not MIN_QUOTE_CHARS <= len(quote) <= MAX_QUOTE_CHARS:
-                raise ValueError(
-                    f"The quote from turn {case.turn} must be {MIN_QUOTE_CHARS} to "
-                    f"{MAX_QUOTE_CHARS} characters; it has {len(quote)}."
-                )
+            quote = _quote(case, f"turn {case.turn}")
             if _words(quote) not in _words(f"{turn['prompt']}\n{turn['answer']}"):
                 raise ValueError(
                     f'The quote is not in turn {case.turn} of "{session}"; copy its own words.'
@@ -183,6 +231,8 @@ class Lessons:
                     f'Turn {case.turn} of "{session}" cannot support a lesson: {withdrawn}.'
                 )
             key = (str(turn["prompt"]), str(turn["answer"]))
+            if key not in checked:
+                answers.append(key[1])
             checked[key] = {
                 "session": session,
                 "turn": case.turn,
@@ -190,12 +240,34 @@ class Lessons:
                 "hash": turn["hash"],
                 "runs": list(runs_of(turn)),
             }
-        if not MIN_CASES <= len(checked) <= MAX_CASES:
+        same = sum(any(plan in answer for plan in plans) for answer in answers)
+        if not MIN_CASES <= len(checked) - same <= MAX_CASES:
             raise ValueError(
-                f"A lesson needs {MIN_CASES} to {MAX_CASES} different turns that show it; "
-                f"got {len(checked)}. One case is a finding, not a lesson."
+                f"A lesson needs {MIN_CASES} to {MAX_CASES} different turns or errors that "
+                f"show it; got {len(checked) - same}. One case is a finding, not a lesson."
             )
         return list(checked.values())
+
+    def _error_case(self, case: Case) -> tuple[str, dict[str, Any]]:
+        if self.errors is None:
+            raise ValueError("This session keeps no errors; quote a turn.")
+        found = self.errors.get(case.error)
+        quote = _quote(case, f"error {case.error}")
+        if _words(quote) not in _words(self.errors.text(found)):
+            raise ValueError(f"The quote is not in error {case.error}; copy its own words.")
+        if found["taken_back"]:
+            raise ValueError(f"Error {case.error} was taken back: the result was right.")
+        body = {"session": "", "turn": 0, "error": case.error, "quote": quote, "runs": []}
+        return found["plan"], body
+
+    def _why_not(self, case: dict[str, Any]) -> str | None:
+        """Why a case no longer supports its lesson, or None."""
+
+        if not case.get("error"):
+            return self._recall.withdrawn(case["runs"])
+        if self.errors is not None and self.errors.get(case["error"])["taken_back"]:
+            return f"{case['error']} was no error after all"
+        return None
 
     def _states(self) -> dict[str, dict[str, Any]]:
         states: dict[str, dict[str, Any]] = {}
@@ -210,12 +282,11 @@ class Lessons:
                 state["outcomes"].append({**event, "held": kind == "held"})
             else:
                 state["status"] = kind
+                state["why"] = event.get("reason", "")
         for state in states.values():
             if state["status"] not in {"proposed", "accepted"}:
                 continue
-            reasons = [
-                why for case in state["cases"] if (why := self._recall.withdrawn(case["runs"]))
-            ]
+            reasons = [why for case in state["cases"] if (why := self._why_not(case))]
             if reasons:
                 state["status"], state["withdrawn_because"] = "withdrawn", reasons[0]
             elif state["status"] == "accepted" and any(
@@ -253,6 +324,26 @@ class Lessons:
         )
 
 
+def where(case: dict[str, Any]) -> str:
+    return (
+        f"error {case['error']}" if case.get("error") else f"{case['session']} turn {case['turn']}"
+    )
+
+
+def _quote(case: Case, source: str) -> str:
+    quote = " ".join(case.quote.split())
+    if not MIN_QUOTE_CHARS <= len(quote) <= MAX_QUOTE_CHARS:
+        raise ValueError(
+            f"The quote from {source} must be {MIN_QUOTE_CHARS} to {MAX_QUOTE_CHARS} characters; "
+            f"it has {len(quote)}."
+        )
+    return quote
+
+
+def _runs_in(outcome: dict[str, Any]) -> list[str]:
+    return [*outcome.get("runs", ()), *([outcome["run_id"]] if outcome.get("run_id") else [])]
+
+
 def _brief(state: dict[str, Any]) -> dict[str, Any]:
     failed = [item["what"] for item in state["outcomes"] if not item["held"]]
     held = len(state["outcomes"]) - len(failed)
@@ -260,10 +351,10 @@ def _brief(state: dict[str, Any]) -> dict[str, Any]:
         "id": state["id"],
         "status": state["status"],
         **{name: state[name] for name in FIELDS},
-        "seen_in": [f"{case['session']} turn {case['turn']}" for case in state["cases"]],
+        "seen_in": [where(case) for case in state["cases"]],
         "held_since": held,
         **({"failed_since": failed} if failed else {}),
     }
 
 
-__all__ = ["Case", "LessonDraft", "Lessons"]
+__all__ = ["Case", "LessonDraft", "Lessons", "where"]

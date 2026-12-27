@@ -3,7 +3,8 @@
 The signed record in the workspace decides. Runs it says were withdrawn are also kept in
 `.nailong/status/withdrawn.jsonl`, so /cleanup removing the old record does not make a withdrawn
 finding or page look good again. `reads.jsonl` notes which run was shown shared items of which
-other run, so a withdrawal can follow a finding from one task to the next.
+other run, so a withdrawal can follow a finding from one task to the next. It also notes which
+lessons and inquiries a run was shown and which lessons it built on.
 """
 
 from __future__ import annotations
@@ -83,15 +84,44 @@ class RunStatus:
             }
             self._append("withdrawn.jsonl", line)
 
-    def note_read(self, producers: Iterable[str | None]) -> None:
-        self.note_given(producing_run(), producers)
+    def note_read(
+        self,
+        producers: Iterable[str | None],
+        *,
+        shown: Iterable[str] = (),
+        used: Iterable[str] = (),
+    ) -> None:
+        """Note what the run of now was shown and, in ``used``, what it built on."""
 
-    def note_given(self, reader: str | None, producers: Iterable[str | None]) -> None:
+        self.note_given(producing_run(), producers, shown=shown, used=used)
+
+    def note_given(
+        self,
+        reader: str | None,
+        producers: Iterable[str | None],
+        *,
+        shown: Iterable[str] = (),
+        used: Iterable[str] = (),
+    ) -> None:
         """Note that a run was shown, or started with, items these runs produced."""
 
         found = sorted({run for run in producers if run and run != reader})
-        if reader is not None and found:
-            self._append("reads.jsonl", {"run": reader, "of": found})
+        items = {"shown": sorted(set(shown)), "used": sorted(set(used))}
+        line = {"run": reader, "of": found, **{key: names for key, names in items.items() if names}}
+        if reader is not None and len(line) + bool(found) > 2:
+            self._append("reads.jsonl", line)
+
+    def runs_with(self, item: str, how: str) -> set[str]:
+        """The runs that were ``shown`` an item or ``used`` it."""
+
+        return {line["run"] for line in self._lines("reads.jsonl") if item in line.get(how, ())}
+
+    def cleared(self, run_id: str) -> bool:
+        """Whether the record now says that this run's output stands after all."""
+
+        board = self._open()
+        found = None if board is None else board.of_run(run_id)
+        return found is not None and not found.tainted
 
     def withdrawn(self) -> dict[str, str]:
         """The runs of earlier teams that are withdrawn now, with why."""

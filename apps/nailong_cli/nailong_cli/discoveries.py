@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from nailong_agent_sdk.developer_tools.lineage_records import MEMORY_REF
 from nailong_agent_sdk.starter import FunctionTool, tool
 from nailong_agent_sdk.tools.policy import sensitive_pattern_for
 
@@ -401,19 +402,22 @@ class DiscoveryStore:
             if self.run_status is not None:
                 self.run_status.note_read(row.get("producer_run_id") for row in rows)
 
+        def remembered(row: dict[str, Any]) -> dict[str, Any]:
+            return {MEMORY_REF: f"discovery:{row['id']}", **marked(row, "claim")}
+
         def discovery_list(status: str = "open") -> list[dict[str, Any]]:
             """List discoveries: open (proposed), accepted, rejected or all, with stale and
             conflict flags. Do not build on one that is withdrawn or unverified."""
             rows = self.listing(status)
             shown(rows)
-            return [marked(row, "claim") for row in rows]
+            return [remembered(row) for row in rows]
 
         def discovery_read(id: str) -> dict[str, Any]:
             """Read one discovery with its evidence, whether that evidence changed, and what it
             conflicts with. Do not build on one that is withdrawn or unverified."""
             found = self.get(id)
             shown([found])
-            return marked(found, "claim")
+            return remembered(found)
 
         tools = [tool(discovery_list, read_only=True), tool(discovery_read, read_only=True)]
         if can_publish:

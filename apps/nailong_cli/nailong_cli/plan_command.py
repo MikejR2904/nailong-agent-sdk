@@ -40,6 +40,7 @@ from .live_commands import handle_typed
 from .state import ReplState
 from .task_review import held, task_check
 from .taskstate import PlanState, describe, task_keys
+from .tracing import ErrorWatch
 from .turns import PromptRefused, keep_unread_messages, run_turn
 
 EXPLORER = Role("explorer", "reads files, searches and fetches pages; changes nothing")
@@ -240,6 +241,7 @@ def _run_tasks(
     record = StatusRecord(state.agent.services)
 
     reached = linked_runs(config, parts.run_status)
+    errors = ErrorWatch(state, plan_id, proposal.request, completed)
 
     def build(role: Role, task: PlannedTask, directory: Path | None = None):
         builder = state.builder
@@ -273,6 +275,7 @@ def _run_tasks(
             return
         if event == "contained":
             contained = control.containments[-1]
+            errors.contained(task.id, contained.reason, contained.reached)
             journal.record(
                 plan_id,
                 "contained",
@@ -304,8 +307,11 @@ def _run_tasks(
         if answer is not None:
             parts.renderer.finish_turn(answer)
             parts.spending.add(answer)
+        if event in {"retry", "failed"} and answer is not None:
+            errors.refused(task.id, str(control.problem(task.id)), answer)
         if event == "done":
             outcome = control.outcome(task.id) or TaskOutcome("completed")
+            errors.done(task.id, outcome)
             journal.record(
                 plan_id,
                 "done",
@@ -355,7 +361,7 @@ def _run_tasks(
                     attempts=config.task_attempts,
                     notes=notes,
                     should_retry=lambda task: not halted.is_set(),
-                    check=task_check(state),
+                    check=errors.watching(task_check(state)),
                     hold=lambda call: held(config, call),
                     reached=reached,
                     control=control,

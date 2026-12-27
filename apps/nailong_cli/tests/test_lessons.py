@@ -29,6 +29,9 @@ class Status:
     def of(self, run):
         return Withdrawal("withdrawn", "it was wrong", "e-1") if run in self.bad else None
 
+    def note_read(self, producers, *, shown=(), used=()):
+        pass
+
 
 @pytest.fixture
 def kept(tmp_path):

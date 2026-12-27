@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from nailong_agent_sdk.developer_tools.lineage_records import MEMORY_REF
 from nailong_agent_sdk.starter import FunctionTool, tool
 from nailong_agent_sdk.tools.policy import sensitive_pattern_for
 
@@ -203,6 +204,11 @@ class Wiki:
             **({"withdrawn_because": reason} if reason else {}),
             **({"producer_run_id": run_id} if run_id else {}),
         }
+
+    def producer(self, page: str) -> str | None:
+        """The run that wrote the page last, or None when a person did."""
+
+        return self._last_write(self._name(page)).get("run_id")
 
     def source_status(self, page: str) -> list[dict[str, str]]:
         name = self._name(page)
@@ -570,14 +576,14 @@ class Wiki:
             it again from what holds now."""
             found = self.read(page)
             shown([found])
-            return marked(found, "text")
+            return {MEMORY_REF: f"wiki:{found['page']}", **marked(found, "text")}
 
         def wiki_search(query: str) -> list[dict[str, Any]]:
             """Find wiki pages that mention the words; check here before researching something. A
             page with withdrawn_because must not be relied on."""
             hits = self.search(query)
             shown(hits)
-            return [marked(hit, "snippet") for hit in hits]
+            return [{MEMORY_REF: f"wiki:{hit['page']}", **marked(hit, "snippet")} for hit in hits]
 
         def wiki_write(
             page: str,

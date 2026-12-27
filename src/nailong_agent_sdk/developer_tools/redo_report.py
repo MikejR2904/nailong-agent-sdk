@@ -1,6 +1,6 @@
 # Copyright (c) 2026 David Michael Indraputra
 
-"""Find the runs a wrong text came through, for a live team that has to decide what to redo."""
+"""Find where a wrong text came from: the runs it passed and the remembered items that hold it."""
 
 from __future__ import annotations
 
@@ -9,7 +9,40 @@ from pathlib import Path
 from typing import Any
 
 from ..foundations.hashing import canonical_json
-from .attribute_lineage import attribute_lineage
+from .attribute_lineage import LineageAttribution, attribute_lineage
+
+
+def trace_text(
+    run_root: Path, workspace: Path, run_id: str, wrong_text: tuple[str, ...]
+) -> LineageAttribution | None:
+    """Follow a wrong text upstream from a run, whatever its case and spacing, or None when the
+    records cannot be read."""
+
+    wanted = [" ".join(text.split()).casefold() for text in wrong_text]
+
+    def holds(text: str) -> bool:
+        plain = " ".join(text.split()).casefold()
+        return any(item in plain for item in wanted)
+
+    def wrong_file(path: str, content: bytes) -> bool:
+        return holds(content.decode("utf-8", errors="replace"))
+
+    def wrong_result(tool: str, arguments: dict[str, Any], result: dict[str, Any]) -> bool:
+        return holds(canonical_json(result))
+
+    try:
+        return attribute_lineage(
+            run_root, workspace, run_id, wrong_file, is_defective_result=wrong_result
+        )
+    except ValueError:
+        return None
+
+
+def memory_origins(report: LineageAttribution) -> list[str]:
+    """The remembered items a trace ends at, the main origin first."""
+
+    inputs = [report.origin_input, *(item.input for item in report.other_origins)]
+    return list(dict.fromkeys(name for ref in inputs if ref for name in ref.memory_refs))
 
 
 def runs_behind(run_root: Path, workspace: Path) -> Callable[[str, tuple[str, ...]], list[str]]:
@@ -18,23 +51,8 @@ def runs_behind(run_root: Path, workspace: Path) -> Callable[[str, tuple[str, ..
     answers of other agents. A run that received nothing with the text in it gives none."""
 
     def behind(run_id: str, wrong_text: tuple[str, ...]) -> list[str]:
-        wanted = [" ".join(text.split()).casefold() for text in wrong_text]
-
-        def holds(text: str) -> bool:
-            plain = " ".join(text.split()).casefold()
-            return any(item in plain for item in wanted)
-
-        def wrong_file(path: str, content: bytes) -> bool:
-            return holds(content.decode("utf-8", errors="replace"))
-
-        def wrong_result(tool: str, arguments: dict[str, Any], result: dict[str, Any]) -> bool:
-            return holds(canonical_json(result))
-
-        try:
-            report = attribute_lineage(
-                run_root, workspace, run_id, wrong_file, is_defective_result=wrong_result
-            )
-        except ValueError:
+        report = trace_text(run_root, workspace, run_id, wrong_text)
+        if report is None:
             return []
         found = [report.origin_run_id, *(hop.run_id for hop in report.hops)]
         found += [item.run_id for item in report.other_origins]

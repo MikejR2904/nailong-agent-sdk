@@ -8,10 +8,13 @@ from nailong_agent_sdk.developer_tools.attribute_lineage import (
     attribute_lineage,
     collect_inputs,
 )
+from nailong_agent_sdk.developer_tools.attribute_root_cause import FaultClass, attribute_root_cause
+from nailong_agent_sdk.developer_tools.redo_report import memory_origins, trace_text
 from nailong_agent_sdk.foundations.contracts import ToolCall, ToolExecutionResult
 from nailong_agent_sdk.foundations.hashing import canonical_json
 from nailong_agent_sdk.memory.context_projection import FileToolResultJournal
 from nailong_agent_sdk.tools.artifacts import ArtifactStore
+from tests.developer_tools.test_attribute_root_cause import failed_run
 
 
 def writer(run_id, call_id, iteration=1):
@@ -246,3 +249,51 @@ def test_a_run_with_no_recorded_defective_input_says_what_it_could_not_see(world
     result = attribute_lineage(root, root, "r1", bad_content, is_defective_result=bad_result)
     assert result.ok and result.origin_kind is OriginKind.NONE
     assert "only the inputs the journal recorded" in result.summary
+
+
+def remembered(world, query="how to close timing"):
+    root, _, journal = world
+    lessons = [
+        {"memory_ref": "lesson:l-1", "do": "use BAD cells"},
+        {"memory_ref": "lesson:l-2", "do": "launch early"},
+    ]
+    turns = [{"memory_ref": "turn:main#3", "text": "we chose BAD cells"}]
+    found = {"lessons": lessons, "found": turns}
+    (root / ".agent-artifacts").mkdir(exist_ok=True)
+    record(journal, "r1", "c1", "recall_search", {"query": query}, found)
+    return root
+
+
+def test_a_trace_names_the_remembered_items_that_hold_the_defect(world):
+    root = remembered(world)
+    result = attribute_lineage(root, root, "r1", bad_content, is_defective_result=bad_result)
+    assert result.origin_kind is OriginKind.EXTERNAL_INPUT
+    assert result.origin_input.kind is InputKind.MEMORY
+    assert result.origin_input.memory_refs == ["turn:main#3", "lesson:l-1"]
+    assert "remembered before this run used it" in result.origin_reason
+    report = trace_text(root, root, "r1", ("bad  CELLS",))
+    assert memory_origins(report) == ["turn:main#3", "lesson:l-1"]
+    assert trace_text(root / "none", root, "r1", ("BAD",)) is None
+
+
+def test_what_the_agent_asked_its_memory_for_is_not_blamed_on_the_memory(world):
+    root = remembered(world, "are BAD cells right?")
+    report = trace_text(root, root, "r1", ("BAD",))
+    assert not report.origin_settled and report.origin_kind is OriginKind.NONE
+
+
+def test_the_root_cause_report_calls_it_a_fault_of_memory(world):
+    root = remembered(world)
+    failed_run(root)
+    with_trace = attribute_root_cause(
+        root,
+        "r1",
+        workspace=root,
+        content_check=bad_content,
+        result_check=bad_result,
+        assume_fault=True,
+    )
+    assert with_trace.primary.fault_class is FaultClass.MEMORY
+    assert with_trace.primary.subject.startswith("turn:main#3, lesson:l-1 (recall_search")
+    alone = attribute_root_cause(root, "r1", result_check=bad_result, assume_fault=True)
+    assert alone.primary.fault_class is FaultClass.MEMORY

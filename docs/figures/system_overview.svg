@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="Arial, Helvetica, sans-serif"><defs><marker id="h2F7D6B" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F7D6B"/></marker><marker id="h2F5D9B" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F5D9B"/></marker><marker id="hA8691A" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#A8691A"/></marker><marker id="hB23A3A" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#B23A3A"/></marker><marker id="h2B2B2B" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2B2B2B"/></marker></defs><rect width="1200" height="812" fill="#FFF"/><rect x="20" y="14" width="1142" height="158" rx="10" fill="#EDF6F3" stroke="#2F7D6B" stroke-opacity=".45"/>
+<text x="36" y="33" font-size="16" font-weight="700" fill="#2F7D6B" font-style="normal" text-anchor="start" dominant-baseline="central">Learning across sessions</text>
+<rect class="box" x="46" y="72" width="196" height="82" rx="6" fill="#FFF" stroke="#2F7D6B" stroke-width="1.3"/>
+<text x="144.0" y="96.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Project knowledge</text>
+<text x="144.0" y="114.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">wiki pages, findings</text>
+<text x="144.0" y="131.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">with their evidence</text>
+<rect class="box" x="268" y="72" width="196" height="82" rx="6" fill="#FFF" stroke="#2F7D6B" stroke-width="1.3"/>
+<text x="366.0" y="96.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Lessons</text>
+<text x="366.0" y="114.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">general causes, kept</text>
+<text x="366.0" y="131.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">once a person accepts</text>
+<rect class="box" x="490" y="72" width="196" height="82" rx="6" fill="#FFF" stroke="#2F7D6B" stroke-width="1.3"/>
+<text x="588.0" y="96.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Inquiry record</text>
+<text x="588.0" y="114.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">which checks decided,</text>
+<text x="588.0" y="131.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">which told nothing</text>
+<rect class="box" x="712" y="72" width="196" height="82" rx="6" fill="#FFF" stroke="#2F7D6B" stroke-width="1.3"/>
+<text x="810.0" y="96.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Turn notes</text>
+<text x="810.0" y="114.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">conclusion, reasons,</text>
+<text x="810.0" y="131.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">what was ruled out</text>
+<rect class="box" x="934" y="72" width="196" height="82" rx="6" fill="#FFF" stroke="#2F7D6B" stroke-width="1.3"/>
+<text x="1032.0" y="96.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Past turns</text>
+<text x="1032.0" y="114.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">full text, searched</text>
+<text x="1032.0" y="131.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">when it is needed</text>
+<path d="M490 113 L467 113" fill="none" stroke="#2F7D6B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2F7D6B)"/>
+<path d="M934 113 L911 113" fill="none" stroke="#2F7D6B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2F7D6B)"/>
+<path d="M1032 72 L1032 55 L366 55 L366 69" fill="none" stroke="#2F7D6B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2F7D6B)"/>
+<rect x="20" y="232" width="1142" height="268" rx="10" fill="#EEF3FA" stroke="#2F5D9B" stroke-opacity=".45"/>
+<text x="36" y="251" font-size="16" font-weight="700" fill="#2F5D9B" font-style="normal" text-anchor="start" dominant-baseline="central">Agent work</text>
+<rect class="box" x="32" y="318" width="74" height="84" rx="6" fill="#FFF" stroke="#2B2B2B" stroke-width="1.3"/>
+<text x="69.0" y="360.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Request</text>
+<rect class="box" x="128" y="318" width="114" height="84" rx="6" fill="#FFF" stroke="#2F5D9B" stroke-width="1.3"/>
+<text x="185.0" y="343.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Context</text>
+<text x="185.0" y="361.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">only what this</text>
+<text x="185.0" y="378.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">turn needs</text>
+<rect class="box" x="264" y="318" width="116" height="84" rx="6" fill="#FFF" stroke="#2F5D9B" stroke-width="1.3"/>
+<text x="322.0" y="343.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Plan</text>
+<text x="322.0" y="361.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">one agent, or</text>
+<text x="322.0" y="378.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">a task graph</text>
+<rect x="402" y="268" width="488" height="184" rx="8" fill="#DFE9F6" stroke="#2F5D9B" stroke-opacity=".6"/>
+<text x="646" y="288" font-size="15" font-weight="700" fill="#2F5D9B" font-style="normal" text-anchor="middle" dominant-baseline="central">Predict, act, compare (when the cause is unclear)</text>
+<rect class="box" x="411" y="318" width="104" height="84" rx="6" fill="#FFF" stroke="#2F5D9B" stroke-width="1.3"/>
+<text x="463.0" y="343.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Causes</text>
+<text x="463.0" y="361.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">at least two</text>
+<text x="463.0" y="378.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">that could fit</text>
+<rect class="box" x="533" y="318" width="104" height="84" rx="6" fill="#FFF" stroke="#2F5D9B" stroke-width="1.3"/>
+<text x="585.0" y="343.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Predict</text>
+<text x="585.0" y="361.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">what each</text>
+<text x="585.0" y="378.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">would show</text>
+<path d="M515 360 L530 360" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<rect class="box" x="655" y="318" width="104" height="84" rx="6" fill="#FFF" stroke="#2F5D9B" stroke-width="1.3"/>
+<text x="707.0" y="343.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Act</text>
+<text x="707.0" y="361.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">tool call, after</text>
+<text x="707.0" y="378.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">permission</text>
+<path d="M637 360 L652 360" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<rect class="box" x="777" y="318" width="104" height="84" rx="6" fill="#FFF" stroke="#2F5D9B" stroke-width="1.3"/>
+<text x="829.0" y="343.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Compare</text>
+<text x="829.0" y="361.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">result against</text>
+<text x="829.0" y="378.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">prediction</text>
+<path d="M759 360 L774 360" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M829 402 L829 424 L463 424 L463 405" fill="none" stroke="#B23A3A" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#hB23A3A)"/>
+<text x="646" y="439" font-size="13.5" font-weight="400" fill="#B23A3A" font-style="normal" text-anchor="middle" dominant-baseline="central">no match: rule the cause out, or look for a new one</text>
+<rect class="box" x="912" y="318" width="112" height="84" rx="6" fill="#FFF" stroke="#2F5D9B" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="968.0" y="343.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Check</text>
+<text x="968.0" y="361.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">before anyone</text>
+<text x="968.0" y="378.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">uses the result</text>
+<rect class="box" x="1048" y="318" width="102" height="84" rx="6" fill="#FFF" stroke="#2B2B2B" stroke-width="1.3"/>
+<text x="1099.0" y="343.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Answer</text>
+<text x="1099.0" y="361.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">and changed</text>
+<text x="1099.0" y="378.0" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">files</text>
+<path d="M106 360 L125 360" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M242 360 L261 360" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M380 360 L399 360" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M890 360 L909 360" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M1024 360 L1045 360" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M185 172 L185 315" fill="none" stroke="#2F7D6B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2F7D6B)"/>
+<text x="196" y="202" font-size="13.5" font-weight="400" fill="#2F7D6B" font-style="normal" text-anchor="start" dominant-baseline="central">recalled and rechecked</text>
+<path d="M588 268 L588 157" fill="none" stroke="#2F7D6B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2F7D6B)"/>
+<text x="599" y="202" font-size="13.5" font-weight="400" fill="#2F7D6B" font-style="normal" text-anchor="start" dominant-baseline="central">outcome of each prediction</text>
+<path d="M1099 318 L1099 157" fill="none" stroke="#2F7D6B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2F7D6B)"/>
+<text x="1088" y="202" font-size="13.5" font-weight="400" fill="#2F7D6B" font-style="normal" text-anchor="end" dominant-baseline="central">turn saved</text>
+<path d="M968 402 L968 476 L322 476 L322 405" fill="none" stroke="#B23A3A" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#hB23A3A)"/>
+<text x="646" y="487" font-size="13.5" font-weight="400" fill="#B23A3A" font-style="normal" text-anchor="middle" dominant-baseline="central">rejected: try again, or redo from the task where the error began</text>
+<rect x="20" y="560" width="1142" height="236" rx="10" fill="#FBF4E8" stroke="#A8691A" stroke-opacity=".45"/>
+<text x="36" y="579" font-size="16" font-weight="700" fill="#A8691A" font-style="normal" text-anchor="start" dominant-baseline="central">Observability</text>
+<rect class="box" x="32" y="614" width="116" height="100" rx="6" fill="#FFF" stroke="#2B2B2B" stroke-width="1.3"/>
+<text x="90.0" y="638.5" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Other agents</text>
+<text x="90.0" y="656.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">LangGraph,</text>
+<text x="90.0" y="673.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">OpenAI, Claude</text>
+<text x="90.0" y="690.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">via adapters</text>
+<rect class="box" x="172" y="614" width="150" height="100" rx="6" fill="#FFF" stroke="#A8691A" stroke-width="1.3"/>
+<text x="247.0" y="638.5" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Evidence ledger</text>
+<text x="247.0" y="656.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">model calls, tools,</text>
+<text x="247.0" y="673.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">files, decisions;</text>
+<text x="247.0" y="690.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">hash-chained</text>
+<rect class="box" x="346" y="614" width="134" height="100" rx="6" fill="#FFF" stroke="#A8691A" stroke-width="1.3"/>
+<text x="413.0" y="638.5" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Verify</text>
+<text x="413.0" y="656.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">is the record</text>
+<text x="413.0" y="673.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">complete and</text>
+<text x="413.0" y="690.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">unchanged?</text>
+<rect class="box" x="504" y="614" width="148" height="100" rx="6" fill="#FFF" stroke="#A8691A" stroke-width="1.3"/>
+<text x="578.0" y="638.5" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Trace back</text>
+<text x="578.0" y="656.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">rank the likely</text>
+<text x="578.0" y="673.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">origin of the</text>
+<text x="578.0" y="690.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">failure</text>
+<rect class="box" x="676" y="614" width="148" height="100" rx="6" fill="#FFF" stroke="#A8691A" stroke-width="1.3"/>
+<text x="750.0" y="638.5" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Trace forward</text>
+<text x="750.0" y="656.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">every run the</text>
+<text x="750.0" y="673.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">bad result</text>
+<text x="750.0" y="690.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">reached</text>
+<rect class="box" x="893" y="614" width="150" height="100" rx="6" fill="#FFF" stroke="#A8691A" stroke-width="1.3"/>
+<text x="968.0" y="638.5" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Contain</text>
+<text x="968.0" y="656.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">withdraw, stop</text>
+<text x="968.0" y="673.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">affected tasks,</text>
+<text x="968.0" y="690.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">restore files</text>
+<rect class="box" x="1064" y="614" width="90" height="100" rx="6" fill="#FFF" stroke="#A8691A" stroke-width="1.3"/>
+<text x="1109.0" y="638.5" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Status</text>
+<text x="1109.0" y="656.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">accepted,</text>
+<text x="1109.0" y="673.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">unknown or</text>
+<text x="1109.0" y="690.5" font-size="13.5" font-weight="400" fill="#444" font-style="normal" text-anchor="middle" dominant-baseline="central">withdrawn</text>
+<rect class="box" x="172" y="742" width="308" height="40" rx="6" fill="#FFF" stroke="#A8691A" stroke-width="1.3" stroke-dasharray="5 4"/>
+<text x="326.0" y="762.0" font-size="15" font-weight="700" fill="#2B2B2B" font-style="normal" text-anchor="middle" dominant-baseline="central">Signed copies outside the project</text>
+<path d="M148 664 L169 664" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M322 664 L343 664" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M480 664 L501 664" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M652 664 L673 664" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M824 664 L890 664" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M1043 664 L1061 664" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<path d="M247 714 L247 739" fill="none" stroke="#A8691A" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#hA8691A)"/>
+<path d="M413 742 L413 717" fill="none" stroke="#A8691A" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#hA8691A)"/>
+<path d="M247 500 L247 611" fill="none" stroke="#A8691A" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#hA8691A)"/>
+<text x="258" y="530" font-size="13.5" font-weight="400" fill="#A8691A" font-style="normal" text-anchor="start" dominant-baseline="central">every step and every handover</text>
+<path d="M968 614 L968 476" fill="none" stroke="#B23A3A" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="957" y="530" font-size="13.5" font-weight="400" fill="#B23A3A" font-style="normal" text-anchor="end" dominant-baseline="central">stop and redo what was affected</text>
+<path d="M1154 664 L1176 664 L1176 113 L1165 113" fill="none" stroke="#B23A3A" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#hB23A3A)"/>
+<text x="1189" y="388" font-size="13.5" font-weight="400" fill="#B23A3A" font-style="normal" text-anchor="middle" dominant-baseline="central" transform="rotate(90 1189 388)">withdrawn results are hidden or marked in memory</text>
+<path d="M640 762 L680 762" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#h2B2B2B)"/>
+<text x="688" y="762" font-size="13.5" font-weight="400" fill="#2B2B2B" font-style="normal" text-anchor="start" dominant-baseline="central">flow</text>
+<path d="M740 762 L780 762" fill="none" stroke="#B23A3A" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#hB23A3A)"/>
+<text x="788" y="762" font-size="13.5" font-weight="400" fill="#2B2B2B" font-style="normal" text-anchor="start" dominant-baseline="central">correction</text>
+<path d="M880 762 L920 762" fill="none" stroke="#2B2B2B" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#h2B2B2B)"/>
+<text x="928" y="762" font-size="13.5" font-weight="400" fill="#2B2B2B" font-style="normal" text-anchor="start" dominant-baseline="central">optional, off by default</text></svg>

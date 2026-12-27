@@ -69,6 +69,23 @@ One round (seed 1) with MiniMax M3.1 Flash, 27 December 2026, USD 0.74 in all:
 Before this round, trials on seed 0 changed the setup: at first the model searched until its steps ran
 out and gave no answer, so the instructions now allow three searches and the limit is eight steps.
 
+## The harder test: several causes at once
+
+In `mixed.py` a path has one, two or three causes. The report gives only the missing time and one fact
+that misleads. A check costs 1 and shows one figure; a fix costs 4 and wins back the share of its own
+cause. By rule, over 50 rounds of 12 paths:
+
+| Way of working | closed | cost |
+| --- | --- | --- |
+| Try each fix in turn | 60% | 19.0 |
+| Stop at the first cause found | 33% | 6.2 |
+| Check everything, then fix | 100% | 13.0 |
+| Stop when the causes found explain the missing time | 100% | 11.9 |
+
+Pruning checks saves cost only as long as the causes found add up to what is missing. These are fixed
+rules, not a model. `mixed_model.py` compares a model with and without the app's inquiry tools on the same
+paths. It has not been run yet.
+
 ## Limits
 
 - One invented flow with five causes that never overlap is easier than a real one, where causes mix.

@@ -21,6 +21,11 @@ from .shell_sessions import make_shell_sessions
 WRITES_PROSE = frozenset(
     {
         "discovery_publish",
+        "inquiry_close",
+        "inquiry_observe",
+        "inquiry_open",
+        "inquiry_predict",
+        "inquiry_revise",
         "lesson_outcome",
         "lesson_propose",
         "notes_write",
@@ -125,6 +130,7 @@ def attempt_builder(parts: Parts, directory: Path) -> AgentBuilder:
         shells=make_shell_sessions(parts.sandbox_kwargs, directory, config.ssh_hosts),
         bg_agents=None,
         current_agent=None,
+        inquiries=parts.inquiries.owned_by("task") if parts.inquiries is not None else None,
     )
     own.post_edit = PostEdit(
         directory,

@@ -46,6 +46,9 @@ def _watch_remote_cancel(console, token) -> threading.Event:
 async def _run_listening(state: ReplState, text: str, images, token, span=None) -> Answer:
     notice = state.doubts.notice(state)
     given: dict[str, Any] = {} if notice is None else {"found_wrong_since": notice}
+    inquiries = state.parts.inquiries
+    if inquiries is not None and (unfinished := inquiries.now()):
+        given["unfinished_inquiries"] = unfinished
     helpers = state.parts.bg_agents
     if helpers is not None and state.parts.mode.value != "plan" and helpers.uncollected():
         given["background_agents_finished"] = helpers.uncollected()

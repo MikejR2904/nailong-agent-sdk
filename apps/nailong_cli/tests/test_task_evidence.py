@@ -185,7 +185,7 @@ def test_a_withdrawal_reaches_the_conversation_its_summary_and_the_starting_prom
     out, calls = again(
         project, home, "Go on\nMore\n/compact\n", final("ok"), final("ok"), final("Summary.")
     )
-    assert out.count("used a result that was withdrawn since") == 1 and "Turn 1, 3" in out
+    assert out.count("used something found wrong since") == 1 and "Turn 1, 3" in out
     notice = calls[0].task.input["found_wrong_since"]
     assert "turn 1: withdrawn: bad probe" in notice and "turn 3" in notice
     assert "turn 2" not in notice and "10 MHz" not in instructions_text(calls[0])
