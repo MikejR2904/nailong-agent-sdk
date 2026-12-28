@@ -1,0 +1,171 @@
+{
+  "by chance": 0.055,
+  "first turn": {
+    "runs": 108,
+    "answered": 108,
+    "agent": 38,
+    "step": 4,
+    "step 95%": [
+      0.014,
+      0.091
+    ],
+    "within 2": 9
+  },
+  "last turn": {
+    "runs": 108,
+    "answered": 108,
+    "agent": 46,
+    "step": 1,
+    "step 95%": [
+      0.002,
+      0.051
+    ],
+    "within 2": 19
+  },
+  "middle turn": {
+    "runs": 108,
+    "answered": 108,
+    "agent": 65,
+    "step": 10,
+    "step 95%": [
+      0.051,
+      0.162
+    ],
+    "within 2": 34
+  },
+  "always turn 9": {
+    "runs": 108,
+    "answered": 108,
+    "agent": 68,
+    "step": 12,
+    "step 95%": [
+      0.065,
+      0.184
+    ],
+    "within 2": 51
+  },
+  "ANSWER": {
+    "runs": 108,
+    "answered": 43,
+    "agent": 24,
+    "step": 8,
+    "step 95%": [
+      0.038,
+      0.139
+    ],
+    "within 2": 12
+  },
+  "REPEAT": {
+    "runs": 108,
+    "answered": 54,
+    "agent": 29,
+    "step": 4,
+    "step 95%": [
+      0.014,
+      0.091
+    ],
+    "within 2": 16
+  },
+  "FAILED": {
+    "runs": 108,
+    "answered": 58,
+    "agent": 34,
+    "step": 7,
+    "step 95%": [
+      0.032,
+      0.128
+    ],
+    "within 2": 19
+  },
+  "EDIT": {
+    "runs": 108,
+    "answered": 23,
+    "agent": 18,
+    "step": 10,
+    "step 95%": [
+      0.051,
+      0.162
+    ],
+    "within 2": 15
+  },
+  "records only": {
+    "runs": 108,
+    "answered": 89,
+    "agent": 60,
+    "step": 24,
+    "step 95%": [
+      0.154,
+      0.309
+    ],
+    "within 2": 42
+  },
+  "shortlist": {
+    "runs": 108,
+    "held": 28,
+    "mean turns": 1.57,
+    "held by chance": 7.2
+  },
+  "shortlist, one turn either side": {
+    "runs": 108,
+    "held": 44,
+    "mean turns": 4.24,
+    "held by chance": 19.4
+  },
+  "records only, by system": {
+    "captain-assistantbench": {
+      "runs": 7,
+      "answered": 3,
+      "agent": 1,
+      "step": 1,
+      "step 95%": [
+        0.026,
+        0.513
+      ],
+      "within 2": 1
+    },
+    "captain-gaia": {
+      "runs": 36,
+      "answered": 27,
+      "agent": 14,
+      "step": 4,
+      "step 95%": [
+        0.044,
+        0.253
+      ],
+      "within 2": 8
+    },
+    "magentic-assistant-bench": {
+      "runs": 5,
+      "answered": 5,
+      "agent": 5,
+      "step": 0,
+      "step 95%": [
+        0.0,
+        0.434
+      ],
+      "within 2": 1
+    },
+    "magentic-gaia": {
+      "runs": 36,
+      "answered": 30,
+      "agent": 22,
+      "step": 9,
+      "step 95%": [
+        0.138,
+        0.411
+      ],
+      "within 2": 17
+    },
+    "swe-agent-swe-bench": {
+      "runs": 24,
+      "answered": 24,
+      "agent": 18,
+      "step": 10,
+      "step 95%": [
+        0.245,
+        0.612
+      ],
+      "within 2": 15
+    }
+  }
+}

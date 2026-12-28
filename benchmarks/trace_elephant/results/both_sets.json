@@ -1,0 +1,110 @@
+{
+ "TraceElephant": {
+  "runs": 218,
+  "agent": 154,
+  "step": 63,
+  "first three": 120,
+  "first five": 153,
+  "within 2": 122,
+  "step 95%": [
+   0.233,
+   0.352
+  ]
+ },
+ "captain-assistantbench": {
+  "runs": 12,
+  "agent": 10,
+  "step": 5,
+  "first three": 11,
+  "first five": 11,
+  "within 2": 10,
+  "step 95%": [
+   0.193,
+   0.68
+  ]
+ },
+ "captain-gaia": {
+  "runs": 73,
+  "agent": 44,
+  "step": 21,
+  "first three": 46,
+  "first five": 59,
+  "within 2": 45,
+  "step 95%": [
+   0.197,
+   0.4
+  ]
+ },
+ "magentic-assistant-bench": {
+  "runs": 15,
+  "agent": 12,
+  "step": 2,
+  "first three": 6,
+  "first five": 8,
+  "within 2": 6,
+  "step 95%": [
+   0.037,
+   0.379
+  ]
+ },
+ "magentic-gaia": {
+  "runs": 74,
+  "agent": 53,
+  "step": 19,
+  "first three": 35,
+  "first five": 43,
+  "within 2": 34,
+  "step 95%": [
+   0.171,
+   0.367
+  ]
+ },
+ "swe-agent-swe-bench": {
+  "runs": 44,
+  "agent": 35,
+  "step": 16,
+  "first three": 22,
+  "first five": 32,
+  "within 2": 27,
+  "step 95%": [
+   0.238,
+   0.511
+  ]
+ },
+ "Who&When": {
+  "runs": 182,
+  "agent": 105,
+  "step": 65,
+  "first three": 125,
+  "first five": 152,
+  "within 2": 118,
+  "step 95%": [
+   0.291,
+   0.429
+  ]
+ },
+ "captain-whowhen": {
+  "runs": 124,
+  "agent": 70,
+  "step": 48,
+  "first three": 96,
+  "first five": 116,
+  "within 2": 97,
+  "step 95%": [
+   0.306,
+   0.475
+  ]
+ },
+ "magentic-whowhen": {
+  "runs": 58,
+  "agent": 35,
+  "step": 17,
+  "first three": 29,
+  "first five": 36,
+  "within 2": 21,
+  "step 95%": [
+   0.192,
+   0.42
+  ]
+ }
+}

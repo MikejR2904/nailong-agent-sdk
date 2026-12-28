@@ -1,0 +1,91 @@
+{
+ "held out": {
+  "runs": 110,
+  "agent": 81,
+  "step": 26,
+  "first three": 53,
+  "first five": 69,
+  "within 2": 51,
+  "step 95%": [
+   0.167,
+   0.324
+  ]
+ },
+ "captain-assistantbench": {
+  "runs": 5,
+  "agent": 4,
+  "step": 1,
+  "first three": 5,
+  "first five": 5,
+  "within 2": 5,
+  "step 95%": [
+   0.036,
+   0.624
+  ]
+ },
+ "captain-gaia": {
+  "runs": 37,
+  "agent": 25,
+  "step": 12,
+  "first three": 25,
+  "first five": 34,
+  "within 2": 18,
+  "step 95%": [
+   0.196,
+   0.485
+  ]
+ },
+ "magentic-assistant-bench": {
+  "runs": 10,
+  "agent": 9,
+  "step": 1,
+  "first three": 2,
+  "first five": 4,
+  "within 2": 2,
+  "step 95%": [
+   0.018,
+   0.404
+  ]
+ },
+ "magentic-gaia": {
+  "runs": 38,
+  "agent": 25,
+  "step": 5,
+  "first three": 12,
+  "first five": 15,
+  "within 2": 14,
+  "step 95%": [
+   0.058,
+   0.273
+  ]
+ },
+ "swe-agent-swe-bench": {
+  "runs": 20,
+  "agent": 18,
+  "step": 7,
+  "first three": 9,
+  "first five": 11,
+  "within 2": 12,
+  "step 95%": [
+   0.181,
+   0.567
+  ]
+ },
+ "heaviest weights": {
+  "FAILED before": 0.77,
+  "REPEAT past": -0.68,
+  "command str_replace": 0.62,
+  "swe: command str_replace": 0.62,
+  "captain: claims": 0.61,
+  "EDIT next": 0.59,
+  "swe: EDIT next": 0.59,
+  "EDIT here": 0.57,
+  "swe: EDIT here": 0.57,
+  "repeated later": -0.55,
+  "gives up": 0.51,
+  "repeats earlier": -0.5,
+  "captain: first of agent": 0.49,
+  "magentic: calls a tool": -0.48,
+  "claims": 0.46
+ }
+}

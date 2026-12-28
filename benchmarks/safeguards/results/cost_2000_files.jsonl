@@ -1,0 +1,2 @@
+{"configuration": "all", "files": 2000, "repeats": 5, "ms": 3756.8, "ms quartiles": [3644.6, 4548.7], "ms saved per model turn": 0.0, "kilobytes": 867.3, "kilobytes saved": 0.0}
+{"configuration": "no command_effects", "files": 2000, "repeats": 5, "ms": 1453.3, "ms quartiles": [1235.8, 1488.2], "ms saved per model turn": 143.97, "kilobytes": 796.9, "kilobytes saved": 70.4}

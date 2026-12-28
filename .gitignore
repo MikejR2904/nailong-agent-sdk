@@ -25,6 +25,9 @@ benchmarks/*
 !benchmarks/containment/
 !benchmarks/cross_sdk/
 !benchmarks/learning/
+!benchmarks/trace_elephant/
+!benchmarks/stated_reasons/
+!benchmarks/safeguards/
 benchmarks/dfl/results/**/synthetic_results.json
 benchmarks/dfl/*.log
 benchmarks/dfl/results/**/outcomes-*.jsonl

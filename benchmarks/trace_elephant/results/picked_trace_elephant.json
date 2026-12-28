@@ -1,0 +1,106 @@
+{
+ "all": {
+  "runs": 218,
+  "step": 86,
+  "step share": 0.394,
+  "step 95%": [
+   0.332,
+   0.461
+  ],
+  "agent": 165,
+  "agent of the step": 160,
+  "marked turn among the candidates": 178,
+  "no usable answer": 17
+ },
+ "development": {
+  "runs": 108,
+  "step": 40,
+  "step share": 0.37,
+  "step 95%": [
+   0.285,
+   0.464
+  ],
+  "agent": 79,
+  "agent of the step": 76,
+  "marked turn among the candidates": 88,
+  "no usable answer": 7
+ },
+ "held out": {
+  "runs": 110,
+  "step": 46,
+  "step share": 0.418,
+  "step 95%": [
+   0.33,
+   0.512
+  ],
+  "agent": 86,
+  "agent of the step": 84,
+  "marked turn among the candidates": 90,
+  "no usable answer": 10
+ },
+ "captain-assistantbench": {
+  "runs": 12,
+  "step": 7,
+  "step share": 0.583,
+  "step 95%": [
+   0.32,
+   0.807
+  ],
+  "agent": 10,
+  "agent of the step": 9,
+  "marked turn among the candidates": 12,
+  "no usable answer": 0
+ },
+ "captain-gaia": {
+  "runs": 73,
+  "step": 32,
+  "step share": 0.438,
+  "step 95%": [
+   0.33,
+   0.552
+  ],
+  "agent": 50,
+  "agent of the step": 52,
+  "marked turn among the candidates": 68,
+  "no usable answer": 2
+ },
+ "magentic-assistant-bench": {
+  "runs": 15,
+  "step": 6,
+  "step share": 0.4,
+  "step 95%": [
+   0.198,
+   0.643
+  ],
+  "agent": 14,
+  "agent of the step": 12,
+  "marked turn among the candidates": 9,
+  "no usable answer": 0
+ },
+ "magentic-gaia": {
+  "runs": 74,
+  "step": 25,
+  "step share": 0.338,
+  "step 95%": [
+   0.24,
+   0.451
+  ],
+  "agent": 55,
+  "agent of the step": 52,
+  "marked turn among the candidates": 54,
+  "no usable answer": 4
+ },
+ "swe-agent-swe-bench": {
+  "runs": 44,
+  "step": 16,
+  "step share": 0.364,
+  "step 95%": [
+   0.238,
+   0.511
+  ],
+  "agent": 36,
+  "agent of the step": 35,
+  "marked turn among the candidates": 35,
+  "no usable answer": 11
+ }
+}

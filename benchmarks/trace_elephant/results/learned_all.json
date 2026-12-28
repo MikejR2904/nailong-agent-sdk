@@ -1,0 +1,86 @@
+{
+ "fitted on 45": {
+  "agent": 0.63,
+  "step": 0.206,
+  "first three": 0.41,
+  "first five": 0.561,
+  "within 2": 0.439
+ },
+ "fitted on 90": {
+  "agent": 0.661,
+  "step": 0.263,
+  "first three": 0.483,
+  "first five": 0.607,
+  "within 2": 0.494
+ },
+ "fitted on 182": {
+  "agent": 0.703,
+  "step": 0.306,
+  "first three": 0.497,
+  "first five": 0.631,
+  "within 2": 0.531
+ },
+ "captain-assistantbench": {
+  "agent": 0.806,
+  "step": 0.333,
+  "first three": 0.917,
+  "first five": 0.917,
+  "within 2": 0.889
+ },
+ "captain-gaia": {
+  "agent": 0.658,
+  "step": 0.342,
+  "first three": 0.616,
+  "first five": 0.808,
+  "within 2": 0.543
+ },
+ "magentic-assistant-bench": {
+  "agent": 0.689,
+  "step": 0.133,
+  "first three": 0.244,
+  "first five": 0.311,
+  "within 2": 0.378
+ },
+ "magentic-gaia": {
+  "agent": 0.667,
+  "step": 0.252,
+  "first three": 0.342,
+  "first five": 0.432,
+  "within 2": 0.468
+ },
+ "swe-agent-swe-bench": {
+  "agent": 0.818,
+  "step": 0.386,
+  "first three": 0.53,
+  "first five": 0.705,
+  "within 2": 0.568
+ },
+ "no question in both parts": {
+  "agent": 0.711,
+  "step": 0.307,
+  "first three": 0.505,
+  "first five": 0.619,
+  "within 2": 0.528
+ },
+ "captain, fitted on the other systems": {
+  "agent": 0.682,
+  "step": 0.2,
+  "first three": 0.518,
+  "first five": 0.741,
+  "within 2": 0.506
+ },
+ "magentic, fitted on the other systems": {
+  "agent": 0.584,
+  "step": 0.09,
+  "first three": 0.202,
+  "first five": 0.382,
+  "within 2": 0.315
+ },
+ "swe, fitted on the other systems": {
+  "agent": 0.659,
+  "step": 0.114,
+  "first three": 0.205,
+  "first five": 0.364,
+  "within 2": 0.295
+ }
+}

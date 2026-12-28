@@ -1,0 +1,67 @@
+{
+ "all": {
+  "runs": 182,
+  "step": 79,
+  "step share": 0.434,
+  "step 95%": [
+   0.364,
+   0.507
+  ],
+  "agent": 121,
+  "agent of the step": 117,
+  "marked turn among the candidates": 163,
+  "no usable answer": 5
+ },
+ "development": {
+  "runs": 92,
+  "step": 39,
+  "step share": 0.424,
+  "step 95%": [
+   0.328,
+   0.526
+  ],
+  "agent": 61,
+  "agent of the step": 57,
+  "marked turn among the candidates": 80,
+  "no usable answer": 3
+ },
+ "held out": {
+  "runs": 90,
+  "step": 40,
+  "step share": 0.444,
+  "step 95%": [
+   0.346,
+   0.547
+  ],
+  "agent": 60,
+  "agent of the step": 60,
+  "marked turn among the candidates": 83,
+  "no usable answer": 2
+ },
+ "captain-whowhen": {
+  "runs": 124,
+  "step": 62,
+  "step share": 0.5,
+  "step 95%": [
+   0.413,
+   0.587
+  ],
+  "agent": 82,
+  "agent of the step": 84,
+  "marked turn among the candidates": 124,
+  "no usable answer": 2
+ },
+ "magentic-whowhen": {
+  "runs": 58,
+  "step": 17,
+  "step share": 0.293,
+  "step 95%": [
+   0.192,
+   0.42
+  ],
+  "agent": 39,
+  "agent of the step": 33,
+  "marked turn among the candidates": 39,
+  "no usable answer": 3
+ }
+}

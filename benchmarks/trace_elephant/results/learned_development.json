@@ -1,0 +1,38 @@
+{
+ "folds 0": {
+  "runs": 108,
+  "agent": 74,
+  "step": 34,
+  "first three": 53,
+  "first five": 67,
+  "within 2": 60,
+  "step 95%": [
+   0.235,
+   0.407
+  ]
+ },
+ "folds 1": {
+  "runs": 108,
+  "agent": 77,
+  "step": 33,
+  "first three": 57,
+  "first five": 69,
+  "within 2": 63,
+  "step 95%": [
+   0.227,
+   0.398
+  ]
+ },
+ "folds 2": {
+  "runs": 108,
+  "agent": 73,
+  "step": 34,
+  "first three": 53,
+  "first five": 72,
+  "within 2": 64,
+  "step 95%": [
+   0.235,
+   0.407
+  ]
+ }
+}

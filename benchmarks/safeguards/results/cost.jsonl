@@ -1,0 +1,9 @@
+{"configuration": "all", "files": 200, "repeats": 15, "ms": 1805.2, "ms quartiles": [1748.6, 2079.6], "ms saved per model turn": 0.0, "kilobytes": 867.3, "kilobytes saved": 0.0}
+{"configuration": "no anchor", "files": 200, "repeats": 15, "ms": 1843.7, "ms quartiles": [1785.1, 1958.3], "ms saved per model turn": -2.41, "kilobytes": 865.8, "kilobytes saved": 1.5}
+{"configuration": "no model_turns", "files": 200, "repeats": 15, "ms": 1579.5, "ms quartiles": [1499.4, 1686.9], "ms saved per model turn": 14.11, "kilobytes": 686.9, "kilobytes saved": 180.4}
+{"configuration": "no write_ahead", "files": 200, "repeats": 15, "ms": 1878.1, "ms quartiles": [1719.7, 2078.0], "ms saved per model turn": -4.55, "kilobytes": 803.3, "kilobytes saved": 64.0}
+{"configuration": "no heartbeat", "files": 200, "repeats": 15, "ms": 1931.9, "ms quartiles": [1885.4, 2060.6], "ms saved per model turn": -7.92, "kilobytes": 863.3, "kilobytes saved": 4.0}
+{"configuration": "no file_versions", "files": 200, "repeats": 15, "ms": 1806.7, "ms quartiles": [1709.1, 1898.0], "ms saved per model turn": -0.09, "kilobytes": 867.3, "kilobytes saved": -0.1}
+{"configuration": "no command_effects", "files": 200, "repeats": 15, "ms": 1379.1, "ms quartiles": [1248.0, 1465.9], "ms saved per model turn": 26.63, "kilobytes": 804.9, "kilobytes saved": 62.4}
+{"configuration": "no approval_rule", "files": 200, "repeats": 15, "ms": 1854.0, "ms quartiles": [1726.8, 1962.1], "ms saved per model turn": -3.05, "kilobytes": 851.3, "kilobytes saved": 16.0}
+{"configuration": "none", "files": 200, "repeats": 15, "ms": 863.4, "ms quartiles": [806.3, 971.9], "ms saved per model turn": 58.86, "kilobytes": 518.6, "kilobytes saved": 348.7}
