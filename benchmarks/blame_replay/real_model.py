@@ -273,7 +273,6 @@ async def examine(job: SizingTask, ask: Ask, scratch: Path) -> dict[str, Any]:
         "live_model": lambda: Worker(job, ask),
         "gate": lambda state: state.get("plan.txt") == write(job.right(PLAN)).encode(),
         "fidelity": fidelity,
-        "repeats": REPEATS,
         "source_workspace": workspace_of(root),
         "workspace_of": workspace_of,
         "scratch": root,
@@ -281,7 +280,9 @@ async def examine(job: SizingTask, ask: Ask, scratch: Path) -> dict[str, Any]:
 
     async def test(turn: int, corrected: dict[int, Finding]) -> BlameReport:
         corrections = {number: turn_for(number, item) for number, item in corrected.items()}
-        return await assess_blame(root / "service", "t1", turn, corrections, **needed)
+        return await assess_blame(
+            root / "service", "t1", turn, corrections, repeats=REPEATS, **needed
+        )
 
     said = await asyncio.to_thread(diagnosis, job, found, ask)
     replayed, reports = await settle(said["began"], said["corrected"], test)
@@ -297,9 +298,7 @@ async def examine(job: SizingTask, ask: Ask, scratch: Path) -> dict[str, Any]:
         "replayed": replayed,
         "replays": [_brief(report) for report in reports],
         "located": located.began_at,
-        "passed after": {
-            turn: [arm.passed, arm.runs, arm.diverged] for turn, arm in located.passed_after.items()
-        },
+        "passed after": {turn: list(counts) for turn, counts in located.passed_after.items()},
         "harmless slip": _brief(harmless),
     }
     if job.origin != COUNT:

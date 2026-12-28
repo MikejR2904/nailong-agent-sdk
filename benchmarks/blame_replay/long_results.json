@@ -1,0 +1,544 @@
+{
+ "summary": {
+  "failed runs": 7,
+  "right turn": {
+   "replay": 4,
+   "redrawing every turn": 3,
+   "asking each turn again": 3,
+   "reading once": 5,
+   "reading three times": 5,
+   "turn by turn": 6,
+   "by halves": 1,
+   "reading with long thought": 7
+  },
+  "replay was sure": 3,
+  "replay was sure and right": 3
+ },
+ "errors": [],
+ "runs": [
+  {
+   "task": "paths-7-01",
+   "origin": 5,
+   "slips": [
+    5
+   ],
+   "reading once": 5,
+   "reading three times": 5,
+   "turn by turn": 5,
+   "by halves": 5,
+   "reading with long thought": 5,
+   "replay": 5,
+   "replay, sure": 5,
+   "asking each turn again": 5,
+   "fidelity": 0.9473684210526315,
+   "fidelity passed": true,
+   "replays": 5,
+   "passed after": {
+    "4": [
+     1,
+     1
+    ],
+    "5": [
+     0,
+     2
+    ],
+    "10": [
+     0,
+     1
+    ],
+    "15": [
+     0,
+     1
+    ]
+   },
+   "summary": "After turn 5 the run could no longer succeed (92%).",
+   "replay steps": 87,
+   "redrawing every turn": 5,
+   "redrawn passed": {
+    "1": 5,
+    "2": 5,
+    "3": 5,
+    "4": 5,
+    "5": 5,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 0,
+    "18": 0
+   },
+   "redrawn steps": 855
+  },
+  {
+   "task": "paths-7-04",
+   "origin": 9,
+   "slips": [
+    9
+   ],
+   "reading once": 9,
+   "reading three times": 9,
+   "turn by turn": 9,
+   "by halves": 1,
+   "reading with long thought": 9,
+   "replay": 9,
+   "replay, sure": 9,
+   "asking each turn again": 9,
+   "fidelity": 0.9210526315789473,
+   "fidelity passed": true,
+   "replays": 11,
+   "passed after": {
+    "8": [
+     1,
+     2
+    ],
+    "9": [
+     0,
+     4
+    ],
+    "12": [
+     0,
+     1
+    ],
+    "16": [
+     0,
+     1
+    ],
+    "18": [
+     0,
+     3
+    ]
+   },
+   "summary": "After turn 9 the run could no longer succeed (91%).",
+   "replay steps": 100,
+   "redrawing every turn": 9,
+   "redrawn passed": {
+    "1": 2,
+    "2": 3,
+    "3": 5,
+    "4": 4,
+    "5": 4,
+    "6": 2,
+    "7": 5,
+    "8": 5,
+    "9": 3,
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 0,
+    "18": 0
+   },
+   "redrawn steps": 855
+  },
+  {
+   "task": "paths-7-14",
+   "origin": 13,
+   "slips": [
+    13
+   ],
+   "reading once": null,
+   "reading three times": null,
+   "turn by turn": 13,
+   "by halves": 10,
+   "reading with long thought": 13,
+   "replay": 13,
+   "replay, sure": 13,
+   "asking each turn again": 13,
+   "fidelity": 0.9736842105263158,
+   "fidelity passed": true,
+   "replays": 5,
+   "passed after": {
+    "12": [
+     1,
+     1
+    ],
+    "13": [
+     0,
+     2
+    ],
+    "14": [
+     0,
+     1
+    ],
+    "17": [
+     0,
+     1
+    ]
+   },
+   "summary": "After turn 13 the run could no longer succeed (92%).",
+   "replay steps": 58,
+   "redrawing every turn": 13,
+   "redrawn passed": {
+    "1": 4,
+    "2": 5,
+    "3": 4,
+    "4": 2,
+    "5": 3,
+    "6": 4,
+    "7": 4,
+    "8": 4,
+    "9": 4,
+    "10": 4,
+    "11": 3,
+    "12": 5,
+    "13": 3,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 0,
+    "18": 0
+   },
+   "redrawn steps": 855
+  },
+  {
+   "task": "paths-7-15",
+   "origin": 5,
+   "slips": [
+    5
+   ],
+   "reading once": 5,
+   "reading three times": 5,
+   "turn by turn": null,
+   "by halves": 4,
+   "reading with long thought": 5,
+   "replay": 3,
+   "replay, sure": null,
+   "asking each turn again": 9,
+   "fidelity": 0.9473684210526315,
+   "fidelity passed": true,
+   "replays": 30,
+   "passed after": {
+    "0": [
+     1,
+     4
+    ],
+    "2": [
+     1,
+     2
+    ],
+    "3": [
+     0,
+     5
+    ],
+    "4": [
+     0,
+     3
+    ],
+    "5": [
+     0,
+     1
+    ],
+    "6": [
+     0,
+     1
+    ],
+    "7": [
+     0,
+     1
+    ],
+    "8": [
+     0,
+     6
+    ],
+    "10": [
+     0,
+     1
+    ],
+    "15": [
+     0,
+     1
+    ],
+    "18": [
+     0,
+     5
+    ]
+   },
+   "summary": "30 replay(s) do not settle it; turn 3 is the likeliest (59%).",
+   "replay steps": 364,
+   "redrawing every turn": null,
+   "redrawn passed": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 0,
+    "18": 0
+   },
+   "redrawn steps": 855
+  },
+  {
+   "task": "paths-7-22",
+   "origin": 9,
+   "slips": [
+    9
+   ],
+   "reading once": null,
+   "reading three times": 9,
+   "turn by turn": 9,
+   "by halves": 6,
+   "reading with long thought": 9,
+   "replay": 6,
+   "replay, sure": null,
+   "asking each turn again": null,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "replays": 30,
+   "passed after": {
+    "2": [
+     1,
+     1
+    ],
+    "3": [
+     1,
+     2
+    ],
+    "4": [
+     1,
+     2
+    ],
+    "5": [
+     1,
+     6
+    ],
+    "6": [
+     0,
+     2
+    ],
+    "7": [
+     0,
+     3
+    ],
+    "8": [
+     0,
+     1
+    ],
+    "9": [
+     0,
+     1
+    ],
+    "10": [
+     0,
+     1
+    ],
+    "11": [
+     0,
+     1
+    ],
+    "12": [
+     0,
+     1
+    ],
+    "14": [
+     0,
+     1
+    ],
+    "15": [
+     0,
+     1
+    ],
+    "17": [
+     0,
+     1
+    ],
+    "18": [
+     0,
+     6
+    ]
+   },
+   "summary": "30 replay(s) do not settle it; turn 6 is the likeliest (44%).",
+   "replay steps": 293,
+   "redrawing every turn": null,
+   "redrawn passed": {
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 0,
+    "18": 0
+   },
+   "redrawn steps": 855
+  },
+  {
+   "task": "paths-7-29",
+   "origin": 13,
+   "slips": [
+    13
+   ],
+   "reading once": 13,
+   "reading three times": 13,
+   "turn by turn": 13,
+   "by halves": 4,
+   "reading with long thought": 13,
+   "replay": 5,
+   "replay, sure": null,
+   "asking each turn again": 5,
+   "fidelity": 0.9210526315789473,
+   "fidelity passed": true,
+   "replays": 17,
+   "passed after": {
+    "0": [
+     0,
+     9
+    ],
+    "2": [
+     0,
+     1
+    ],
+    "4": [
+     0,
+     4
+    ],
+    "7": [
+     0,
+     1
+    ],
+    "8": [
+     0,
+     1
+    ],
+    "12": [
+     0,
+     1
+    ]
+   },
+   "summary": "The model seldom succeeds even from a fresh start, so no single turn spoilt it.",
+   "replay steps": 298,
+   "redrawing every turn": null,
+   "redrawn passed": {
+    "1": 1,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 1,
+    "6": 2,
+    "7": 1,
+    "8": 0,
+    "9": 1,
+    "10": 1,
+    "11": 2,
+    "12": 2,
+    "13": 1,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 0,
+    "18": 0
+   },
+   "redrawn steps": 855
+  },
+  {
+   "task": "paths-7-30",
+   "origin": 5,
+   "slips": [
+    5
+   ],
+   "reading once": 5,
+   "reading three times": null,
+   "turn by turn": 5,
+   "by halves": 1,
+   "reading with long thought": 5,
+   "replay": 5,
+   "replay, sure": null,
+   "asking each turn again": 9,
+   "fidelity": 0.9736842105263158,
+   "fidelity passed": true,
+   "replays": 30,
+   "passed after": {
+    "3": [
+     2,
+     2
+    ],
+    "4": [
+     1,
+     4
+    ],
+    "5": [
+     0,
+     5
+    ],
+    "6": [
+     0,
+     2
+    ],
+    "7": [
+     0,
+     1
+    ],
+    "8": [
+     0,
+     3
+    ],
+    "12": [
+     0,
+     1
+    ],
+    "16": [
+     0,
+     1
+    ],
+    "18": [
+     0,
+     11
+    ]
+   },
+   "summary": "30 replay(s) do not settle it; turn 5 is the likeliest (67%).",
+   "replay steps": 260,
+   "redrawing every turn": null,
+   "redrawn passed": {
+    "1": 1,
+    "2": 0,
+    "3": 2,
+    "4": 1,
+    "5": 1,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0,
+    "11": 0,
+    "12": 0,
+    "13": 0,
+    "14": 0,
+    "15": 0,
+    "16": 0,
+    "17": 0,
+    "18": 0
+   },
+   "redrawn steps": 855
+  }
+ ]
+}

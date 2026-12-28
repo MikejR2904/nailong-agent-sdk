@@ -52,3 +52,60 @@ trial task's result, a replay that was not trusted, is not counted.
   failures that arise by themselves in longer runs were not tested.
 - The free run with the stand-in found a flaw in `assess_blame` before any paid call: a run that recovers after an innocent
   turn was called unknown. It is now read as proof that the failure began later, and `locate_failure` is built on it.
+
+# Failures the model makes by itself
+
+`long_tasks.py`, `long_runs.py`. The model does 18 steps: for each of four paths it adds up three columns of 14 numbers and
+picks the largest, adds up one more column that nothing uses, works out what is missing and sizes the buffers. Nothing is
+planted. A program works out the right finding of every step from what that step was shown, so the turn that spoilt the
+plan is known without a judge: the turn after which a faultless agent could no longer reach the right plan.
+
+## Written down before the test runs were made, 28 December 2026
+
+The tasks were adjusted on 16 practice tasks (seeds 1 and 2) so that the model fails often enough: a loose sentence and ties
+were removed and the columns made longer. One practice failure was used to try the code. None of them count.
+
+- Test: 48 tasks of seed 7, MiniMax M3.1 Flash at temperature 0.7 and minimal effort. The first 14 runs with a wrong plan are
+  used. With fewer than 8, the test stops there. All spending, practice included, stops at 0.50 dollars.
+- Every method is told the run failed. The reading methods are also told the right plan. The replaying methods can
+  check a plan and run the model again.
+- Methods:
+  1. *replay*: ours, `locate_failure`, at most 30 replays. Its likeliest turn counts.
+  2. *redrawing every turn*: after [Causal Agent Replay](https://arxiv.org/abs/2606.08275): redraw each turn and all after it
+     five times, and name the last turn where this clearly helps. That paper gives no number of redraws, so five is our choice.
+  3. *asking each turn again*: twice each; the first turn that differs most often. This is the first stage of ours alone.
+  4. *reading once*, *turn by turn* and *by halves*: the three methods of
+     [Who&When](https://arxiv.org/abs/2505.00212), in our own wording.
+  5. *reading three times* and taking the most named turn, and *reading with long thought* (high effort).
+- Counted: how often each names the right turn. No answer counts as wrong. Also how often ours was sure, and right when sure,
+  and the cost of each.
+- All methods use the same cheap model. The published ones were not run with their own code or on their own data.
+
+## Result, 28 December 2026
+
+`long_results.json`. 10 of the 48 runs ended with a wrong plan. The spending limit was reached after 7 of the 10
+were compared, so 7 count and 3 were left out for money alone. All work together cost 0.477 dollars.
+
+| Method | right turn, of 7 | dollars per failure |
+| --- | --- | --- |
+| Reading with long thought | **7** | 0.003 |
+| Turn by turn | 6 | 0.005 |
+| Reading once | 5 | 0.003 |
+| Reading three times | 5 | 0.003 |
+| **Replay (ours)** | 4 | 0.020 |
+| Redrawing every turn | 3 | 0.082 if it had asked for every step |
+| Asking each turn again | 3 | 0.003 |
+| By halves | 1 | 0.005 |
+
+- **Our replay did not win.** Reading the run was better and cheaper here. With 7 failures the smaller differences may be
+  chance.
+- When ours was sure it was right, 3 of 3. In the other 4 it said it was not settled; its likeliest turn was right in one.
+- It fails where the model tends to make the same mistake again, or seldom succeeds from any point. Such tasks are common
+  among runs that fail by themselves, unlike among planted mistakes. Without a corrected answer a replay cannot see them.
+- Next to the other replaying method it found one more, with about a quarter of the steps.
+- In these tasks every step can be worked out again from the record, which suits a reader. Where that is not possible, reading
+  is much weaker (about 40% on TraceElephant and Who&When). This test does not cover that case.
+- Two readers sometimes gave no answer because their thinking passed the limit of 2,500 tokens. The long-thought reader had
+  9,000.
+- The search was changed once after the runs were collected and before any was compared: a turn is named only when a replay
+  from before it succeeded and one from after it did not.

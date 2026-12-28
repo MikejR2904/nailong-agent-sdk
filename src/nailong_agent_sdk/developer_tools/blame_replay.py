@@ -10,9 +10,8 @@ those also makes the failure go away, the failure began there or before.
 
 Leaving a turn as it was also tells something. When the live model goes on from there and succeeds,
 the run was still sound after that turn, so the failure began later. ``locate_failure`` uses this
-alone and needs no correction: it searches for the turn after which going on no longer succeeds
-although going on from just before it does. It finds a one-off mistake, and not one the model makes
-again each time.
+alone and needs no correction: it looks for the turn after which going on no longer succeeds as
+often as before it. It finds a one-off mistake, and not one the model makes again each time.
 
 The test is as good as the correction. One that hands over the final answer fixes any turn, so it
 is refused when the caller says what the answer is. Where two mistakes each suffice to fail the
@@ -34,15 +33,15 @@ from ..foundations.contracts import AgentTurn, StrictModel
 from ..tools.policy import SideEffectClass
 from .cause_claim import _flat, _holds, _strings
 from .replay_repair import (
-    ReplayArm,
     ReplayRepairReport,
     ReplayRunner,
     assess_replay_repair,
     continue_from,
 )
 from .state_repair import RepairStatus, StateGate
+from .turning_point import TurnSearch, suspicion_of
 
-SOUND, SPOILT = 0.8, 0.2
+SOUND = 0.8
 _TURN: TypeAdapter[AgentTurn] = TypeAdapter(AgentTurn)
 
 
@@ -75,12 +74,16 @@ class BlameReport(StrictModel):
 
 
 class TurningPoint(StrictModel):
-    """``began_at`` is the turn after which going on no longer succeeds. ``passed_after`` tells how
-    many replays passed when the record stood up to and including a turn; 0 is a fresh start."""
+    """``began_at`` is given only when it is as sure as was asked. ``likeliest`` is the best guess
+    either way, and ``chances`` how likely each turn is, 0 being a run with little chance from the
+    start. ``passed_after`` counts the replays that let the turns up to one stand."""
 
     run_id: str
     began_at: int | None = None
-    passed_after: dict[int, ReplayArm] = Field(default_factory=dict)
+    likeliest: int | None = None
+    chances: dict[int, float] = Field(default_factory=dict)
+    replays: int = 0
+    passed_after: dict[int, tuple[int, int]] = Field(default_factory=dict)
     summary: str
 
 
@@ -92,26 +95,42 @@ async def locate_failure(
     live_model: Callable[[], AgentModel],
     gate: StateGate,
     fidelity: FidelityReport | None,
-    repeats: int = 5,
+    most_replays: int = 30,
+    sure: float = 0.9,
     allow_effects: bool = False,
     side_effects: Mapping[str, SideEffectClass] | None = None,
     source_workspace: Path | None = None,
     workspace_of: Callable[[Path], Path] | None = None,
     scratch: Path | None = None,
 ) -> TurningPoint:
-    """Search a failed run for the turn that spoilt it, by halving, without any correction.
+    """Search a failed run for the turn that spoilt it, without any correction.
 
-    It takes ``repeats`` replays for a fresh start and for each halving. The other arguments are
-    those of ``assess_replay_repair``. A run that was put right and spoilt again has more than one
-    such turn, and one of them is named.
+    Replays are made one at a time, each where it tells the most for its length, until one turn is
+    at least ``sure`` or ``most_replays`` were made. A turn is only named when a replay from before
+    it succeeded and one from right after it did not. The search starts with the turns ``fidelity``
+    saw the model repeat least. The other arguments are those of ``assess_replay_repair``. A run
+    that was put right and spoilt again has more than one such turn, and one of them is named.
     """
 
     turns = len(load_recorded_run(run_root, run_id))
     if not turns:
         raise ValueError(f'No model turn was recorded for run "{run_id}"; record the run first.')
-    passed: dict[int, ReplayArm] = {}
-    sound, spoilt, after = 0, turns, 0
-    while True:
+    if not 0.5 < sure < 1:
+        raise ValueError(f"sure must be between 0.5 and 1, got {sure}.")
+    repeated = fidelity.per_turn if fidelity is not None else []
+    search = TurnSearch(
+        suspicion_of(
+            turns, {item.turn: (item.repeats - item.matches, item.repeats) for item in repeated}
+        )
+    )
+    passed: dict[int, tuple[int, int]] = {}
+    trouble: str | None = None
+    while sum(runs for _, runs in passed.values()) < most_replays:
+        after = _still_to_show(search.chances(), passed, sure)
+        if after is None:
+            break
+        if after < 0:
+            after = search.next_after()
         arm = await continue_from(
             run_root,
             run_id,
@@ -120,7 +139,7 @@ async def locate_failure(
             gate=gate,
             cut=after + 1,
             fidelity=fidelity,
-            repeats=repeats,
+            repeats=1,
             allow_effects=allow_effects,
             side_effects=side_effects,
             source_workspace=source_workspace,
@@ -129,25 +148,62 @@ async def locate_failure(
         )
         if isinstance(arm, str):
             return TurningPoint(run_id=run_id, passed_after=passed, summary=arm)
-        passed[after] = arm
-        told = f"Going on after turn {after} passed {arm.passed} of {arm.runs} time(s)"
-        if after == 0:
-            told = f"A fresh start passed {arm.passed} of {arm.runs} time(s)"
-        if arm.diverged or SPOILT < arm.rate < SOUND or (after == 0 and arm.rate < SOUND):
-            told += ", so the turn that spoilt the run cannot be told."
-            return TurningPoint(run_id=run_id, passed_after=passed, summary=told)
-        if arm.rate >= SOUND:
-            sound = after
-        else:
-            spoilt = after
-        if spoilt - sound == 1:
+        if arm.diverged or arm.undecided:
+            what = "left the record before its cut" if arm.diverged else "could not be judged"
+            trouble = f"A replay after turn {after} {what}, so the search stopped."
             break
-        after = (sound + spoilt) // 2
+        good, runs = passed.get(after, (0, 0))
+        passed[after] = (good + arm.passed, runs + 1)
+        search.saw(after, arm.passed == 1)
+    return _turning_point(run_id, search.chances(), passed, sure, trouble)
+
+
+def _still_to_show(
+    chances: dict[int, float], passed: dict[int, tuple[int, int]], sure: float
+) -> int | None:
+    """Where the likeliest turn still lacks a replay of its own: None when nothing is missing and
+    -1 while no turn is likely enough."""
+
+    turn = max(chances, key=lambda number: chances[number])
+    if chances[turn] < sure or not passed:
+        return -1
+    if turn == 0:
+        return None
+    if not any(good for after, (good, _) in passed.items() if after < turn):
+        return turn - 1
+    return None if turn in passed or turn == len(chances) - 1 else turn
+
+
+def _turning_point(
+    run_id: str,
+    chances: dict[int, float],
+    passed: dict[int, tuple[int, int]],
+    sure: float,
+    trouble: str | None,
+) -> TurningPoint:
+    replays = sum(runs for _, runs in passed.values())
+    likeliest = max((turn for turn in chances if turn), key=lambda turn: chances[turn])
+    settled = trouble is None and chances[likeliest] >= sure
+    settled = settled and _still_to_show(chances, passed, sure) is None
+    if trouble is not None:
+        told = trouble
+    elif settled:
+        told = f"After turn {likeliest} the run could no longer succeed ({chances[likeliest]:.0%})."
+    elif chances[0] >= sure:
+        told = "The model seldom succeeds even from a fresh start, so no single turn spoilt it."
+    else:
+        told = (
+            f"{replays} replay(s) do not settle it; turn {likeliest} is the likeliest "
+            f"({chances[likeliest]:.0%})."
+        )
     return TurningPoint(
         run_id=run_id,
-        began_at=spoilt,
-        passed_after=passed,
-        summary=f"Going on after turn {sound} succeeds and after turn {spoilt} it no longer does.",
+        began_at=likeliest if settled else None,
+        likeliest=likeliest,
+        chances=chances,
+        replays=replays,
+        passed_after=dict(sorted(passed.items())),
+        summary=told,
     )
 
 

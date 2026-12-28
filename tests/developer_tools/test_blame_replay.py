@@ -231,14 +231,24 @@ def test_a_turn_after_which_the_run_can_still_succeed_did_not_begin_the_failure(
 def test_a_mistake_made_once_is_located_without_any_correction(tmp_path):
     root, needed = replaying(tmp_path, once=SLIP)
     found = arun(locate_failure(root, "t1", **needed))
-    assert found.began_at == SLACK, found.summary
-    assert {turn: arm.passed for turn, arm in found.passed_after.items()} == {0: 5, 2: 5, 3: 0}
+    assert found.began_at == found.likeliest == SLACK, found.summary
+    assert found.chances[SLACK] >= 0.9 and found.replays <= 15
+    assert all(good == (runs if after < SLACK else 0) for after, (good, runs) in passed(found))
+    needed["most_replays"] = 1
+    hurried = arun(locate_failure(root, "t1", **needed))
+    assert hurried.began_at is None and hurried.replays == 1 and "do not settle" in hurried.summary
 
 
-def test_a_mistake_the_model_always_makes_cannot_be_located_that_way(tmp_path):
+def test_a_mistake_the_model_always_makes_is_not_pinned_on_a_turn(tmp_path):
     root, needed = replaying(tmp_path, corner="typical")
     found = arun(locate_failure(root, "t1", **needed))
-    assert found.began_at is None and "A fresh start passed 0 of 5" in found.summary
+    assert found.began_at is None and not any(good for _, (good, _) in passed(found))
     needed["fidelity"] = None
     refused = arun(locate_failure(root, "t1", **needed))
     assert refused.began_at is None and "fidelity was not established" in refused.summary
+    with pytest.raises(ValueError, match="sure must be between 0.5 and 1, got 1"):
+        arun(locate_failure(root, "t1", **{**needed, "sure": 1}))
+
+
+def passed(found):
+    return found.passed_after.items()

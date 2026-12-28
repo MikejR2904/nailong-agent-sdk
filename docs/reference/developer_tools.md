@@ -12,7 +12,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/attribute_failure.py`](#developer_toolsattribute_failurepy---which-failure-and-which-model-decision-stopped-a-run) | 390 | which failure, and which model decision, stopped a run |
 | [`developer_tools/attribute_lineage.py`](#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 329 | trace a failing run back through what it read to the write or the retrieval that began it |
 | [`developer_tools/attribute_result.py`](#developer_toolsattribute_resultpy---which-tool-result-of-an-agent-run-first-failed-the-callers-check-and-which-model-turn-asked-for-it) | 207 | which tool result of an agent run first failed the caller's check, and which model turn asked for it |
-| [`developer_tools/blame_replay.py`](#developer_toolsblame_replaypy---does-the-failure-go-away-when-the-blamed-turn-is-put-right) | 294 | does the failure go away when the blamed turn is put right |
+| [`developer_tools/blame_replay.py`](#developer_toolsblame_replaypy---does-the-failure-go-away-when-the-blamed-turn-is-put-right) | 350 | does the failure go away when the blamed turn is put right |
 | [`developer_tools/catalog.py`](#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
 | [`developer_tools/cause_claim.py`](#developer_toolscause_claimpy---an-explanation-of-a-failure-checked-against-the-run-it-explains) | 338 | an explanation of a failure, checked against the run it explains |
 | [`developer_tools/cli.py`](#developer_toolsclipy---the-nailong-agent-sdk-dev-command-line) | 839 | the `nailong-agent-sdk-dev` command line |
@@ -33,6 +33,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/memory_effect.py`](#developer_toolsmemory_effectpy---what-a-remembered-item-did-in-a-run) | 398 | what a remembered item did in a run |
 | [`developer_tools/stated_reasons.py`](#developer_toolsstated_reasonspy---what-the-action-of-a-turn-rested-on-against-the-reason-given-for-it) | 368 | what the action of a turn rested on, against the reason given for it |
 | [`developer_tools/recorded_coverage.py`](#developer_toolsrecorded_coveragepy---what-the-recorder-of-a-run-could-not-see) | 31 | what the recorder of a run could not see |
+| [`developer_tools/turning_point.py`](#developer_toolsturning_pointpy---belief-about-the-turn-that-spoilt-a-run) | 105 | belief about the turn that spoilt a run |
 
 ---
 
@@ -399,7 +400,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/blame_replay.py` - does the failure go away when the blamed turn is put right
 
-*294 lines · depends on: `agent/model.py`, `agent/model_recording.py`, `agent/model_replay.py`, `developer_tools/cause_claim.py`, `developer_tools/replay_repair.py`, `developer_tools/state_repair.py`, `foundations/contracts.py`, `tools/policy.py` · used by: `developer_tools/__init__.py` · re-exported from `developer_tools`*
+*350 lines · depends on: `agent/model.py`, `agent/model_recording.py`, `agent/model_replay.py`, `developer_tools/cause_claim.py`, `developer_tools/replay_repair.py`, `developer_tools/state_repair.py`, `foundations/contracts.py`, `tools/policy.py` · used by: `developer_tools/__init__.py` · re-exported from `developer_tools`*
 
 **Role in the workflow.** Attribution names a turn. This tests the name: the run is replayed with that turn's answer corrected and with it left alone, a live model goes on from there in both, and the host's gate judges what each wrote.
 
@@ -410,14 +411,35 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - **class `BlameVerdict`** - `fixes`, `began-earlier`, `began-later`, `does-not-fix` or `unknown`.
 - **class `BlameTrial`** - The replays with one turn put right against those with it left as it was.
 - **class `BlameReport`** - The verdict, where the failure began, every trial and the earlier turns that were not tested.
-- **class `TurningPoint`** - The turn after which going on no longer succeeds, and how many replays passed after each turn tried.
-- `locate_failure(run_root: Path, run_id: str, *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, fidelity: FidelityReport | None, repeats: int=5, allow_effects: bool=False, side_effects: Mapping[str, SideEffectClass] | None=None, source_workspace: Path | None=None, workspace_of: Callable[[Path], Path] | None=None, scratch: Path | None=None) -> TurningPoint` - Halves the run to find that turn, without a correction. Finds a mistake made once, not one the model makes every time.
+- **class `TurningPoint`** - The turn named, if any, the likeliest one, how likely each turn is and the replays made.
+- `locate_failure(run_root: Path, run_id: str, *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, fidelity: FidelityReport | None, most_replays: int=30, sure: float=0.9, allow_effects: bool=False, side_effects: Mapping[str, SideEffectClass] | None=None, source_workspace: Path | None=None, workspace_of: Callable[[Path], Path] | None=None, scratch: Path | None=None) -> TurningPoint` - Replays one at a time where it tells the most until one turn is sure enough. Needs no correction. Finds a mistake made once, not one the model makes every time.
+- `_still_to_show(chances: dict[int, float], passed: dict[int, tuple[int, int]], sure: float) -> int | None` - Which replay the likeliest turn still lacks before it may be named.
+- `_turning_point(run_id: str, chances: dict[int, float], passed: dict[int, tuple[int, int]], sure: float, trouble: str | None) -> TurningPoint` - The outcome of the search and its sentence.
 - `assess_blame(run_root: Path, run_id: str, turn: int, corrections: Mapping[int, AgentTurn], *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, fidelity: FidelityReport | None, answer: str | None=None, repeats: int=5, allow_effects: bool=False, side_effects: Mapping[str, SideEffectClass] | None=None, source_workspace: Path | None=None, workspace_of: Callable[[Path], Path] | None=None, scratch: Path | None=None) -> BlameReport` - Runs the test on the blamed turn and, when that fixes the run, on each earlier turn with a correction. Runs the caller's agent and model.
   - `assess_blame.trial(number: int) -> BlameTrial` - Both arms of the replay for one turn.
 - `_check_correction(run_id: str, recorded: Mapping[int, RecordedTurn], number: int, correction: AgentTurn, answer: str | None) -> None` - Refuses a correction for a turn that does not exist, one that changes nothing and one that hands over the answer.
 - `_judge(run_id: str, turn: int, trials: list[BlameTrial], earlier: list[int]) -> BlameReport` - The verdict and its sentence from the trials.
 - `_sound_after(trial: BlameTrial) -> bool` - Whether the replays that left the turn as it was succeeded.
 - `_listed(turns: list[int]) -> str` - Turn numbers in a sentence.
+
+---
+
+### `developer_tools/turning_point.py` - belief about the turn that spoilt a run
+
+*105 lines - a small Bayesian search used by `locate_failure`.*
+
+**Contents**
+
+- **class `TurnSearch`** - Holds how likely each turn is, takes in replays and says where the next one tells the most.
+  - `TurnSearch.__init__(self, suspicion: Sequence[float]) -> None` - Starts from a weight for each turn.
+  - `TurnSearch.saw(self, after: int, passed: bool) -> None` - Takes in one replay.
+  - `TurnSearch.chances(self) -> dict[int, float]` - How likely each turn is.
+  - `TurnSearch.next_after(self) -> int` - Where the next replay tells the most for its length.
+    - `TurnSearch.next_after.worth(after: int) -> float` - What one replay from there would tell.
+- `suspicion_of(turns: int, mismatches: Mapping[int, tuple[int, int]]) -> list[float]` - First weights of the turns: those the model seldom repeats weigh more.
+- `_updated(belief: Belief, after: int, passed: bool) -> Belief` - The belief after one replay, not scaled.
+- `_scaled(belief: Belief) -> Belief` - Makes a belief add up to 1.
+- `_doubt(shares: Sequence[float]) -> float` - How undecided a set of shares is (entropy).
 
 ---
 
