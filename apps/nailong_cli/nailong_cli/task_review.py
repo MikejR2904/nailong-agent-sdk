@@ -1,7 +1,11 @@
 """Check the answer of each /plan task before another task uses it, as the user's settings say.
 
 `task_check` is a command that gets the review as JSON on its input. `task_review` asks a second,
-read-only agent. With both, the agent is asked only when the command cannot decide.
+read-only agent. With both, the agent is asked only when the command cannot decide. The agent is
+asked about every task when `task_review` is true. When it is "auto" it is asked about the results
+that would do most harm if they were wrong: those that several tasks build on, that no later task
+looks at, that changed things outside the project copy, that had a command fail, or that used a
+lesson found wrong since.
 """
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from nailong_agent_sdk.memory.context_projection import FileToolResultJournal
 from nailong_agent_sdk.starter import (
     Agent,
     HeldCall,
@@ -18,11 +23,15 @@ from nailong_agent_sdk.starter import (
     TaskCheck,
     TaskReview,
     TaskVerdict,
+    WorkRecord,
     checked_by,
     dev_tools,
     irreversible,
     review_with,
 )
+from nailong_agent_sdk.starter.planner import PlannedTask, PlanProposal
+from nailong_agent_sdk.starter.team_run import ShouldCheck
+from nailong_agent_sdk.starter.unmentioned import tools_used
 from pydantic import ValidationError
 
 from .commandline import allowed_by, is_read_only_command
@@ -32,6 +41,9 @@ from .hooks import EDIT_TOOL_NAMES, hook_environment, run_hook_command
 from .state import ReplState
 
 MAX_REASON_CHARS = 1_000
+AUTO = "auto"
+WIDELY_USED = 2
+OUTSIDE = "mcp__"
 COMMANDS = {"run_command", "start_background", "shell_run"}
 LOCAL_TOOLS = {*EDIT_TOOL_NAMES, "todo_write", "notes_write", "background_stop", "shell_close"}
 REVIEWER = (
@@ -55,7 +67,7 @@ def held(config: CliConfig, call: HeldCall) -> bool:
     return irreversible(call)
 
 
-def task_check(state: ReplState) -> TaskCheck | None:
+def task_check(state: ReplState, proposal: PlanProposal) -> TaskCheck | None:
     config = state.config
 
     async def ask(review: TaskReview) -> TaskVerdict:
@@ -70,11 +82,69 @@ def task_check(state: ReplState) -> TaskCheck | None:
 
     async def check(review: TaskReview) -> TaskVerdict:
         verdict = await command(review)
-        if verdict.verdict == "unknown" and asked is not None:
+        if verdict.verdict != "unknown" or asked is None:
+            return verdict
+        if config.task_review != AUTO or why_check(
+            state, proposal, review.task, review.run_id, review.work
+        ):
             return await asked(review)
         return verdict
 
     return check
+
+
+def why_check(
+    state: ReplState,
+    proposal: PlanProposal,
+    task: PlannedTask,
+    run_id: str | None,
+    work: WorkRecord,
+) -> str | None:
+    """Why this result is worth a second look when task_review is "auto", or None."""
+
+    config = state.config
+    users = [item.id for item in proposal.tasks if task.id in item.depends_on]
+    if len(users) >= WIDELY_USED:
+        return f"{', '.join(users)} build on it"
+    if not users:
+        return "nothing after it would show a mistake"
+    if work.problem:
+        return f"part of its record cannot be read: {work.problem}"
+    failed = work.failures()
+    if failed:
+        return f"a command failed: {failed[0]}"
+    outside = [name for name in _tools_of(state, run_id) if name.startswith(OUTSIDE)]
+    outside += [
+        item.command
+        for item in work.commands
+        if held(config, HeldCall("run_command", None, {"command": item.command}))
+    ]
+    if outside:
+        return f"it ran something that cannot be undone: {outside[0]}"
+    lessons = state.parts.lessons
+    return lessons.doubtful().get(run_id) if lessons is not None and run_id else None
+
+
+def _tools_of(state: ReplState, run_id: str | None) -> tuple[str, ...]:
+    if run_id is None:
+        return ()
+    try:
+        return tools_used(FileToolResultJournal(state.config.workspace, read_only=True), run_id)
+    except (OSError, ValueError):
+        return ()
+
+
+def should_check(state: ReplState, proposal: PlanProposal) -> ShouldCheck | None:
+    if state.config.task_review != AUTO or state.config.task_check:
+        return None
+
+    def asked(task: PlannedTask, run_id: str | None, work: WorkRecord) -> bool:
+        why = why_check(state, proposal, task, run_id, work)
+        if why is not None:
+            state.console.line(state.console.style(f"  checking {task.id}: {why}", "dim"))
+        return why is not None
+
+    return asked
 
 
 def review_setup(state: ReplState) -> ModelSetup:
@@ -180,4 +250,4 @@ def _reply(output: str) -> ReviewReply | None:
         return None
 
 
-__all__ = ["held", "task_check"]
+__all__ = ["held", "should_check", "task_check", "why_check"]

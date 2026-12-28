@@ -189,12 +189,20 @@ def visible_result_chars(config: CliConfig) -> int:
     return context_policy(config).episode_token_budget * 4 // 2
 
 
+@dataclass(frozen=True)
+class Given:
+    """The findings in an agent's instructions: the runs that produced them and their names."""
+
+    runs: frozenset[str]
+    refs: tuple[str, ...]
+
+
 class AgentBuilder:
     def __init__(self, parts: Parts) -> None:
         self.parts = parts
         self._built: list[Agent] = []
         self.setup_in_use: ModelSetup | None = None
-        self._given: weakref.WeakKeyDictionary[Agent, frozenset[str]] = weakref.WeakKeyDictionary()
+        self._given: weakref.WeakKeyDictionary[Agent, Given] = weakref.WeakKeyDictionary()
 
     def build(self, setup: ModelSetup, mode: str | None = None) -> Agent:
         parts = self.parts
@@ -252,7 +260,10 @@ class AgentBuilder:
         )
         self._built.append(agent)
         if parts.discoveries is not None:
-            self._given[agent] = frozenset(parts.discoveries.projected_runs())
+            self._given[agent] = Given(
+                frozenset(parts.discoveries.projected_runs()),
+                tuple(parts.discoveries.projected_refs()),
+            )
         parts.current_agent = agent
         if parts.exporter is not None:
             parts.exporter.watch(agent.services)
@@ -264,15 +275,18 @@ class AgentBuilder:
         a withdrawal reaches it like any run that looked them up."""
 
         status, given = self.parts.run_status, self._given.get(agent)
-        if status is None or not given:
+        if status is None or given is None or not given.refs:
             yield
             return
-        with when_run_starts(lambda run_id: status.note_given(run_id, given)):
+        with when_run_starts(
+            lambda run_id: status.note_given(run_id, given.runs, shown=given.refs)
+        ):
             yield
 
     def was_given_something_withdrawn(self, agent: Agent) -> bool:
         status = self.parts.run_status
-        return status is not None and any(status.of(run) for run in self._given.get(agent, ()))
+        given = self._given.get(agent)
+        return status is not None and given is not None and any(status.of(r) for r in given.runs)
 
     async def _ask_user(self, question: str) -> str | None:
         console = self.parts.console

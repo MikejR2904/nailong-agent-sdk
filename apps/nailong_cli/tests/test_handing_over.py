@@ -8,6 +8,7 @@ from nailong_cli.cost import Spending
 from nailong_cli.live import LiveWork
 from tests.conftest import call, final, in_order, instructions_text, run_cli, write_user_config
 from tests.test_plan import TEAM_PLAN
+from tests.test_plan_durability import ACCEPTED
 from tests.test_workflow import BASE
 
 FIXER = '[agents.fixer]\ndescription = "Fixes."\ninstructions = "FIXER-ROLE"\ntools = "%s"\n'
@@ -116,6 +117,7 @@ def test_the_planner_and_each_worker_know_the_rules_and_the_conversation(project
         TEAM_PLAN,
         final("NOTES-1"),
         final("BRIEF-2"),
+        ACCEPTED,
         final("It wrote a brief."),
     )
     code, _, err, setup = run_cli(
@@ -132,7 +134,7 @@ def test_the_planner_and_each_worker_know_the_rules_and_the_conversation(project
     for number in (1, 2, 3):
         assert "We agreed on the ZEBRA bus." in calls[number].task.instructions
     assert "write-up needs notes from you" in calls[2].task.instructions
-    (_, team) = calls[4].task.input["session_history"]["turns"]
+    (_, team) = calls[5].task.input["session_history"]["turns"]
     assert team["prompt"] == "/plan do what we discussed"
     assert "NOTES-1" in team["answer"] and "BRIEF-2" in team["answer"]
 

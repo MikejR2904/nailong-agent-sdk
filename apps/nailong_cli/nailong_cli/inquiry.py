@@ -51,6 +51,7 @@ class Cause(BaseModel):
     cause: str
     wrong_if: str = Field(description="What would show that this is not the cause.")
     lesson: str = ""
+    values: dict[str, float] | None = None
 
 
 class Expected(BaseModel):
@@ -131,7 +132,7 @@ class Inquiries:
         with self._locked():
             ident = f"q-{len(self._states()) + 1:04d}"
             self._write("opened", ident, **body, causes=named, owner=self._owner)
-        return {**self.brief(self.get(ident)), **earlier}
+        return {**self.brief(self.get(ident)), **_warned(named), **earlier}
 
     def predict(
         self, ident: str, action: str, measure: str, expected: list[Expected], needed_for: str = ""
@@ -245,11 +246,12 @@ class Inquiries:
                 raise ValueError(f"An inquiry holds at most {MAX_CAUSES} causes.")
             if not (add or reopen or rule_out or drop or scope.strip()):
                 raise ValueError("Say what changes: add, reopen, rule_out, drop or scope.")
+            added = [self._named(len(known) + i, item) for i, item in enumerate(add, 1)]
             self._write(
                 "revised",
                 ident,
                 because=reason,
-                add=[self._named(len(known) + i, item) for i, item in enumerate(add, 1)],
+                add=added,
                 reopen=reopen,
                 rule_out=rule_out,
                 drop=drop,
@@ -257,7 +259,7 @@ class Inquiries:
             )
         if scope.strip():
             self._say(f"learned about the scope: {scope.strip()[:MAX_TEXT]}")
-        return self.brief(self.get(ident))
+        return {**self.brief(self.get(ident)), **_warned(added)}
 
     def close(
         self,
@@ -384,8 +386,9 @@ class Inquiries:
             """Start finding the cause of a failure or of a result that is not good enough. goal
             and done_when keep to what the user asked. causes is a list of {"cause": what could
             explain it, "wrong_if": what would show that it is not this, "lesson": id of the lesson
-            it comes from, or ""}; give at least two that differ. Returns which checks helped in
-            earlier inquiries like it."""
+            it comes from, or "", "values": this case's figures for the quantities that lesson was
+            tested for}; give at least two that differ. Returns which checks helped in earlier
+            inquiries like it."""
             found = self.open(goal, done_when, [Cause.model_validate(item) for item in causes])
             for item in found.get("earlier_inquiries", ()):
                 item[MEMORY_REF] = f"inquiry:{item['id']}"
@@ -470,17 +473,22 @@ class Inquiries:
         ]
 
     def _named(self, number: int, item: Cause) -> dict[str, Any]:
-        if item.lesson:
+        beyond: list[str] = []
+        lesson = item.lesson.removeprefix("lesson:")
+        if lesson:
             if self._lessons is None:
                 raise ValueError("This session keeps no lessons; leave lesson empty.")
-            status = self._lessons.get(item.lesson)["status"]
+            status = self._lessons.get(lesson)["status"]
             if status not in {"accepted", "disputed"}:
-                raise ValueError(f"Lesson {item.lesson} is {status}; only accepted ones count.")
+                raise ValueError(f"Lesson {lesson} is {status}; only accepted ones count.")
+            beyond = self._lessons.compare(lesson, item.values)
         return {
             "id": f"c{number}",
             "cause": _short("cause", item.cause),
             "wrong_if": _short("wrong_if", item.wrong_if),
-            "lesson": item.lesson,
+            "lesson": lesson,
+            **({"values": item.values} if lesson and item.values else {}),
+            **({"beyond": beyond} if beyond else {}),
         }
 
     def _tell_lessons(self, state: dict[str, Any], prediction: str, fits: dict[str, bool]) -> None:
@@ -495,7 +503,11 @@ class Inquiries:
             )
             try:
                 self._lessons.outcome(
-                    cause["lesson"], fits[cause["id"]], what, sorted(state["runs"])
+                    cause["lesson"],
+                    fits[cause["id"]],
+                    what,
+                    sorted(state["runs"]),
+                    cause.get("values"),
                 )
             except ValueError as error:
                 self._say(f"lesson {cause['lesson']} was not updated: {error}")
@@ -577,6 +589,11 @@ class Inquiries:
             stale=LOCK_STALE_SECONDS,
             what="inquiries",
         )
+
+
+def _warned(causes: list[dict[str, Any]]) -> dict[str, Any]:
+    found = {item["lesson"]: item["beyond"] for item in causes if item.get("beyond")}
+    return {"lessons_used_outside_their_test": found} if found else {}
 
 
 def _opened(event: dict[str, Any]) -> dict[str, Any]:

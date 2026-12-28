@@ -27,14 +27,16 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/trail.py`](#developer_toolstrailpy---read-trail-traces-judge-spans-with-a-model-and-score-the-judgements) | 355 | read TRAIL traces, judge spans with a model and score the judgements |
 | [`developer_tools/typed_values.py`](#developer_toolstyped_valuespy---read-values-as-typed-normalised-values-and-say-whether-a-number-follows-from-the-given-ones) | 323 | read values as typed, normalised values and say whether a number follows from the given ones |
 | [`developer_tools/validate.py`](#developer_toolsvalidatepy---contract-file-validation) | 97 | contract-file validation |
-| [`developer_tools/redo_report.py`](#developer_toolsredo_reportpy---find-where-a-wrong-text-came-from-for-a-live-team) | 61 | find where a wrong text came from, for a live team |
+| [`developer_tools/redo_report.py`](#developer_toolsredo_reportpy---find-where-a-wrong-text-came-from-for-a-live-team) | 67 | find where a wrong text came from, for a live team |
+| [`developer_tools/memory_effect.py`](#developer_toolsmemory_effectpy---what-a-remembered-item-did-in-a-run) | 398 | what a remembered item did in a run |
+| [`developer_tools/stated_reasons.py`](#developer_toolsstated_reasonspy---what-the-action-of-a-turn-rested-on-against-the-reason-given-for-it) | 368 | what the action of a turn rested on, against the reason given for it |
 | [`developer_tools/recorded_coverage.py`](#developer_toolsrecorded_coveragepy---what-the-recorder-of-a-run-could-not-see) | 31 | what the recorder of a run could not see |
 
 ---
 
 ### `developer_tools/__init__.py` - public surface of the developer utilities
 
-*350 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
+*386 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
 
 **Role in the workflow.** Re-exports the catalogue, validation, inspection, diagnosis, attribution, evidence verification and quality functions and report types.
 
@@ -1254,9 +1256,80 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ---
 
+### `developer_tools/memory_effect.py` - what a remembered item did in a run
+
+*398 lines · depends on: `agent/model_recording.py`, `agent/model_replay.py`, `foundations/proportions.py`, `developer_tools/lineage_records.py` · used by: `developer_tools/redo_report.py`, `nailong_cli`*
+
+**Role in the workflow.** After a run that was shown remembered items: says which were shown, whose words came back, and, by asking again without an item, whether it made the difference. An item is a tool result with a `memory_ref` or an instruction line that ends in a tag such as `[discovery:d-0001]`.
+
+**Contents**
+
+- **class `MemoryUse`** - One item a run was shown, the first turn it was shown in and the words of it the model wrote later and had from nowhere else.
+  - `MemoryUse.left_a_trace(self) -> bool` - Whether there are such words. A trace is a sign of use, not proof, and an item followed in other words leaves none.
+- **class `EffectVerdict`** - `caused`, `prevented`, `no-difference-seen` or `undecided`.
+- **class `MemoryEffect`** - How often the task failed with and without the items, the difference with its 95% interval, the verdict and a summary.
+- `without_memory(body: Any, refs: Iterable[str]) -> Any` - A recorded request with these items taken out: as objects, as JSON inside a text and as tagged lines.
+- **class `WithoutMemory`** - A model that is never shown the items, also when a later search returns them again.
+  - `WithoutMemory.__init__(self, model: AgentModel, refs: Iterable[str]) -> None` - Wrap a model.
+  - `WithoutMemory.next_turn(self, context: ModelContext) -> AgentTurn | ModelTurnResponse` - Ask with the shortened request and count the turns that held an item.
+- **class `_Watched`** - Notes whether an item was shown in a control run.
+  - `_Watched.__init__(self, model: AgentModel, refs: Iterable[str]) -> None` - Wrap a model.
+  - `_Watched.next_turn(self, context: ModelContext) -> AgentTurn | ModelTurnResponse` - Ask with the request as it is.
+- `memory_uses(run_root: Path, run_id: str) -> list[MemoryUse]` - Every item a run was shown, from its recorded model turns.
+- `text_finder(wanted: Iterable[str]) -> Callable[[str], bool]` - A test whether a text holds one of these.
+  - `text_finder.holds(text: str) -> bool` - The same, whatever the case and spacing.
+- `instructed_memory(run_root: Path, run_ids: Iterable[str], wrong_text: Iterable[str]) -> list[str]` - The tagged instruction lines these runs started with that hold a wrong text.
+- `memory_effect(refs: Sequence[str], *, rerun: Callable[[AgentModel], Awaitable[bool | None]], live_model: Callable[[], AgentModel], repeats: int=5) -> MemoryEffect` - Run the task as often with the items as without them and compare how often it fails. Calls a model.
+- `recorded_turn(run_root: Path, run_id: str, failed: Callable[[AgentTurn], bool | None], turn: int | None=None) -> Callable[[AgentModel], Awaitable[bool | None]]` - A `rerun` that asks one recorded request again, for one model call each time.
+  - `recorded_turn.rerun(model: AgentModel) -> bool | None` - Ask it and judge the answer.
+- `_effect(refs: list[str], repeats: int, kept: list[bool | None], left_out: list[bool | None], shown: int) -> MemoryEffect` - The verdict from the two groups of runs.
+- `_own_words(ref: str, texts: list[str], turns: list[RecordedTurn], since: int) -> list[str]` - The words of an item that came back and stood nowhere else.
+- `_marks(text: str) -> set[str]` - The numbers, names and four-word runs of a text.
+- `_plain(value: Any) -> str` - All text in a value.
+- `_strings(value: Any) -> Iterator[str]` - Each text and number in a value.
+- `_refs_in(value: Any) -> Iterator[str]` - The references in a request.
+- `_items_in(value: Any) -> Iterator[tuple[str, str]]` - Each item in a request with its text.
+- `_embedded(text: str) -> Iterator[tuple[int, int, dict[str, Any]]]` - The items written as JSON inside a text.
+- `_without(value: Any, refs: frozenset[str]) -> Any` - A value without the items.
+- `_is(value: Any, refs: frozenset[str]) -> bool` - Whether a value is one of them.
+- `_text_without(text: str, refs: frozenset[str]) -> str` - A text without them.
+- `_cut_unfinished(text: str, refs: frozenset[str]) -> str` - End a shortened text before an item that has no closing bracket.
+
+---
+
+### `developer_tools/stated_reasons.py` - what the action of a turn rested on, against the reason given for it
+
+*368 lines · depends on: `agent/model.py`, `agent/model_recording.py`, `agent/model_replay.py`, `foundations/contracts.py`, `foundations/hashing.py`, `foundations/proportions.py` · used by: `developer_tools/__init__.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** An agent says why it did something. This asks the recorded turn again with an input of that reason changed and compares how often the same action comes out. Each repeat of each condition is one model call.
+
+**Algorithms & invariants.** Two controls. Inputs the agent did not name are changed too: a named input is confirmed only when it moves the action more than those do, and an effect with no such input to compare with stays undecided. An input known to decide the action is changed as well: when that is missed, no missing effect counts. Newcombe intervals are widened for the number of inputs tested. Only what the turn was shown is changed (observations, episodes, summaries, project state), not the instructions or the task. Two inputs that each suffice hide one another.
+
+**Contents**
+
+- **class `ReasonVerdict`** - `confirmed`, `not-confirmed`, `unstated-driver`, `not-named-no-effect`, `unspecific` (inputs nobody named move the action as much) or `undecided`.
+- **class `InputChange`** - One input, what replaces it, and whether the agent named it.
+- **class `ReasonResult`** - How often the recorded action came out again with one input changed, the difference with its interval, the verdict and why.
+- **class `ReasonReport`** - The results for one turn, how often it repeats itself unchanged, and whether the known driver was seen.
+- `named_inputs(run_root: Path, run_id: str, turn: int, reason: str) -> tuple[list[str], ...]` - The numbers and names a turn was shown: those the reason names, and the others.
+- `with_change(body: Any, change: InputChange) -> tuple[Any, int]` - A recorded request with the input replaced as a whole word, and in how many places.
+  - `with_change.walk(value: Any) -> Any` - The same for one value.
+- `check_reasons(run_root: Path, run_id: str, turn: int, changes: Sequence[InputChange], *, live_model: Callable[[], AgentModel], known_driver: InputChange | None=None, same: Callable[[AgentTurn], bool | None] | None=None, repeats: int=10) -> ReasonReport` - Runs the test. Calls a model.
+- `_report(run_id: str, turn: int, repeats: int, tested: list[InputChange], places: list[int], counts: list[list[int]], has_driver: bool) -> ReasonReport` - The verdicts and the summary from the counts.
+- `_beyond(index: int, others: list[int], arms: list[tuple[int, int]], gaps: list[tuple[float, float, float] | None], z: float) -> bool | None` - Whether an input moved the action more than the unnamed ones did; None when there is none.
+- `_verdict(named: bool, places: int, gap: tuple[float, float, float] | None, beyond: bool | None, steady: bool, driver_seen: bool | None) -> tuple[ReasonVerdict, str]` - One verdict and its reason.
+- `_gap(first: tuple[int, int], second: tuple[int, int], z: float) -> tuple[float, float, float] | None` - The difference of two rates, or None when one was never judged.
+- `_request(run_root: Path, run_id: str, turn: int) -> dict[str, Any]` - What the turn was sent.
+- `_recorded(run_root: Path, run_id: str, turn: int) -> Any` - The recorded turn, or an error naming it.
+- `_same_calls(run_root: Path, run_id: str, turn: int) -> Callable[[AgentTurn], bool]` - The default comparison: the same tool calls with the same arguments.
+- `_calls(turn: Any) -> list[str]` - The calls of a turn in a comparable form.
+- `_telling(value: Any) -> set[str]` - The numbers and names in a value.
+
+---
+
 ### `developer_tools/redo_report.py` - find where a wrong text came from, for a live team
 
-*61 lines · depends on: `developer_tools/attribute_lineage.py` · used by: the caller of `run_team` · not re-exported at the package root*
+*67 lines · depends on: `developer_tools/attribute_lineage.py`, `developer_tools/memory_effect.py` · used by: the caller of `run_team` · not re-exported at the package root*
 
 **Role in the workflow.** Step between a rejected result and its redo. The starter package does not import it; the caller passes `runs_behind` in.
 
@@ -1265,10 +1338,9 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `runs_behind(run_root: Path, workspace: Path) -> Callable[[str, tuple[str, ...]], list[str]]` - Returns a function from a run and the wrong text it gave to the runs that text came through, as the lineage part of the root-cause report traces it: over files, tool results and the answers of other agents. Pass it to `run_team` as `behind`.
   - `runs_behind.behind(run_id: str, wrong_text: tuple[str, ...]) -> list[str]` - The runs behind one run, or none when it received nothing with the text in it.
 - `trace_text(run_root: Path, workspace: Path, run_id: str, wrong_text: tuple[str, ...]) -> LineageAttribution | None` - The data trace of a wrong text upstream from a run; None when the records cannot be read. · *Called by:* `runs_behind`
-  - `trace_text.holds(text: str) -> bool` - Whether a text contains one of the wrong texts, whatever the case and spacing.
   - `trace_text.wrong_file(path: str, content: bytes) -> bool` - The same for a file version.
   - `trace_text.wrong_result(tool: str, arguments: dict[str, Any], result: dict[str, Any]) -> bool` - The same for a tool result.
-- `memory_origins(report: LineageAttribution) -> list[str]` - The remembered items a trace ends at, such as `lesson:l-0001`, the main origin first.
+- `memory_origins(report: LineageAttribution, run_root: Path | None=None, wrong_text: tuple[str, ...]=()) -> list[str]` - The remembered items a trace ends at, such as `lesson:l-0001`, the main origin first. With the run root and the wrong text it adds the tagged lines of the instructions, such as `discovery:d-0001`, that hold it in the runs the trace passed. · *Calls:* `instructed_memory`
 
 ---
 

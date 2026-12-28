@@ -37,6 +37,23 @@ fully right with quotes and 86.3% without, for about 0.1 more task runs. Here a 
 place gives the check one more independent chance to notice, which a real check that keeps missing the
 same mistake would not get. So this measures where a redo starts, not that results get better.
 
+**Checking only some tasks.** A check costs money, so the app asks its reviewer about some results only.
+300 plans for each cell; "plans fully right / checks for each plan":
+
+| Tasks that are checked | catches 80% | catches 50% | catches 50%, misses the same mistake every time |
+|---|---:|---:|---:|
+| every task | 97% / 11.2 | 85% / 11.4 | 52% / 10.5 |
+| those that 2 or more tasks build on | 58% / 4.0 | 41% / 3.9 | 31% / 3.7 |
+| as many tasks, picked at random | 74% / 4.3 | 59% / 4.2 | 41% / 3.8 |
+| those that nobody builds on | 90% / 5.1 | 73% / 5.1 | 51% / 4.6 |
+| those that 2 or more build on, and those that nobody does | 95% / 8.6 | 80% / 8.8 | 53% / 8.0 |
+
+Checking only what many tasks build on is worse than picking at random, because a mistake that starts
+anywhere else is never looked at. It does stop mistakes early: 1.8 irreversible calls on wrong work with
+a check that catches 80%, against 2.5 at random and 3.1 when only the last tasks are checked. So the app
+checks both kinds. Here a wrong input is always copied, which makes the last tasks a good place to look;
+when a later task hides a mistake instead of repeating it, they are a worse one.
+
 What this shows is what the runner does with a check of a given quality. It does not show how good a
 real check is. In most rows a check gets a new, independent chance at every task the error reaches,
 which flatters a weak one. A real check that misses a mistake once is likely to miss it again, and the

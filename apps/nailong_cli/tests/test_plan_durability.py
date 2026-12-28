@@ -19,6 +19,12 @@ from tests.test_workflow import queued
 BLOCKED = {"type": "blocked", "reason": "the build is red"}
 
 
+ACCEPTED = {
+    "type": "final",
+    "output": {"verdict": "accepted", "reason": "ok", "wrong_inputs": []},
+}
+
+
 def run(project, home, lines, *turns):
     build = queued(*turns)
     code, out, err, setup = run_cli(project, home, [], build=build, lines=lines, interactive=True)
@@ -78,12 +84,13 @@ def test_when_retries_run_out_the_task_is_escalated_and_resume_keeps_what_was_do
         BLOCKED,
         BLOCKED,
         final("the brief"),
+        ACCEPTED,
     )
     assert code == 0, out
     assert "Needs you: fix what stopped write-up" in out
     assert "research already done in an earlier run: kept" in out
     assert out.count("Team finished") == 2 and "Team finished: 2 of 2" in out
-    assert len(calls) == 5
+    assert len(calls) == 6
     assert "## research\nnotes ok" in calls[4].task.instructions
     _, events = events_of(project)
     assert ("escalated", "write-up") in [(e["event"], e.get("task")) for e in events]

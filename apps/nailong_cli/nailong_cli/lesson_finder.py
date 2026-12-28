@@ -10,7 +10,7 @@ from nailong_agent_sdk.starter.sessions import runs_of
 from pydantic import BaseModel, Field
 
 from .inquiry import Inquiries, prediction_lines
-from .lessons import FIELDS, LessonDraft, Lessons, where
+from .lessons import FIELDS, LessonDraft, Lessons, tested_line, where
 from .recall import NOTE, Recall
 from .side_call import ask_small_model
 from .tracing import TRACE_COMMANDS, TRACE_HELP, influence_lines
@@ -29,7 +29,9 @@ FINDER = (
     "looks alike but ended differently must differ in the signs you give. When such a case shows "
     "where the lesson stops, say so in limits. State the signs as facts that can be read off a new "
     "case before anything is tried. For a threshold, give the values seen on both sides of it and "
-    "call the gap between them unknown; the lowest value seen is not where it starts. An inquiry "
+    "call the gap between them unknown; the lowest value seen is not where it starts. Put the "
+    "values the cases cover in tested, each end copied from a case; a value outside is untested, "
+    "not false. An inquiry "
     "in a case was tested against a prediction, so it weighs more than an opinion. Say in limits "
     "what the cases do not settle. Quote each case exactly. Leave out a lesson that rests on one "
     "case, that only repeats common knowledge or that is already in known_lessons. No lesson "
@@ -139,12 +141,16 @@ def _show(state: ReplState, item: dict[str, Any]) -> None:
     line(f"  {item['id']} [{item['status']}] {item['cause']}")
     for label, name in (("signs", "signs"), ("do", "do"), ("limits", "limits")):
         line(f"    {label}: {item[name]}")
+    if item["tested"]:
+        line(f"    tested for: {tested_line(item)}")
     for case in item["cases"]:
         line(f'    {where(case)}: "{case["quote"]}"')
     if "withdrawn_because" in item:
         line(f"    withdrawn: {item['withdrawn_because']}")
     for outcome in item["outcomes"]:
-        line(f"    {'held' if outcome['held'] else 'FAILED'}: {outcome['what']}")
+        beyond = f"outside what was tested ({'; '.join(outcome['outside'])})"
+        how = "held" if outcome["held"] else beyond if outcome["outside"] else "FAILED"
+        line(f"    {how}: {outcome['what']}")
     for text in influence_lines(state, item["id"]):
         line(f"    {text}")
 

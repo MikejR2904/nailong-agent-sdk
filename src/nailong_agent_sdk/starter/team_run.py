@@ -165,6 +165,9 @@ class _Live:
     held: list[str] = field(default_factory=list)
 
 
+type ShouldCheck = Callable[[PlannedTask, str | None, WorkRecord], bool]
+
+
 @dataclass(frozen=True)
 class TeamOptions:
     max_parallel: int
@@ -179,6 +182,7 @@ class TeamOptions:
     record: StatusRecord | None = None
     files: TaskFiles | None = None
     behind: Behind | None = None
+    should_check: ShouldCheck | None = None
 
 
 @dataclass
@@ -612,6 +616,8 @@ class TeamRun:
                 break
             if verdict is not None and not joined:
                 break
+            if verdict is None and not self._worth_checking(task, live, ended):
+                break
             if joined:
                 both = await self._ledger.open_result(task.id)
             verdict = await self._judge.review(
@@ -628,6 +634,10 @@ class TeamRun:
             if live.stopping or verdict.verdict != ACCEPTED:
                 break
         return verdict, tuple(combined)
+
+    def _worth_checking(self, task: PlannedTask, live: _Live, ended: _Ended) -> bool:
+        asked = self._options.should_check
+        return asked is None or asked(task, live.run_id, ended.work.record)
 
     async def _wrong_inputs(
         self, task: PlannedTask, live: _Live, verdict: TaskVerdict, reason: str

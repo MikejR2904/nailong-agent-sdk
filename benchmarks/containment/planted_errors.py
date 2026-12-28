@@ -73,6 +73,41 @@ SETTINGS: dict[str, CheckQuality | None] = {
 }
 
 
+def used_by(proposal: PlanProposal, name: str) -> int:
+    return sum(name in task.depends_on for task in proposal.tasks)
+
+
+def reaches(proposal: PlanProposal, name: str) -> int:
+    found = {name}
+    for _ in proposal.tasks:
+        found |= {task.id for task in proposal.tasks if found & set(task.depends_on)}
+    return len(found) - 1
+
+
+Pick = Callable[[PlanProposal, random.Random], set[str]]
+PLACEMENTS: dict[str, Pick] = {
+    "every task": lambda plan, rng: {task.id for task in plan.tasks},
+    "tasks that 2 or more build on": lambda plan, rng: _wide(plan),
+    "as many tasks, picked at random": lambda plan, rng: set(
+        rng.sample([task.id for task in plan.tasks], len(_wide(plan)))
+    ),
+    "tasks that reach 3 or more": lambda plan, rng: {
+        task.id for task in plan.tasks if reaches(plan, task.id) >= 3
+    },
+    "tasks nobody builds on": lambda plan, rng: _last(plan),
+    "2 or more build on it, or nobody does": lambda plan, rng: _wide(plan) | _last(plan),
+}
+PLACED_QUALITY = ("catches 80%", "catches 50%", "catches 50%, same answer every time")
+
+
+def _wide(plan: PlanProposal) -> set[str]:
+    return {task.id for task in plan.tasks if used_by(plan, task.id) >= 2}
+
+
+def _last(plan: PlanProposal) -> set[str]:
+    return {task.id for task in plan.tasks if not used_by(plan, task.id)}
+
+
 def random_plan(rng: random.Random) -> PlanProposal:
     drafts = []
     for number in range(TASKS):
@@ -105,6 +140,7 @@ class World:
     runs_when_wrong: int | None = None
     delay: int | None = None
     false_stops: int = 0
+    checks: int = 0
 
     def factory(self, role: Role, task: object) -> SimpleNamespace:
         return SimpleNamespace(run=lambda prompt: self._work(task, prompt), close=lambda: None)
@@ -125,6 +161,7 @@ class World:
         return Answer("completed", {"answer": "WRONG" if wrong else "right"}, None, 1, run)
 
     def check(self, review: TaskReview) -> TaskVerdict:
+        self.checks += 1
         verdict = self._verdict(review)
         if verdict.verdict == "rejected":
             if review.text != "WRONG":
@@ -152,17 +189,21 @@ class World:
         return TaskVerdict("rejected", "wrong", (self.planted if source else bad[0],), quote)
 
 
-async def one(seed: int, quality: CheckQuality | None) -> dict[str, float]:
+async def one(
+    seed: int, quality: CheckQuality | None, placement: Pick | None = None
+) -> dict[str, float]:
     rng = random.Random(seed)
     proposal = random_plan(rng)
     planted = f"t{rng.randrange(TASKS // 2)}"
     world = World(random.Random(seed + 1), planted, quality)
+    picked = None if placement is None else placement(proposal, random.Random(seed + 2))
     result = await proposal.run_team(
         world.factory,
         max_parallel=3,
         attempts=2,
         redos=2,
         check=world.check if quality else None,
+        should_check=None if picked is None else lambda task, run_id, work: task.id in picked,
     )
     ended = result.outcomes.values()
     elsewhere = [item for item in result.containments if item.task != planted]
@@ -182,6 +223,7 @@ async def one(seed: int, quality: CheckQuality | None) -> dict[str, float]:
         "delay_when_caught": world.delay or 0,
         "false_stops": world.false_stops,
         "runs": sum(world.runs.values()),
+        "checks": world.checks,
         "late": len(late),
         "started_elsewhere": len(elsewhere),
         "undone": undone,
@@ -190,13 +232,23 @@ async def one(seed: int, quality: CheckQuality | None) -> dict[str, float]:
     }
 
 
-async def measure(plans: int, report: Callable[[str], None] = lambda text: None) -> dict:
+async def measure(
+    plans: int,
+    report: Callable[[str], None] = lambda text: None,
+    only: tuple[int, int] | None = None,
+) -> dict:
     table = {}
-    for name, quality in SETTINGS.items():
+    settings = [(name, quality, None) for name, quality in SETTINGS.items()]
+    settings += [
+        (f"{name}, checks {where}", SETTINGS[name], pick)
+        for name in PLACED_QUALITY
+        for where, pick in PLACEMENTS.items()
+    ]
+    for name, quality, pick in settings if only is None else settings[slice(*only)]:
         rows = []
         for start in range(0, plans, 40):
             seeds = range(start, min(start + 40, plans))
-            rows += await asyncio.gather(*(one(seed, quality) for seed in seeds))
+            rows += await asyncio.gather(*(one(seed, quality, pick) for seed in seeds))
         mean = {key: round(sum(row[key] for row in rows) / plans, 3) for key in rows[0]}
         if mean["caught"]:
             mean["delay_when_caught"] = round(mean["delay_when_caught"] / mean["caught"], 3)
@@ -214,7 +266,9 @@ async def measure(plans: int, report: Callable[[str], None] = lambda text: None)
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plans", type=int, default=200)
-    asyncio.run(measure(parser.parse_args().plans, print))
+    parser.add_argument("--only", type=int, nargs=2, help="first and last-but-one setting to run")
+    asked = parser.parse_args()
+    asyncio.run(measure(asked.plans, print, tuple(asked.only) if asked.only else None))
 
 
 if __name__ == "__main__":

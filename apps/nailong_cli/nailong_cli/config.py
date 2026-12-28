@@ -47,7 +47,7 @@ DEFAULTS: dict[str, Any] = {
     "task_attempts": 2,
     "team_parallel": 1,
     "task_check": "",
-    "task_review": False,
+    "task_review": "auto",
     "task_review_model": "",
     "task_safe_commands": (),
     "task_files": "separate",
@@ -161,7 +161,7 @@ class CliConfig:
     task_attempts: int
     team_parallel: int
     task_check: str
-    task_review: bool
+    task_review: bool | str
     task_review_model: str
     task_safe_commands: tuple[str, ...]
     task_files: str
@@ -458,8 +458,10 @@ def _validate(values: dict[str, Any], tables: dict[str, dict[str, Any]]) -> None
     _validate_checkers(values)
     if not isinstance(values["task_check"], str):
         raise ConfigError(f"task_check must be one command line, not {values['task_check']!r}.")
-    if not isinstance(values["task_review"], bool):
-        raise ConfigError(f"task_review must be true or false, not {values['task_review']!r}.")
+    if values["task_review"] != "auto" and not isinstance(values["task_review"], bool):
+        raise ConfigError(
+            f'task_review must be true, false or "auto", not {values["task_review"]!r}.'
+        )
     if not isinstance(values["task_review_model"], str):
         raise ConfigError(
             f"task_review_model must be a model name, not {values['task_review_model']!r}."

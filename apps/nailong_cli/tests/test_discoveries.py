@@ -80,7 +80,7 @@ def test_different_claims_on_one_topic_are_a_conflict_that_blocks_acceptance(sto
     assert discoveries.get("d-0001")["conflicts_with"] == []
     with pytest.raises(ValueError, match="is superseded, not proposed"):
         discoveries.accept("d-0002", "late")
-    assert "auth.ttl: Tokens last 15 minutes. [d-0001]" in discoveries.projection()
+    assert "auth.ttl: Tokens last 15 minutes. [discovery:d-0001]" in discoveries.projection()
 
 
 def test_superseding_something_that_is_not_in_conflict_is_refused(store):
@@ -195,7 +195,8 @@ def test_the_agent_publishes_a_person_approves_and_the_next_session_is_told(proj
     _, _, _, later = run_cli(project, home, [], final(), lines="Hello\n/exit\n", interactive=True)
     sections = str(later.model.calls[0].prompt.model_dump()["sections"])
     assert (
-        "Accepted project knowledge" in sections and "Tokens last 15 minutes. [d-0001]" in sections
+        "Accepted project knowledge" in sections
+        and "Tokens last 15 minutes. [discovery:d-0001]" in sections
     )
 
 

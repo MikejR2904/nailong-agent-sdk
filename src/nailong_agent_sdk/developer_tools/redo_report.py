@@ -10,6 +10,7 @@ from typing import Any
 
 from ..foundations.hashing import canonical_json
 from .attribute_lineage import LineageAttribution, attribute_lineage
+from .memory_effect import instructed_memory, text_finder
 
 
 def trace_text(
@@ -18,11 +19,7 @@ def trace_text(
     """Follow a wrong text upstream from a run, whatever its case and spacing, or None when the
     records cannot be read."""
 
-    wanted = [" ".join(text.split()).casefold() for text in wrong_text]
-
-    def holds(text: str) -> bool:
-        plain = " ".join(text.split()).casefold()
-        return any(item in plain for item in wanted)
+    holds = text_finder(wrong_text)
 
     def wrong_file(path: str, content: bytes) -> bool:
         return holds(content.decode("utf-8", errors="replace"))
@@ -38,11 +35,20 @@ def trace_text(
         return None
 
 
-def memory_origins(report: LineageAttribution) -> list[str]:
-    """The remembered items a trace ends at, the main origin first."""
+def memory_origins(
+    report: LineageAttribution, run_root: Path | None = None, wrong_text: tuple[str, ...] = ()
+) -> list[str]:
+    """The remembered items a trace ends at, the main origin first. With ``run_root`` and the
+    wrong text it also names the items in the instructions of the runs it passed that hold it."""
 
     inputs = [report.origin_input, *(item.input for item in report.other_origins)]
-    return list(dict.fromkeys(name for ref in inputs if ref for name in ref.memory_refs))
+    found = [name for ref in inputs if ref for name in ref.memory_refs]
+    if run_root is not None and wrong_text:
+        runs = [report.run_id, *(hop.run_id for hop in report.hops), report.origin_run_id]
+        runs += [item.run_id for item in report.other_origins]
+        passed = dict.fromkeys(run for run in runs if run)
+        found += instructed_memory(run_root, passed, wrong_text)
+    return list(dict.fromkeys(found))
 
 
 def runs_behind(run_root: Path, workspace: Path) -> Callable[[str, tuple[str, ...]], list[str]]:

@@ -42,6 +42,10 @@ def _words(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+REF = "discovery:"
+_LISTED = re.compile(r"\[(discovery:d-\d+)\]$", re.MULTILINE)
+
+
 class DiscoveryStore:
     def __init__(self, directory: Path, project: Path) -> None:
         self._directory = directory
@@ -253,6 +257,7 @@ class DiscoveryStore:
         return {"id": ident, "status": "proposed", "conflicts_with": described["conflicts_with"]}
 
     def get(self, ident: str) -> dict[str, Any]:
+        ident = ident.removeprefix(REF)
         states = self._states()
         if ident not in states:
             raise ValueError(f'There is no discovery "{ident}"; ids: {sorted(states)}.')
@@ -380,9 +385,14 @@ class DiscoveryStore:
 
         return {row["producer_run_id"] for row in self._projected() if row.get("producer_run_id")}
 
+    def projected_refs(self) -> list[str]:
+        """The findings ``projection`` lists, named as a trace names them."""
+
+        return _LISTED.findall(self.projection())
+
     def projection(self, limit: int = MAX_PROJECTION_CHARS) -> str:
         text = "\n".join(
-            f"- {row['topic']}: {row['claim']} [{row['id']}]" for row in self._projected()
+            f"- {row['topic']}: {row['claim']} [discovery:{row['id']}]" for row in self._projected()
         )
         return (
             text
@@ -439,11 +449,12 @@ class DiscoveryStore:
             ) -> dict[str, Any]:
                 """Make a discovery accepted project knowledge. Name in supersedes every
                 discovery it conflicts with. A person approves this."""
-                return self.accept(id, note, supersedes, by=author)
+                others = [item.removeprefix(REF) for item in supersedes or []]
+                return self.accept(id.removeprefix(REF), note, others or None, by=author)
 
             def discovery_reject(id: str, reason: str) -> dict[str, Any]:
                 """Reject a discovery that is wrong or no longer holds, and say why."""
-                return self.reject(id, reason, by=author)
+                return self.reject(id.removeprefix(REF), reason, by=author)
 
             tools.append(tool(discovery_accept, needs_approval=True))
             tools.append(tool(discovery_reject, needs_approval=True))

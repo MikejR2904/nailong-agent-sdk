@@ -57,7 +57,10 @@ def append_durably(path: Path, line: str) -> None:
 
 @contextlib.contextmanager
 def exclusive(lock: Path, *, wait: float, stale: float, what: str) -> Iterator[None]:
-    """One writer at a time across processes; a lock a dead writer left is taken over."""
+    """One writer at a time across processes; a lock a dead writer left is taken over.
+
+    Windows refuses to create a lock that another process is just removing, so that is tried again.
+    """
     lock.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + wait
     while True:
@@ -81,6 +84,10 @@ def exclusive(lock: Path, *, wait: float, stale: float, what: str) -> Iterator[N
                     f"Another writer holds the {what} lock ({lock}); it did not finish within "
                     f"{wait:g}s. Try again."
                 ) from None
+            time.sleep(0.02)
+        except PermissionError:
+            if os.name != "nt" or time.monotonic() > deadline:
+                raise
             time.sleep(0.02)
     try:
         yield

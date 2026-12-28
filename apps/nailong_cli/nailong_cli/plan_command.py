@@ -38,7 +38,7 @@ from .handing_over import remember_team, said_before, standing_guidance, unsaid_
 from .keys import EscapeWatcher
 from .live_commands import handle_typed
 from .state import ReplState
-from .task_review import held, task_check
+from .task_review import held, should_check, task_check
 from .taskstate import PlanState, describe, task_keys
 from .tracing import ErrorWatch
 from .turns import PromptRefused, keep_unread_messages, run_turn
@@ -361,7 +361,8 @@ def _run_tasks(
                     attempts=config.task_attempts,
                     notes=notes,
                     should_retry=lambda task: not halted.is_set(),
-                    check=errors.watching(task_check(state)),
+                    check=errors.watching(task_check(state, proposal)),
+                    should_check=should_check(state, proposal),
                     hold=lambda call: held(config, call),
                     reached=reached,
                     control=control,

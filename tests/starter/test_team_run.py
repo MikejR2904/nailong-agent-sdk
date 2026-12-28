@@ -94,6 +94,24 @@ def test_a_rejected_result_is_tried_again_before_any_other_task_sees_it():
     assert "BAD" not in workers.prompts["b"][0] and "rejected the result" in workers.prompts["a"][1]
 
 
+def test_only_the_results_the_host_picks_are_checked():
+    seen, asked = [], []
+
+    def pick(task, run_id, work):
+        asked.append((task.id, run_id))
+        return task.id == "a"
+
+    def check(review):
+        seen.append(review.task.id)
+        return TaskVerdict("accepted")
+
+    result = team(plan(a=[], b=["a"]), Workers({}), check=check, should_check=pick)
+    assert seen == ["a"] and [name for name, _ in asked] == ["a", "b"]
+    assert result.outcomes["a"].verdict == "accepted"
+    left_out = result.outcomes["b"]
+    assert left_out.status == "completed" and left_out.verdict is None and not left_out.checked
+
+
 def test_a_check_is_shown_the_original_request_and_what_the_task_was_given():
     seen = []
     team(plan(a=[], b=["a"]), Workers({}), check=lambda review: seen.append(review) or True)

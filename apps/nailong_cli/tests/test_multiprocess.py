@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from nailong_cli.discoveries import DiscoveryStore
+from nailong_cli.storage import exclusive
 from nailong_cli.wiki import Wiki
 
 WORKER = Path(__file__).parent / "support" / "store_workers.py"
@@ -78,3 +80,20 @@ def test_a_process_killed_between_the_history_and_the_page_is_repaired_by_the_ne
     page = wiki.read("plan")
     assert page["text"] == "version two\n" and page["revision"] == 2
     assert not (wiki._directory / ".writing").exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses here")
+def test_a_lock_that_is_just_being_removed_is_tried_again(tmp_path, monkeypatch):
+    real, refused = os.open, []
+
+    def removing(path, flags, *rest, **named):
+        if str(path).endswith(".lock") and len(refused) < 2:
+            refused.append(path)
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(path, flags, *rest, **named)
+
+    monkeypatch.setattr("nailong_cli.storage.os.open", removing)
+    lock = tmp_path / ".lock"
+    with exclusive(lock, wait=5, stale=60, what="wiki"):
+        assert lock.exists()
+    assert len(refused) == 2 and not lock.exists()

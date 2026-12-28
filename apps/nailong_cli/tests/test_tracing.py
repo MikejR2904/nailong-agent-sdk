@@ -79,6 +79,35 @@ def test_a_turn_that_built_on_a_lesson_found_wrong_is_marked(project, home):
     assert "turn 1: lesson" not in told
 
 
+def test_a_lesson_followed_without_saying_so_is_named_as_likely_used(project, home):
+    seed(project)
+    out, _ = talk(
+        project,
+        home,
+        call("recall_search", query="weak cells"),
+        final("I would use 47 strong cells."),
+        lines="Look\n/lessons failed l-0001 crowded block got worse\n",
+    )
+    assert "likely used without saying so" in out and " turn 1 (" in out
+    assert "did not say they used it" not in out
+
+
+def test_a_finding_in_the_instructions_is_named_as_the_origin(project, home):
+    (project / "clock.txt").write_text("clock = 47 MHz\n", encoding="utf-8")
+    evidence = [{"path": "clock.txt", "quote": "clock = 47 MHz"}]
+    talk(
+        project,
+        home,
+        call("discovery_publish", topic="clock", claim="The clock is 47 MHz.", evidence=evidence),
+        final("Published."),
+        lines="Look\n/discoveries accept d-0001 yes\n",
+    )
+    answer = final("It runs at 47 MHz.")
+    out, _ = talk(project, home, answer, lines="How fast?\n/trace 47 MHz\n")
+    assert "It was already in memory: discovery:d-0001." in out
+    assert reads(project)[-1]["shown"] == ["discovery:d-0001"]
+
+
 def test_a_run_that_tested_the_lesson_itself_is_not_in_doubt(tmp_path, monkeypatch):
     status = RunStatus(tmp_path, tmp_path / "status")
     seed(tmp_path)

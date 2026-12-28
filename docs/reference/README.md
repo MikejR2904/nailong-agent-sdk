@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **336 files, 1094 classes and 4,325 functions** (methods and nested closures included).
+covers **338 files, 1103 classes and 4,363 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -694,7 +694,9 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/trail.py`](developer_tools.md#developer_toolstrailpy---read-trail-traces-judge-spans-with-a-model-and-score-the-judgements) | 355 | read TRAIL traces, judge spans with a model and score the judgements |
 | [`developer_tools/typed_values.py`](developer_tools.md#developer_toolstyped_valuespy---read-values-as-typed-normalised-values-and-say-whether-a-number-follows-from-the-given-ones) | 323 | read values as typed, normalised values and say whether a number follows from the given ones |
 | [`developer_tools/validate.py`](developer_tools.md#developer_toolsvalidatepy---contract-file-validation) | 97 | contract-file validation |
-| [`developer_tools/redo_report.py`](developer_tools.md#developer_toolsredo_reportpy---find-where-a-wrong-text-came-from-for-a-live-team) | 43 | find where a wrong text came from, for a live team |
+| [`developer_tools/memory_effect.py`](developer_tools.md#developer_toolsmemory_effectpy---what-a-remembered-item-did-in-a-run) | 398 | what a remembered item did in a run |
+| [`developer_tools/stated_reasons.py`](developer_tools.md#developer_toolsstated_reasonspy---what-the-action-of-a-turn-rested-on-against-the-reason-given-for-it) | 368 | what the action of a turn rested on, against the reason given for it |
+| [`developer_tools/redo_report.py`](developer_tools.md#developer_toolsredo_reportpy---find-where-a-wrong-text-came-from-for-a-live-team) | 67 | find where a wrong text came from, for a live team |
 | [`developer_tools/recorded_coverage.py`](developer_tools.md#developer_toolsrecorded_coveragepy---what-the-recorder-of-a-run-could-not-see) | 33 | what the recorder of a run could not see |
 | [`foundations/__init__.py`](foundations.md#foundations__init__py---package-marker-for-the-dependency-free-layer) | 4 | package marker for the dependency-free layer |
 | [`foundations/agreement.py`](foundations.md#foundationsagreementpy---agreement-between-raters-what-each-rater-gets-right-and-calibration-of-scores) | 386 | agreement between raters, what each rater gets right, and calibration of scores |
@@ -942,7 +944,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 336 files, 1094 classes and 4325 functions (including methods and nested closures), each with a written description.*
+*Coverage: 338 files, 1103 classes and 4363 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

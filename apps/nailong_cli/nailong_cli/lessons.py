@@ -5,13 +5,15 @@ them, how to recognise it, what to do and where it stops being true. The agent p
 must name at least two turns that show it, each with the turn's own words. A person accepts it.
 From then on a search of past work shows it before the cases. When it is used, the agent reports
 whether it held; one failure marks it as disputed, with the case, so that it is narrowed and not
-repeated. When the result of a supporting turn is withdrawn, so is the lesson. An error that a
-check found can support a lesson too, for as long as the record says that it was one.
+repeated. A lesson can also say for which values it was tested: a failure outside them marks a
+limit and does not upset it. When the result of a supporting turn is withdrawn, so is the lesson.
+An error that a check found can support a lesson too, for as long as the record says it was one.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -34,6 +36,7 @@ MIN_QUOTE_CHARS = 12
 MAX_QUOTE_CHARS = 300
 MAX_FIELD_CHARS = 600
 SHOWN_CHARS = 3_000
+_FIGURE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 FIELDS = ("cause", "signs", "do", "limits")
 
 
@@ -44,12 +47,23 @@ class Case(BaseModel):
     quote: str = Field(description="Words of that turn or error, copied exactly, that show it.")
 
 
+class Tested(BaseModel):
+    name: str = Field(description="The quantity a new case can be compared by, such as loads.")
+    unit: str = ""
+    low: float = Field(description="The lowest value in the cases that the lesson held for.")
+    high: float = Field(description="The highest value in the cases that the lesson held for.")
+
+
 class LessonDraft(BaseModel):
     cause: str = Field(description="The underlying cause, in general terms.")
     signs: str = Field(description="What can be seen beforehand that tells this cause from others.")
     do: str = Field(description="What to do about it, and what does not help.")
     limits: str = Field(description="When this does not hold, or what was not tried yet.")
     cases: list[Case] = Field(description="At least two different turns that show it.")
+    tested: list[Tested] = Field(
+        default_factory=list,
+        description="For each figure in signs, the range the cases cover; both ends stand in them.",
+    )
 
 
 class Lessons:
@@ -66,6 +80,7 @@ class Lessons:
                     f"{name} must be 1 to {MAX_FIELD_CHARS} characters; it has {len(text)}."
                 )
         cases = self._cases(draft.cases)
+        tested = self._ranges(draft.tested, cases)
         with self._locked():
             states = self._states()
             for state in states.values():
@@ -74,7 +89,7 @@ class Lessons:
                 ):
                     return {"id": state["id"], "duplicate": True, "status": state["status"]}
             ident = f"l-{len(states) + 1:04d}"
-            self._write("proposed", ident, by=by, **body, cases=cases)
+            self._write("proposed", ident, by=by, **body, cases=cases, tested=tested)
         return {"id": ident, "status": "proposed", "waits_for": "a person to accept it"}
 
     def accept(self, ident: str, note: str = "", replaces: str = "") -> dict[str, Any]:
@@ -119,7 +134,7 @@ class Lessons:
 
         found: dict[str, str] = {}
         for state in self._states().values():
-            failed = next((item["what"] for item in state["outcomes"] if not item["held"]), None)
+            failed = next((item["what"] for item in state["outcomes"] if _upsets(item)), None)
             why = {
                 "rejected": state.get("why") or "a person rejected it",
                 "withdrawn": state.get("withdrawn_because"),
@@ -132,10 +147,16 @@ class Lessons:
         return found
 
     def outcome(
-        self, ident: str, held: bool, what: str, runs: list[str] | None = None
+        self,
+        ident: str,
+        held: bool,
+        what: str,
+        runs: list[str] | None = None,
+        values: dict[str, float] | None = None,
     ) -> dict[str, Any]:
         """Record that a lesson was used and whether it was right this time. ``runs`` are the runs
-        that worked on the test, when more than the run of now did."""
+        that worked on the test, when more than the run of now did. ``values`` are the figures of
+        this case for the quantities the lesson was tested on."""
 
         text = " ".join(what.split())
         if not text:
@@ -150,11 +171,30 @@ class Lessons:
             extra: dict[str, Any] = {} if run is None else {"run_id": run}
             if runs:
                 extra["runs"] = runs
+            if values:
+                extra["values"] = _named(values)
             self._write("held" if held else "failed", ident, what=text[:300], **extra)
         self.used(ident)
         return _brief(self.get(ident))
 
+    def compare(self, ident: str, values: dict[str, float] | None) -> list[str]:
+        """Where a case lies outside what a lesson was tested on. ``values`` must be given for a
+        lesson that has a tested range, though it may leave out what the case does not say."""
+
+        ranges = self.get(ident)["tested"]
+        if ranges and values is None:
+            raise ValueError(
+                f"Lesson {ident} was tested for {_say(ranges)}. Give values for this case, such as "
+                f'{{"{next(iter(ranges))}": number}}, or {{}} when the case does not say.'
+            )
+        unknown = [name for name in ranges if name not in _named(values or {})]
+        notes = [f"{text}: untested there, not false" for text in _outside(ranges, values or {})]
+        if unknown:
+            notes.append(f"{', '.join(unknown)} not given, so the tested range was not checked")
+        return notes
+
     def get(self, ident: str) -> dict[str, Any]:
+        ident = ident.removeprefix("lesson:")
         states = self._states()
         if ident not in states:
             raise ValueError(f'There is no lesson "{ident}"; ids: {sorted(states)}.')
@@ -186,12 +226,19 @@ class Lessons:
 
     def tools(self) -> list[FunctionTool]:
         def lesson_propose(
-            cause: str, signs: str, do: str, limits: str, cases: list[dict[str, Any]]
+            cause: str,
+            signs: str,
+            do: str,
+            limits: str,
+            cases: list[dict[str, Any]],
+            tested: list[dict[str, Any]] | None = None,
         ) -> dict[str, Any]:
             """Propose a general lesson when two or more past turns turn out to have the same
             underlying cause. cases is a list of {"session": name or "" for this conversation,
             "turn": number, "quote": exact words of that turn}, or {"error": id, "quote": its
-            words} for a result that was found wrong. A person decides on it."""
+            words} for a result that was found wrong. When signs names a figure, give in tested
+            the values your cases cover, as {"name": "loads", "unit": "", "low": number, "high":
+            number}; both numbers must stand in the cases. A person decides on it."""
             return self.propose(
                 LessonDraft(
                     cause=cause,
@@ -199,13 +246,19 @@ class Lessons:
                     do=do,
                     limits=limits,
                     cases=[Case.model_validate(item) for item in cases],
+                    tested=[Tested.model_validate(item) for item in tested or []],
                 )
             )
 
-        def lesson_outcome(id: str, held: bool, what: str) -> dict[str, Any]:
+        def lesson_outcome(
+            id: str, held: bool, what: str, values: dict[str, float] | None = None
+        ) -> dict[str, Any]:
             """After you used a lesson, report whether it held. what names the case and what
-            happened. One that failed is shown as disputed from then on."""
-            return self.outcome(id, held, what)
+            happened. values are this case's figures for the quantities in the lesson's tested
+            range. A failure inside the range makes the lesson disputed; one outside it marks
+            where the lesson stops."""
+            self.compare(id, values)
+            return self.outcome(id.removeprefix("lesson:"), held, what, values=values)
 
         return [tool(lesson_propose), tool(lesson_outcome)]
 
@@ -260,6 +313,31 @@ class Lessons:
         body = {"session": "", "turn": 0, "error": case.error, "quote": quote, "runs": []}
         return found["plan"], body
 
+    def _ranges(self, tested: list[Tested], cases: list[dict[str, Any]]) -> dict[str, Any]:
+        texts = [self._text(case) for case in cases]
+        numbers = {abs(float(item.replace(",", ""))) for t in texts for item in _FIGURE.findall(t)}
+        found: dict[str, Any] = {}
+        for item in tested:
+            name = " ".join(item.name.split()).casefold()
+            if not name:
+                raise ValueError("A tested range needs a name, such as loads.")
+            if item.low > item.high:
+                raise ValueError(f"The tested range of {name} has low {item.low:g} above high.")
+            for end in (item.low, item.high):
+                if abs(end) not in numbers:
+                    raise ValueError(
+                        f"The tested range of {name} ends at {end:g}, which none of the cases "
+                        "holds; give only values they tested."
+                    )
+            found[name] = {"unit": item.unit.strip(), "low": item.low, "high": item.high}
+        return found
+
+    def _text(self, case: dict[str, Any]) -> str:
+        if case.get("error") and self.errors is not None:
+            return self.errors.text(self.errors.get(case["error"]))
+        _, turn = self._recall.turn(case["turn"], case["session"])
+        return f"{turn['prompt']}\n{turn['answer']}"
+
     def _why_not(self, case: dict[str, Any]) -> str | None:
         """Why a case no longer supports its lesson, or None."""
 
@@ -274,7 +352,7 @@ class Lessons:
         for event in self._events():
             kind, ident = event["event"], event["id"]
             if kind == "proposed":
-                states[ident] = {**event, "status": "proposed", "outcomes": []}
+                states[ident] = {"tested": {}, **event, "status": "proposed", "outcomes": []}
                 del states[ident]["event"]
                 continue
             state = states[ident]
@@ -284,14 +362,13 @@ class Lessons:
                 state["status"] = kind
                 state["why"] = event.get("reason", "")
         for state in states.values():
+            _settle_ranges(state)
             if state["status"] not in {"proposed", "accepted"}:
                 continue
             reasons = [why for case in state["cases"] if (why := self._why_not(case))]
             if reasons:
                 state["status"], state["withdrawn_because"] = "withdrawn", reasons[0]
-            elif state["status"] == "accepted" and any(
-                not item["held"] for item in state["outcomes"]
-            ):
+            elif state["status"] == "accepted" and any(map(_upsets, state["outcomes"])):
                 state["status"] = "disputed"
         return states
 
@@ -324,6 +401,10 @@ class Lessons:
         )
 
 
+def tested_line(state: dict[str, Any]) -> str:
+    return _say(state["tested"])
+
+
 def where(case: dict[str, Any]) -> str:
     return (
         f"error {case['error']}" if case.get("error") else f"{case['session']} turn {case['turn']}"
@@ -340,21 +421,67 @@ def _quote(case: Case, source: str) -> str:
     return quote
 
 
+def _settle_ranges(state: dict[str, Any]) -> None:
+    """Widen the tested range by the cases the lesson held for, then say of each failure whether
+    it lies outside. A failure between two values that held lies inside."""
+
+    ranges = {name: dict(item) for name, item in state["tested"].items()}
+    for item in state["outcomes"]:
+        for name, value in item.get("values", {}).items() if item["held"] else ():
+            if name in ranges:
+                ranges[name]["low"] = min(ranges[name]["low"], value)
+                ranges[name]["high"] = max(ranges[name]["high"], value)
+    state["tested"] = ranges
+    for item in state["outcomes"]:
+        item["outside"] = [] if item["held"] else _outside(ranges, item.get("values", {}))
+
+
+def _upsets(outcome: dict[str, Any]) -> bool:
+    return not outcome["held"] and not outcome["outside"]
+
+
+def _named(values: dict[str, float]) -> dict[str, float]:
+    return {" ".join(name.split()).casefold(): float(value) for name, value in values.items()}
+
+
+def _outside(ranges: dict[str, Any], values: dict[str, float]) -> list[str]:
+    return [
+        f"{name} {value:g} is {'below' if value < item['low'] else 'above'} the tested "
+        f"{item['low']:g} to {item['high']:g}"
+        for name, value in _named(values).items()
+        if (item := ranges.get(name)) and not item["low"] <= value <= item["high"]
+    ]
+
+
+def _say(ranges: dict[str, Any]) -> str:
+    return ", ".join(
+        f"{name} {item['low']:g} to {item['high']:g} {item['unit']}".rstrip()
+        for name, item in ranges.items()
+    )
+
+
 def _runs_in(outcome: dict[str, Any]) -> list[str]:
     return [*outcome.get("runs", ()), *([outcome["run_id"]] if outcome.get("run_id") else [])]
 
 
 def _brief(state: dict[str, Any]) -> dict[str, Any]:
-    failed = [item["what"] for item in state["outcomes"] if not item["held"]]
-    held = len(state["outcomes"]) - len(failed)
+    failed = [item["what"] for item in state["outcomes"] if _upsets(item)]
+    beyond = [
+        f"{'; '.join(item['outside'])}: {item['what']}"
+        for item in state["outcomes"]
+        if item["outside"]
+    ]
+    held = sum(item["held"] for item in state["outcomes"])
     return {
         "id": state["id"],
         "status": state["status"],
         **{name: state[name] for name in FIELDS},
+        **({"tested_for": _say(state["tested"])} if state["tested"] else {}),
         "seen_in": [where(case) for case in state["cases"]],
         "held_since": held,
         **({"failed_since": failed} if failed else {}),
+        **({"does_not_hold_beyond": beyond} if beyond else {}),
     }
 
 
-__all__ = ["Case", "LessonDraft", "Lessons", "where"]
+__all__ = ["Case", "LessonDraft", "Lessons", "Tested", "tested_line", "where"]

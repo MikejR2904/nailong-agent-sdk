@@ -86,6 +86,33 @@ Pruning checks saves cost only as long as the causes found add up to what is mis
 rules, not a model. `mixed_model.py` compares a model with and without the app's inquiry tools on the same
 paths. It has not been run yet.
 
+## A planted lesson: which signal tells that it did harm?
+
+`planted.py` gives the agent one lesson that is right, wrong, too narrow or outdated, and compares four
+signals with the truth. The readers are scripted, so whether one follows the lesson is known; no model is
+called. 27 December 2026, 40 trials for each cell:
+
+| Signal | points at the lesson when it caused mistakes | points at it when it did not |
+| --- | --- | --- |
+| It was shown | 100% | 100% |
+| The agent said that it used it | 33% | 45% |
+| Its words came back in the answer | 67% | 18% |
+| Left out, 3 runs each way | 0% | 2% |
+| Left out, 5 runs each way | 25% | 6% |
+| Left out, 10 runs each way | 40% | 0% |
+| Left out, 20 runs each way | 75% | 2% |
+
+- The first three rows depend on the mix of five readers chosen here and say nothing about real models.
+- Leaving the lesson out rarely blames a lesson that did nothing, but it needs many runs. The agent alone
+  is right 30% of the time here, so without the lesson it still fails 70%. Where it does better alone, fewer
+  runs are enough.
+- With the same lesson stored twice, leaving out one copy never showed an effect. Leaving out both did in 40%
+  of trials with ten runs. Items that say the same thing have to be left out together.
+- Every trial asks one recorded request again and does not redo the whole task. That is cheap and shows what
+  the lesson did to that one answer.
+
+There is no paid version yet.
+
 ## Limits
 
 - One invented flow with five causes that never overlap is easier than a real one, where causes mix.

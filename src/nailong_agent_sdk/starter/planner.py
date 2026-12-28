@@ -34,6 +34,7 @@ from .task_checks import TaskCheck
 from .task_files import TaskFiles
 from .team_run import (
     Reached,
+    ShouldCheck,
     TaskEvent,
     TaskOutcome,
     TeamControl,
@@ -410,6 +411,7 @@ class PlanProposal:
         record: StatusRecord | None = None,
         files: TaskFiles | None = None,
         behind: Behind | None = None,
+        should_check: ShouldCheck | None = None,
     ) -> TeamResult:
         """Run the plan as a team. ``check`` judges each result before another task uses it; while
         a result is unknown, the calls ``hold`` names are refused to the tasks that rely on it. A
@@ -426,7 +428,11 @@ class PlanProposal:
 
         When ``check`` rejects a result and quotes the wrong text, the redo starts at the earliest
         task that already gave that text, if ``check`` rejects that one too. ``behind`` finds it
-        through files and tool results as well as answers, such as ``runs_behind``."""
+        through files and tool results as well as answers, such as ``runs_behind``.
+
+        ``should_check`` says, from a finished task, its run id and the record of its work,
+        whether ``check`` is asked about it at all. A result it leaves out is used as one without
+        a check is, and is still judged when a later rejection points back to it."""
 
         if attempts < 1:
             raise PlannerError(f"attempts must be at least 1, not {attempts}.")
@@ -451,6 +457,7 @@ class PlanProposal:
             record,
             files,
             behind,
+            should_check,
         )
         run = TeamRun(self, factory, options, known, notes or {})
         if control is None:

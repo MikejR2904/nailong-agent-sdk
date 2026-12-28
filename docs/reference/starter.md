@@ -20,13 +20,13 @@ A wrapper over the existing parts for a caller who wants a working agent without
 | [`starter/images.py`](#starterimagespy---pictures-to-show-the-model-a-file-becomes-a-size-checked-base64-attachment) | 47 | pictures to show the model: a file becomes a size-checked, base64 attachment |
 | [`starter/mcp_tools.py`](#startermcp_toolspy---tools-from-external-mcp-servers-offered-to-an-agent-like-any-other-tool) | 96 | tools from external MCP servers, offered to an agent like any other tool |
 | [`starter/notebook_tools.py`](#starternotebook_toolspy---edit-a-cell-of-a-jupyter-notebook-anywhere-in-a-project-without-running-it) | 60 | edit a cell of a Jupyter notebook anywhere in a project, without running it |
-| [`starter/planner.py`](#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 611 | turn a plain request into a validated plan, then run it as one agent or as a team |
+| [`starter/planner.py`](#starterplannerpy---turn-a-plain-request-into-a-validated-plan-then-run-it-as-one-agent-or-as-a-team) | 618 | turn a plain request into a validated plan, then run it as one agent or as a team |
 | [`starter/session_store.py`](#startersession_storepy---a-sessions-turns-on-disk-as-a-hash-chain) | 118 | a session's turns on disk as a hash chain |
 | [`starter/sessions.py`](#startersessionspy---sessions-continue-a-conversation-across-runs-and-processes-or-fork-it) | 330 | sessions: continue a conversation across runs and processes, or fork it |
 | [`starter/skills.py`](#starterskillspy---skills-as-files-a-markdown-file-becomes-task-context-the-model-is-given) | 23 | skills as files: a markdown file becomes task context the model is given |
 | [`starter/core_tools.py`](#startercore_toolspy---the-sdks-governed-file-tools-offered-to-an-agent-with-one-call) | 51 | the SDK's governed file tools, offered to an agent with one call |
 | [`starter/models.py`](#startermodelspy---name-a-model-once-the-adapter-and-the-binding-the-agent-definition-needs) | 92 | name a model once: the adapter and the binding the agent definition needs |
-| [`starter/team_run.py`](#starterteam_runpy---run-the-tasks-of-a-plan-check-each-result-and-contain-one-found-wrong-late) | 725 | run the tasks of a plan, check each result and contain one found wrong late |
+| [`starter/team_run.py`](#starterteam_runpy---run-the-tasks-of-a-plan-check-each-result-and-contain-one-found-wrong-late) | 735 | run the tasks of a plan, check each result and contain one found wrong late |
 | [`starter/toolbox.py`](#startertoolboxpy---everything-an-agent-may-call-behind-one-executor-that-runs-only-what-was-handed-to-it) | 129 | everything an agent may call, behind one executor that runs only what was handed to it |
 | [`starter/task_checks.py`](#startertask_checkspy---judge-the-result-of-one-task-of-a-plan-before-any-other-task-uses-it) | 265 | judge the result of one task of a plan before any other task uses it |
 | [`starter/tools.py`](#startertoolspy---turn-a-plain-python-function-into-a-tool-the-sdk-can-declare-validate-and-run) | 110 | turn a plain Python function into a tool the SDK can declare, validate and run |
@@ -400,7 +400,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `PlanProposal.summary(self) -> str` - The plan as text for a person: the rationale, each task with its role and what it waits for, and the suggestion with its reasons.
   - `PlanProposal.solo_prompt(self) -> str` - The request followed by every task as a numbered step in dependency order, for one agent to work through.
   - `PlanProposal.run_solo(self, factory: SoloFactory, *, close: bool=True) -> Answer *(async)*` - Runs the steps in one agent built by the caller's factory from all the roles, and closes it.
-  - `PlanProposal.run_team(self, factory: WorkerFactory, *, max_parallel: int=DEFAULT_PARALLEL, on_task: TaskEvent | None=None, close: bool=True, completed: Mapping[str, str | TaskOutcome] | None=None, attempts: int=1, notes: Mapping[str, str] | None=None, should_retry: Callable[[PlannedTask], bool] | None=None, check: TaskCheck | None=None, hold: HoldRule=irreversible, redos: int=1, reached: Reached | None=None, control: TeamControl | None=None, record: StatusRecord | None=None, files: TaskFiles | None=None, behind: Behind | None=None) -> TeamResult` *(async)* - Runs the tasks as a team through `starter/team_run.py`. `check` judges each result, `hold` says which calls wait for a verified one, `redos` bounds withdrawals, `reached` adds links through files and `control` is the host's handle. Results in `completed` are replayed, `notes` go into a task's first prompt and `should_retry` can stop retries.
+  - `PlanProposal.run_team(self, factory: WorkerFactory, *, max_parallel: int=DEFAULT_PARALLEL, on_task: TaskEvent | None=None, close: bool=True, completed: Mapping[str, str | TaskOutcome] | None=None, attempts: int=1, notes: Mapping[str, str] | None=None, should_retry: Callable[[PlannedTask], bool] | None=None, check: TaskCheck | None=None, hold: HoldRule=irreversible, redos: int=1, reached: Reached | None=None, control: TeamControl | None=None, record: StatusRecord | None=None, files: TaskFiles | None=None, behind: Behind | None=None, should_check: ShouldCheck | None=None) -> TeamResult` *(async)* - Runs the tasks as a team through `starter/team_run.py`. `check` judges each result, `hold` says which calls wait for a verified one, `redos` bounds withdrawals, `reached` adds links through files and `control` is the host's handle. Results in `completed` are replayed, `notes` go into a task's first prompt and `should_retry` can stop retries. `should_check` picks which finished tasks `check` is asked about; the others are used unchecked.
   - `PlanProposal.worker_prompt(self, task: PlannedTask, outcomes: Mapping[str, TaskOutcome]) -> str` - A task's prompt: the original request, its instructions, when it is done and the earlier results, an unverified one labelled as such.
   - `PlanProposal.final_text(self, outcomes: Mapping[str, TaskOutcome]) -> str` - The answer of the final task, or each final task's answer under its name when there are several.
 - `_signal(name: str, taker: str, takers: Mapping[str, Sequence[str]]) -> str` - The name of one hand-over: the result, or the result and the taker when several tasks need it.
@@ -540,7 +540,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/team_run.py` - run the tasks of a plan, check each result and contain one found wrong late
 
-*725 lines · depends on: `starter/agent.py`, `starter/cancel.py`, `starter/handoffs.py`, `starter/holds.py`, `starter/task_checks.py` · used by: `starter/__init__.py`, `starter/planner.py` · not re-exported at the package root*
+*735 lines · depends on: `starter/agent.py`, `starter/cancel.py`, `starter/handoffs.py`, `starter/holds.py`, `starter/task_checks.py` · used by: `starter/__init__.py`, `starter/planner.py` · not re-exported at the package root*
 
 **Role in the workflow.** The engine behind `PlanProposal.run_team`. A task starts as soon as everything it needs is done. A result the check rejects is tried again before any other task sees it. A result found wrong later, by the check of a task that used it or by the host through `TeamControl`, is withdrawn: every task it reached is stopped or has its result dropped, it is redone with the reason in its prompt, and those tasks run again. Other tasks keep running.
 
@@ -570,12 +570,13 @@ A wrapper over the existing parts for a caller who wants a working agent without
 - **class `_Live`** - A running task: its cancel token, agent, future, run id and held calls.
   - fields: `token`, `agent`, `future`, `run_id`, `stopping`, `then`, `held`
 - **class `TeamOptions`** - The options of `run_team` in one object.
-  - fields: `max_parallel`, `on_task`, `close`, `attempts`, `should_retry`, `check`, `hold`, `redos`, `reached`, `record`, `files`, `behind`
+  - fields: `max_parallel`, `on_task`, `close`, `attempts`, `should_retry`, `check`, `hold`, `redos`, `reached`, `record`, `files`, `behind`, `should_check`
 - **class `TeamRun`** - One run of a plan.
   - `TeamRun.__init__(self, proposal: PlanProposal, factory: WorkerFactory, options: TeamOptions, known: Mapping[str, str | TaskOutcome], notes: Mapping[str, str]) -> None` - Takes the proposal, factory, options, results already known and notes.
   - `TeamRun.run(self) -> TeamResult` *(async)* - Starts what is ready, waits for a change and repeats until nothing is left.
   - `TeamRun.withdraw(self, task_id: str, reason: str, by: str=HOST) -> None` - Takes back a used result with everything it reached.
   - `TeamRun.accept(self, task_id: str) -> None` - Marks an undecided result as accepted.
+  - `TeamRun._worth_checking(self, task: PlannedTask, live: _Live, ended: _Ended) -> bool` - Whether the caller wants this result checked; yes when it gave no rule.
   - `TeamRun._notify(self, event: str, task: PlannedTask, answer: Answer | None) -> None` - Tells `on_task`: `start`, `replayed`, `done`, `retry`, `failed`, `skipped`, `contained` or `stopped`.
   - `TeamRun._settled_order(self) -> list[str]` - The outcomes in the order the tasks first started.
   - `TeamRun._start_ready(self) -> None` - Starts ready tasks up to the limit; tasks being redone wait for stopped ones to end.

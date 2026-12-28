@@ -12,7 +12,12 @@ from collections.abc import Callable
 from functools import wraps
 from typing import TYPE_CHECKING, Any
 
-from nailong_agent_sdk.developer_tools import memory_origins, trace_text
+from nailong_agent_sdk.developer_tools import (
+    instructed_memory,
+    memory_origins,
+    memory_uses,
+    trace_text,
+)
 from nailong_agent_sdk.starter import Answer, TaskReview, TaskVerdict
 from nailong_agent_sdk.starter.sessions import runs_of
 
@@ -108,8 +113,11 @@ def _remembered(state: ReplState, run_id: str, wrong: tuple[str, ...]) -> list[s
     wanted = tuple(text for text in wrong if len(text.strip()) >= MIN_TEXT)
     if not wanted:
         return []
-    report = trace_text(state.config.workspace, state.config.workspace, run_id, wanted)
-    return [] if report is None else memory_origins(report)
+    workspace = state.config.workspace
+    report = trace_text(workspace, workspace, run_id, wanted)
+    if report is None:
+        return instructed_memory(workspace, [run_id], wanted)
+    return memory_origins(report, workspace, wanted)
 
 
 def _advice(refs: list[str]) -> str:
@@ -125,6 +133,7 @@ def _trace(state: ReplState, arguments: list[str]) -> bool:
     if len(wrong) < MIN_TEXT:
         raise ValueError(f"Usage: /trace WRONG TEXT (at least {MIN_TEXT} characters)")
     turns = [turn for turn in state.session.turns if runs_of(turn)]
+    workspace = state.config.workspace
     if not turns:
         raise ValueError("No turn of this conversation has a recorded run to trace.")
     plain = " ".join(wrong.split()).casefold()
@@ -134,12 +143,13 @@ def _trace(state: ReplState, arguments: list[str]) -> bool:
     line(f"  Turn {turn['number']}{'' if says else ' (its answer does not hold the text)'}:")
     began: list[str] = []
     for run_id in runs_of(turn):
-        report = trace_text(state.config.workspace, state.config.workspace, run_id, (wrong,))
+        report = trace_text(workspace, workspace, run_id, (wrong,))
         if report is None:
             line(f"    {run_id}: its records cannot be read.")
+            began += instructed_memory(workspace, [run_id], (wrong,))
             continue
         line(f"    {report.summary}")
-        began += memory_origins(report)
+        began += memory_origins(report, workspace, (wrong,))
     if began:
         line(f"  It was already in memory: {', '.join(dict.fromkeys(began))}. {_advice(began)}")
     return True
@@ -174,9 +184,32 @@ def influence_lines(state: ReplState, ident: str) -> list[str]:
     if built:
         shown = ", ".join(found) or f"{len(built)} run(s) that no saved turn holds"
         lines.append(f"built on it: {shown}")
-    if only_shown:
-        lines.append(f"shown to {len(only_shown)} more run(s) that did not say they used it")
+    likely = _repeated(state, f"lesson:{ident}", only_shown)
+    if likely:
+        turns = {
+            run: f"{s} turn {t['number']}" for s, t in recall.every_turn() for run in runs_of(t)
+        }
+        shown = "; ".join(f'{turns.get(run, run)} ("{words}")' for run, words in likely.items())
+        lines.append(f"likely used without saying so, for its words came back: {shown}")
+    silent = len(only_shown) - len(likely)
+    if silent:
+        lines.append(f"shown to {silent} more run(s) that did not say they used it")
     return lines
+
+
+def _repeated(state: ReplState, ref: str, runs: set[str]) -> dict[str, str]:
+    """The runs that wrote words of a remembered item which nothing else they saw held."""
+
+    found: dict[str, str] = {}
+    for run in sorted(runs):
+        try:
+            uses = memory_uses(state.config.workspace, run)
+        except (OSError, ValueError):
+            continue
+        words = next((item.words for item in uses if item.memory_ref == ref and item.words), None)
+        if words:
+            found[run] = words[0]
+    return found
 
 
 TRACE_HELP = {"trace": "/trace WRONG TEXT: where a wrong text in an answer came from"}

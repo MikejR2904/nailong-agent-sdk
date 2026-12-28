@@ -265,17 +265,19 @@ Suggested: a team - 2 roles are involved (explorer, worker); pricing and securit
   is tried again up to `task_attempts` times (default 2) with the failure in its prompt; if it still
   fails, the tasks that need it skip and you are told what needs you. Everything goes through your
   normal approvals, budget and `/rewind`.
-- **Checking each task's answer (off by default).** "Done when" is an instruction to the worker, not a
-  test. Turn on a check in your settings and every answer is judged before another task uses it:
+- **Checking the answers that matter most (on by default).** "Done when" is an instruction to the worker,
+  not a test, so some answers are judged before another task uses them:
   - `task_check = "python check.py"` runs your command. It gets the original request, the task, the
     earlier results and the answer as JSON on its input. Exit 0 accepts, 1 rejects (what it printed is
     the reason) and anything else means it could not decide. It may instead print one last line of
     JSON with `verdict`, `reason`, `wrong_inputs` and `wrong_text`. Only your own settings may set it.
     The input also has `unmentioned_results`: tool results the worker saw and its answer leaves out,
     failed calls and warnings first.
-  - `task_review = true` asks a second, read-only agent that sees the same things and your files. It
-    costs at least one more model call for each attempt at a task. With both set, it is asked only
-    when the command cannot decide. Set `task_review_model` to have another model review: the workers'
+  - `task_review` asks a second, read-only agent that sees the same things and your files. With `"auto"`,
+    the default, it is asked about a result that two or more tasks build on, that no later task looks at,
+    whose command failed, that ran a command or MCP tool which cannot be undone, or that used a lesson
+    found wrong since. `true` asks about every answer and `false` about none. Each review costs at least
+    one more model call. With `task_check` set too, it is asked only when the command cannot decide. Set `task_review_model` to have another model review: the workers'
     own model tends to miss its own mistakes, and the end of a run names the answers only it checked.
   - A rejected answer is tried again. If an earlier task's result is what was wrong, that task is
     redone together with only the tasks its result reached; the rest keep going. When the check quotes
@@ -495,6 +497,10 @@ also when a new case is described in other words. After using one, the agent rep
 lesson that failed once is shown as disputed with that case; accept a narrower one with
 `/lessons accept ID replaces OLD`. If the result of a turn it rests on is withdrawn, so is the lesson.
 When you see one fail yourself, `/lessons failed ID WHAT HAPPENED` marks it.
+A lesson can say for which values it was tested, such as 86 to 120 loads. Both ends must stand in the
+cases it quotes. When the agent uses it for a case outside that range it is told that this is untested, not
+false. A success there widens the range. A failure there is kept as a limit and leaves the lesson standing;
+a failure inside the range makes it disputed.
 The checks show that the cases exist, not that the cause is right: that judgement is yours.
 
 **Predict, then look.** When the cause of a failure or a poor result is not plain, the agent opens an
@@ -517,8 +523,14 @@ compares errors with the other cases, a lesson may quote them, and `recall_searc
 question. If the record later says that the result was right, the error and what rests on it no longer count.
 `/trace WRONG TEXT` follows words of an answer back to the file, tool result, agent or remembered item that
 already held them, and the same is done by itself when a check quotes what is wrong. The match is on the
-words, so it shows where they stood before, not that the agent believed them there. Findings and notes that
-go with the instructions are not in the trace; only what a tool gave back is.
+words, so it shows where they stood before, not that the agent believed them there. Accepted findings that go
+with the instructions are included; what you wrote in `NAILONG.md` or as a pinned rule is not.
+
+An agent does not always say that it followed a lesson. `/lessons ID` therefore also lists runs that wrote
+words or figures of the lesson which nothing else in front of them held, as likely use. That is a hint, not
+proof, and a lesson followed in other words leaves no such mark. Only repeating the work with and without
+the lesson shows what it did; the SDK has `memory_effect` for that. It calls your model each time, so the
+app never runs it by itself.
 
 What it learns stays. A new inquiry starts with the checks that decided earlier ones like it and the checks
 that told nothing. A lesson that led to a prediction is marked as held or disputed by the result, and
@@ -720,7 +732,7 @@ task_attempts = 2                   # tries per /plan team task before it is esc
 team_parallel = 1                   # /plan tasks run at once (1 to 4); edits are claimed per file
 task_files = "separate"             # each /plan attempt edits a copy; "shared" edits the project
 task_check = ""                     # command that judges each /plan task's answer (your settings only)
-task_review = false                 # ask a second, read-only agent to judge each answer
+task_review = "auto"                # a second agent judges risky answers; true: all, false: none
 task_review_model = ""              # the model that reviews; empty means the workers' own
 task_copy_files = 10000             # larger projects are edited directly
 task_copy_mb = 200

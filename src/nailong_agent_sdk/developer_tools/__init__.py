@@ -88,6 +88,16 @@ from .matcher_calibration import (
     calibrate_matcher,
     pairs_from_bench,
 )
+from .memory_effect import (
+    EffectVerdict,
+    MemoryEffect,
+    MemoryUse,
+    WithoutMemory,
+    instructed_memory,
+    memory_effect,
+    memory_uses,
+    recorded_turn,
+)
 from .model_record import (
     ModelRecordFootprint,
     ModelRecordProblem,
@@ -152,6 +162,15 @@ from .state_repair import (
     StateRepairReport,
     assess_state_repairs,
 )
+from .stated_reasons import (
+    InputChange,
+    ReasonReport,
+    ReasonResult,
+    ReasonVerdict,
+    check_reasons,
+    named_inputs,
+    with_change,
+)
 from .trace_artifacts import (
     ArtifactTrace,
     ProblemKind,
@@ -189,6 +208,13 @@ from .validate import (
 )
 
 __all__ = [
+    "InputChange",
+    "ReasonReport",
+    "ReasonResult",
+    "ReasonVerdict",
+    "check_reasons",
+    "named_inputs",
+    "with_change",
     "ApprovedAssumption",
     "ArtifactTrace",
     "AuthorizationRef",
@@ -296,6 +322,14 @@ __all__ = [
     "ImpactReport",
     "runs_behind",
     "memory_origins",
+    "EffectVerdict",
+    "MemoryEffect",
+    "MemoryUse",
+    "WithoutMemory",
+    "instructed_memory",
+    "memory_effect",
+    "memory_uses",
+    "recorded_turn",
     "trace_text",
     "runs_reached",
     "trace_impact",
