@@ -22,6 +22,7 @@ from nailong_agent_sdk.developer_tools import (
     CauseStatus,
     assess_blame,
     check_cause,
+    locate_failure,
 )
 from nailong_agent_sdk.developer_tools.state_repair import RepairStatus
 from nailong_agent_sdk.foundations.contracts import AgentRunStatus, AgentTurn
@@ -105,28 +106,34 @@ def passes(state):
     return state.get("plan.txt", b"").startswith(b"4 buffers")
 
 
-def blame(tmp_path, turn, corrections, *, answer=None, **planner):
-    root = arun(run(Planner(**planner), tmp_path))
-    recorded = load_recorded_run(root, "t1")
-    fidelity = arun(measure_fidelity("t1", recorded, Planner(**planner), repeats=5, threshold=0.5))
+def replaying(tmp_path, once=None, **planner):
+    """A failed run and what every replay of it needs. ``once``: answers given in the run only."""
+
+    model = Planner(**planner)
+    if once:
+        own = model.answer
+        model.answer = lambda step, shown: once.get(step) or own(step, shown)
+    root = arun(run(model, tmp_path))
+    recorded = [
+        item for item in load_recorded_run(root, "t1") if item.envelope.turn not in (once or {})
+    ]
     seeds = iter(range(1_000))
-    report = arun(
-        assess_blame(
-            root,
-            "t1",
-            turn,
-            corrections,
-            runner=replay,
-            live_model=lambda: Planner(**{**planner, "seed": next(seeds)}),
-            gate=passes,
-            fidelity=fidelity,
-            answer=answer,
-            source_workspace=workspace_of(tmp_path),
-            workspace_of=workspace_of,
-            scratch=tmp_path,
-        )
-    )
-    return report, root
+    return root, {
+        "runner": replay,
+        "live_model": lambda: Planner(**{**planner, "seed": next(seeds)}),
+        "gate": passes,
+        "fidelity": arun(
+            measure_fidelity("t1", recorded, Planner(**planner), repeats=5, threshold=0.5)
+        ),
+        "source_workspace": workspace_of(tmp_path),
+        "workspace_of": workspace_of,
+        "scratch": tmp_path,
+    }
+
+
+def blame(tmp_path, turn, corrections, *, answer=None, once=None, **planner):
+    root, needed = replaying(tmp_path, once, **planner)
+    return arun(assess_blame(root, "t1", turn, corrections, answer=answer, **needed)), root
 
 
 RIGHT = {
@@ -209,3 +216,29 @@ def test_the_agent_succeeds_without_a_mistake(tmp_path):
     arun(run(Planner(), tmp_path))
     store = ArtifactStore(workspace_of(tmp_path), read_only=True)
     assert store.read_bytes(store.history("plan.txt")[-1].sha256) == b"4 buffers for slack-80ps"
+
+
+SLIP = {SLACK: write(SLACK, "slack-30ps.txt")}
+
+
+def test_a_turn_after_which_the_run_can_still_succeed_did_not_begin_the_failure(tmp_path):
+    early, _ = blame(tmp_path / "a", NOTE, only(NOTE), once=SLIP)
+    assert early.verdict is BlameVerdict.BEGAN_LATER and early.began_at is None
+    origin, _ = blame(tmp_path / "b", SLACK, only(NOTE, SLACK), once=SLIP)
+    assert origin.verdict is BlameVerdict.FIXES and origin.began_at == SLACK, origin.summary
+
+
+def test_a_mistake_made_once_is_located_without_any_correction(tmp_path):
+    root, needed = replaying(tmp_path, once=SLIP)
+    found = arun(locate_failure(root, "t1", **needed))
+    assert found.began_at == SLACK, found.summary
+    assert {turn: arm.passed for turn, arm in found.passed_after.items()} == {0: 5, 2: 5, 3: 0}
+
+
+def test_a_mistake_the_model_always_makes_cannot_be_located_that_way(tmp_path):
+    root, needed = replaying(tmp_path, corner="typical")
+    found = arun(locate_failure(root, "t1", **needed))
+    assert found.began_at is None and "A fresh start passed 0 of 5" in found.summary
+    needed["fidelity"] = None
+    refused = arun(locate_failure(root, "t1", **needed))
+    assert refused.began_at is None and "fidelity was not established" in refused.summary

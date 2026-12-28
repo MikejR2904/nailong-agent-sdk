@@ -24,6 +24,7 @@ benchmarks/*
 !benchmarks/dfl/
 !benchmarks/containment/
 !benchmarks/cross_sdk/
+!benchmarks/blame_replay/
 !benchmarks/learning/
 !benchmarks/trace_elephant/
 !benchmarks/stated_reasons/

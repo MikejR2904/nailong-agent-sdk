@@ -8,6 +8,12 @@ host's gate judges what each replay wrote. A late turn that only passed a mistak
 put right, so the same test is run on every earlier turn a correction is given for: when one of
 those also makes the failure go away, the failure began there or before.
 
+Leaving a turn as it was also tells something. When the live model goes on from there and succeeds,
+the run was still sound after that turn, so the failure began later. ``locate_failure`` uses this
+alone and needs no correction: it searches for the turn after which going on no longer succeeds
+although going on from just before it does. It finds a one-off mistake, and not one the model makes
+again each time.
+
 The test is as good as the correction. One that hands over the final answer fixes any turn, so it
 is refused when the caller says what the answer is. Where two mistakes each suffice to fail the
 run, correcting either one alone does not fix it, and neither is confirmed.
@@ -27,15 +33,23 @@ from ..agent.model_replay import FidelityReport, RecordedTurn, action_of, load_r
 from ..foundations.contracts import AgentTurn, StrictModel
 from ..tools.policy import SideEffectClass
 from .cause_claim import _flat, _holds, _strings
-from .replay_repair import ReplayRepairReport, ReplayRunner, assess_replay_repair
+from .replay_repair import (
+    ReplayArm,
+    ReplayRepairReport,
+    ReplayRunner,
+    assess_replay_repair,
+    continue_from,
+)
 from .state_repair import RepairStatus, StateGate
 
+SOUND, SPOILT = 0.8, 0.2
 _TURN: TypeAdapter[AgentTurn] = TypeAdapter(AgentTurn)
 
 
 class BlameVerdict(StrEnum):
     FIXES = "fixes"
     BEGAN_EARLIER = "began-earlier"
+    BEGAN_LATER = "began-later"
     DOES_NOT_FIX = "does-not-fix"
     UNKNOWN = "unknown"
 
@@ -58,6 +72,83 @@ class BlameReport(StrictModel):
     trials: list[BlameTrial] = Field(default_factory=list)
     untested: list[int] = Field(default_factory=list)
     summary: str
+
+
+class TurningPoint(StrictModel):
+    """``began_at`` is the turn after which going on no longer succeeds. ``passed_after`` tells how
+    many replays passed when the record stood up to and including a turn; 0 is a fresh start."""
+
+    run_id: str
+    began_at: int | None = None
+    passed_after: dict[int, ReplayArm] = Field(default_factory=dict)
+    summary: str
+
+
+async def locate_failure(
+    run_root: Path,
+    run_id: str,
+    *,
+    runner: ReplayRunner,
+    live_model: Callable[[], AgentModel],
+    gate: StateGate,
+    fidelity: FidelityReport | None,
+    repeats: int = 5,
+    allow_effects: bool = False,
+    side_effects: Mapping[str, SideEffectClass] | None = None,
+    source_workspace: Path | None = None,
+    workspace_of: Callable[[Path], Path] | None = None,
+    scratch: Path | None = None,
+) -> TurningPoint:
+    """Search a failed run for the turn that spoilt it, by halving, without any correction.
+
+    It takes ``repeats`` replays for a fresh start and for each halving. The other arguments are
+    those of ``assess_replay_repair``. A run that was put right and spoilt again has more than one
+    such turn, and one of them is named.
+    """
+
+    turns = len(load_recorded_run(run_root, run_id))
+    if not turns:
+        raise ValueError(f'No model turn was recorded for run "{run_id}"; record the run first.')
+    passed: dict[int, ReplayArm] = {}
+    sound, spoilt, after = 0, turns, 0
+    while True:
+        arm = await continue_from(
+            run_root,
+            run_id,
+            runner=runner,
+            live_model=live_model,
+            gate=gate,
+            cut=after + 1,
+            fidelity=fidelity,
+            repeats=repeats,
+            allow_effects=allow_effects,
+            side_effects=side_effects,
+            source_workspace=source_workspace,
+            workspace_of=workspace_of,
+            scratch=scratch,
+        )
+        if isinstance(arm, str):
+            return TurningPoint(run_id=run_id, passed_after=passed, summary=arm)
+        passed[after] = arm
+        told = f"Going on after turn {after} passed {arm.passed} of {arm.runs} time(s)"
+        if after == 0:
+            told = f"A fresh start passed {arm.passed} of {arm.runs} time(s)"
+        if arm.diverged or SPOILT < arm.rate < SOUND or (after == 0 and arm.rate < SOUND):
+            told += ", so the turn that spoilt the run cannot be told."
+            return TurningPoint(run_id=run_id, passed_after=passed, summary=told)
+        if arm.rate >= SOUND:
+            sound = after
+        else:
+            spoilt = after
+        if spoilt - sound == 1:
+            break
+        after = (sound + spoilt) // 2
+    return TurningPoint(
+        run_id=run_id,
+        began_at=spoilt,
+        passed_after=passed,
+        summary=f"Going on after turn {sound} succeeds and after turn {spoilt} it no longer does.",
+    )
 
 
 async def assess_blame(
@@ -146,12 +237,20 @@ def _check_correction(
 
 def _judge(run_id: str, turn: int, trials: list[BlameTrial], earlier: list[int]) -> BlameReport:
     tried = {trial.turn: trial.replay.status for trial in trials}
+    recovered = [trial.turn for trial in trials if _sound_after(trial)]
     fixing = [number for number, status in tried.items() if status is RepairStatus.SUFFICIENT]
-    open_turns = sorted(n for n, status in tried.items() if status is RepairStatus.UNKNOWN)
+    open_turns = sorted(
+        number
+        for number, status in tried.items()
+        if status is RepairStatus.UNKNOWN and number not in recovered
+    )
     began_at: int | None = None
     if tried[turn] is RepairStatus.NOT_SUFFICIENT:
         verdict = BlameVerdict.DOES_NOT_FIX
         told = f"Putting turn {turn} right does not make the failure go away."
+    elif turn in recovered:
+        verdict = BlameVerdict.BEGAN_LATER
+        told = f"Going on after turn {turn} as it was succeeds, so the failure began later."
     elif tried[turn] is RepairStatus.UNKNOWN:
         verdict = BlameVerdict.UNKNOWN
         told = f"The replays do not settle turn {turn}: " + " ".join(trials[0].replay.reasons)
@@ -184,6 +283,11 @@ def _judge(run_id: str, turn: int, trials: list[BlameTrial], earlier: list[int])
         untested=untested,
         summary=told,
     )
+
+
+def _sound_after(trial: BlameTrial) -> bool:
+    control = trial.replay.control
+    return control is not None and not control.diverged and control.rate >= SOUND
 
 
 def _listed(turns: list[int]) -> str:

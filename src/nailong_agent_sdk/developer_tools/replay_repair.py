@@ -196,6 +196,109 @@ async def assess_replay_repair(
     it goes on from there in both.
     """
 
+    notes: list[str] = []
+    setup = _prepare(
+        run_root,
+        run_id,
+        runner,
+        live_model,
+        gate,
+        cut,
+        fidelity,
+        repeats,
+        allow_effects,
+        side_effects,
+        source_workspace,
+        workspace_of,
+        stability,
+        redaction,
+        notes,
+    )
+    if isinstance(setup, str):
+        return _report(run_id, cut, RepairStatus.UNKNOWN, [setup], [], False, 0)
+    with tempfile.TemporaryDirectory(dir=scratch, ignore_cleanup_errors=True) as directory:
+        base = Path(directory)
+        control, control_ignored = await _arm(
+            "control", base, repeats, setup, None, answers[0] if answers else None
+        )
+        treated, treated_ignored = await _arm(
+            "treated", base, repeats, setup, intervene, answers[1] if answers else None
+        )
+    return _conclude(
+        run_id,
+        cut,
+        control,
+        treated,
+        success_threshold,
+        max_control_success,
+        notes,
+        setup.calls is not None,
+        control_ignored + treated_ignored,
+    )
+
+
+async def continue_from(
+    run_root: Path,
+    run_id: str,
+    *,
+    runner: ReplayRunner,
+    live_model: Callable[[], AgentModel],
+    gate: StateGate,
+    cut: int,
+    fidelity: FidelityReport | None,
+    repeats: int = 5,
+    allow_effects: bool = False,
+    side_effects: Mapping[str, SideEffectClass] | None = None,
+    source_workspace: Path | None = None,
+    workspace_of: Callable[[Path], Path] | None = None,
+    scratch: Path | None = None,
+) -> ReplayArm | str:
+    """How often the run passes when the turns before ``cut`` stand and a live model takes over.
+
+    The arguments are those of ``assess_replay_repair``. A text says why nothing was replayed.
+    """
+
+    setup = _prepare(
+        run_root,
+        run_id,
+        runner,
+        live_model,
+        gate,
+        cut,
+        fidelity,
+        repeats,
+        allow_effects,
+        side_effects,
+        source_workspace,
+        workspace_of,
+        DEFAULT_STABILITY,
+        NO_REDACTION,
+        [],
+    )
+    if isinstance(setup, str):
+        return setup
+    with tempfile.TemporaryDirectory(dir=scratch, ignore_cleanup_errors=True) as directory:
+        arm, _ = await _arm(f"from turn {cut}", Path(directory), repeats, setup, None, None)
+    return arm
+
+
+def _prepare(
+    run_root: Path,
+    run_id: str,
+    runner: ReplayRunner,
+    live_model: Callable[[], AgentModel],
+    gate: StateGate,
+    cut: int,
+    fidelity: FidelityReport | None,
+    repeats: int,
+    allow_effects: bool,
+    side_effects: Mapping[str, SideEffectClass] | None,
+    source_workspace: Path | None,
+    workspace_of: Callable[[Path], Path] | None,
+    stability: StabilityRules,
+    redaction: RedactionRules,
+    notes: list[str],
+) -> _Setup | str:
     if repeats < 1:
         raise ValueError(f"repeats must be at least 1, got {repeats}.")
     recorded = load_recorded_run(run_root, run_id)
@@ -203,13 +306,12 @@ async def assess_replay_repair(
         raise ValueError(f'No model turn was recorded for run "{run_id}"; record the run first.')
     refusal = _refusal(recorded, cut, fidelity, allow_effects, side_effects)
     if refusal is not None:
-        return _report(run_id, cut, RepairStatus.UNKNOWN, [refusal], [], False, 0)
-    notes: list[str] = []
+        return refusal
     calls = _calls_to_serve(run_root, run_id, recorded, cut, source_workspace, workspace_of, notes)
     call_ids = frozenset(
         str(call["id"]) for item in recorded[: cut - 1] for call in _calls(item) if "id" in call
     )
-    setup = _Setup(
+    return _Setup(
         recorded=recorded,
         cut=cut,
         live_model=live_model,
@@ -227,25 +329,6 @@ async def assess_replay_repair(
             if calls is not None and source_workspace is not None and workspace_of is not None
             else None
         ),
-    )
-    with tempfile.TemporaryDirectory(dir=scratch, ignore_cleanup_errors=True) as directory:
-        base = Path(directory)
-        control, control_ignored = await _arm(
-            "control", base, repeats, setup, None, answers[0] if answers else None
-        )
-        treated, treated_ignored = await _arm(
-            "treated", base, repeats, setup, intervene, answers[1] if answers else None
-        )
-    return _conclude(
-        run_id,
-        cut,
-        control,
-        treated,
-        success_threshold,
-        max_control_success,
-        notes,
-        calls is not None,
-        control_ignored + treated_ignored,
     )
 
 

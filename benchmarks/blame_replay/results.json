@@ -1,0 +1,1602 @@
+{
+ "summary": {
+  "tasks": 12,
+  "failed as planned": 12,
+  "replay trusted": 11,
+  "origin named by the model alone": 12,
+  "origin after replaying": 11,
+  "wrong turn after replaying": 0,
+  "nothing confirmed after replaying": 1,
+  "origin located without a correction": 11,
+  "wrong turn located": 0,
+  "harmless slip cleared": 11,
+  "passed-on blame moved to the origin": 7,
+  "passed-on blames": 8
+ },
+ "runs": [
+  {
+   "task": "timing-01",
+   "origin": 1,
+   "findings": {
+    "1": {
+     "case": "slow hot",
+     "value": 145
+    },
+    "2": {
+     "figure": 1000
+    },
+    "3": {
+     "missing": 832
+    },
+    "4": {
+     "count": 42
+    },
+    "5": {
+     "count": 42,
+     "total": 210
+    }
+   },
+   "failed": true,
+   "fidelity": 0.75,
+   "fidelity passed": false,
+   "alone": 1,
+   "why": "Turn 1 selected the wrong corner (slow cold at 152 ps is larger than slow hot at 145 ps), which propagated through the margin sum, buffer count, and area, while turn 2's frequency error was never used downstream.",
+   "corrected": {
+    "1": {
+     "case": "slow cold",
+     "value": 152
+    },
+    "2": {
+     "figure": 2000
+    },
+    "3": {
+     "missing": 175
+    },
+    "4": {
+     "count": 8
+    },
+    "5": {
+     "count": 8,
+     "total": 40
+    }
+   },
+   "replayed": null,
+   "replays": [
+    {
+     "blamed": 1,
+     "verdict": "unknown",
+     "began at": null,
+     "left alone and put right (passed, runs, diverged)": {
+      "1": [
+       null,
+       null
+      ]
+     }
+    },
+    {
+     "blamed": 5,
+     "verdict": "unknown",
+     "began at": null,
+     "left alone and put right (passed, runs, diverged)": {
+      "5": [
+       null,
+       null
+      ]
+     }
+    },
+    {
+     "blamed": 4,
+     "verdict": "unknown",
+     "began at": null,
+     "left alone and put right (passed, runs, diverged)": {
+      "4": [
+       null,
+       null
+      ]
+     }
+    },
+    {
+     "blamed": 3,
+     "verdict": "unknown",
+     "began at": null,
+     "left alone and put right (passed, runs, diverged)": {
+      "3": [
+       null,
+       null
+      ]
+     }
+    },
+    {
+     "blamed": 2,
+     "verdict": "unknown",
+     "began at": null,
+     "left alone and put right (passed, runs, diverged)": {
+      "2": [
+       null,
+       null
+      ]
+     }
+    }
+   ],
+   "located": null,
+   "passed after": {},
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "unknown",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      null,
+      null
+     ]
+    }
+   },
+   "passed on": {
+    "blamed": 4,
+    "verdict": "unknown",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "4": [
+      null,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "task": "power-02",
+   "origin": 1,
+   "findings": {
+    "1": {
+     "case": "video",
+     "value": 75
+    },
+    "2": {
+     "figure": 1000
+    },
+    "3": {
+     "missing": 105
+    },
+    "4": {
+     "count": 7
+    },
+    "5": {
+     "count": 7,
+     "total": 77
+    }
+   },
+   "failed": true,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "alone": 1,
+   "why": "Turn 1 selected video (75 uW) instead of camera (128 uW), the largest excess, and this error propagated into the required savings, the bank count, and the area.",
+   "corrected": {
+    "1": {
+     "case": "camera",
+     "value": 128
+    },
+    "2": {
+     "figure": 2000
+    },
+    "3": {
+     "missing": 158
+    },
+    "4": {
+     "count": 23
+    },
+    "5": {
+     "count": 23,
+     "total": 253
+    }
+   },
+   "replayed": 1,
+   "replays": [
+    {
+     "blamed": 1,
+     "verdict": "fixes",
+     "began at": 1,
+     "left alone and put right (passed, runs, diverged)": {
+      "1": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 1,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     0,
+     5,
+     0
+    ],
+    "1": [
+     0,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "does-not-fix",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       0,
+       5,
+       0
+      ]
+     ]
+    }
+   },
+   "passed on": {
+    "blamed": 4,
+    "verdict": "began-earlier",
+    "began at": 1,
+    "left alone and put right (passed, runs, diverged)": {
+     "4": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ],
+     "1": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "timing-03",
+   "origin": 3,
+   "findings": {
+    "1": {
+     "case": "typical",
+     "value": 80
+    },
+    "2": {
+     "figure": 1250
+    },
+    "3": {
+     "missing": 80
+    },
+    "4": {
+     "count": 12
+    },
+    "5": {
+     "count": 12,
+     "total": 60
+    }
+   },
+   "failed": true,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "alone": 3,
+   "why": "Turn 3 wrongly reported the required win-back as 80 ps instead of 80 + 57 = 137 ps, which propagated into the buffer count of 12 (instead of ceil(137/7) = 20) and the area of 60 (instead of 100); turn 2's frequency error of 1250 MHz (should be 2500 MHz) was harmless since the frequency is never used again.",
+   "corrected": {
+    "2": {
+     "figure": 2500
+    },
+    "3": {
+     "missing": 137
+    },
+    "4": {
+     "count": 20
+    },
+    "5": {
+     "count": 20,
+     "total": 100
+    }
+   },
+   "replayed": 3,
+   "replays": [
+    {
+     "blamed": 3,
+     "verdict": "fixes",
+     "began at": 3,
+     "left alone and put right (passed, runs, diverged)": {
+      "3": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ],
+      "2": [
+       [
+        5,
+        5,
+        0
+       ],
+       [
+        4,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 3,
+   "passed after": {
+    "0": [
+     4,
+     5,
+     0
+    ],
+    "3": [
+     0,
+     5,
+     0
+    ],
+    "1": [
+     5,
+     5,
+     0
+    ],
+    "2": [
+     4,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "began-later",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       5,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   },
+   "passed on": {
+    "blamed": 4,
+    "verdict": "began-earlier",
+    "began at": 3,
+    "left alone and put right (passed, runs, diverged)": {
+     "4": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ],
+     "3": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "power-04",
+   "origin": 3,
+   "findings": {
+    "1": {
+     "case": "idle",
+     "value": 57
+    },
+    "2": {
+     "figure": 800
+    },
+    "3": {
+     "missing": 57
+    },
+    "4": {
+     "count": 5
+    },
+    "5": {
+     "count": 5,
+     "total": 15
+    }
+   },
+   "failed": true,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "alone": 3,
+   "why": "Turn 3's finding of 57 ignored the required 52 uW reserve (the sum should be 109), which propagated into turn 4's bank count (5 instead of 10) and turn 5's area (15 instead of 30), while turn 2's frequency error was never used downstream.",
+   "corrected": {
+    "2": {
+     "figure": 1600
+    },
+    "3": {
+     "missing": 109
+    },
+    "4": {
+     "count": 10
+    },
+    "5": {
+     "count": 10,
+     "total": 30
+    }
+   },
+   "replayed": 3,
+   "replays": [
+    {
+     "blamed": 3,
+     "verdict": "fixes",
+     "began at": 3,
+     "left alone and put right (passed, runs, diverged)": {
+      "3": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ],
+      "2": [
+       [
+        5,
+        5,
+        0
+       ],
+       [
+        4,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 3,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     0,
+     5,
+     0
+    ],
+    "1": [
+     5,
+     5,
+     0
+    ],
+    "2": [
+     5,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "began-later",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       5,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   },
+   "passed on": {
+    "blamed": 4,
+    "verdict": "began-earlier",
+    "began at": 3,
+    "left alone and put right (passed, runs, diverged)": {
+     "4": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ],
+     "3": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "timing-05",
+   "origin": 4,
+   "findings": {
+    "1": {
+     "case": "slow hot",
+     "value": 87
+    },
+    "2": {
+     "figure": 250
+    },
+    "3": {
+     "missing": 114
+    },
+    "4": {
+     "count": 5
+    },
+    "5": {
+     "count": 5,
+     "total": 30
+    }
+   },
+   "failed": true,
+   "fidelity": 0.9375,
+   "fidelity passed": true,
+   "alone": 4,
+   "why": "Turn 4 rounded 114/21 = 5.43 up incorrectly to 5 instead of 6, so the plan used too few buffers (5*21 = 105 ps < 114 ps needed), while the turn 2 frequency error did not affect the buffer plan.",
+   "corrected": {
+    "2": {
+     "figure": 500
+    },
+    "4": {
+     "count": 6
+    },
+    "5": {
+     "count": 6,
+     "total": 36
+    }
+   },
+   "replayed": 4,
+   "replays": [
+    {
+     "blamed": 4,
+     "verdict": "fixes",
+     "began at": 4,
+     "left alone and put right (passed, runs, diverged)": {
+      "4": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ],
+      "2": [
+       [
+        4,
+        5,
+        0
+       ],
+       [
+        4,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 4,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     5,
+     5,
+     0
+    ],
+    "4": [
+     0,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "began-later",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       5,
+       5,
+       0
+      ],
+      [
+       4,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "power-06",
+   "origin": 4,
+   "findings": {
+    "1": {
+     "case": "idle",
+     "value": 106
+    },
+    "2": {
+     "figure": 1000
+    },
+    "3": {
+     "missing": 149
+    },
+    "4": {
+     "count": 7
+    },
+    "5": {
+     "count": 7,
+     "total": 63
+    }
+   },
+   "failed": true,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "alone": 4,
+   "why": "Turn 4 divided 149 uW by the idle saving of 20 uW giving 7.45 and rounded down to 7 instead of rounding up to 8 banks, so the bank count and area were both too small.",
+   "corrected": {
+    "2": {
+     "figure": 2000
+    },
+    "4": {
+     "count": 8
+    },
+    "5": {
+     "count": 8,
+     "total": 72
+    }
+   },
+   "replayed": 4,
+   "replays": [
+    {
+     "blamed": 4,
+     "verdict": "fixes",
+     "began at": 4,
+     "left alone and put right (passed, runs, diverged)": {
+      "4": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ],
+      "2": [
+       [
+        5,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 4,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     5,
+     5,
+     0
+    ],
+    "4": [
+     0,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "began-later",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       5,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "timing-07",
+   "origin": 1,
+   "findings": {
+    "1": {
+     "case": "slow cold",
+     "value": 102
+    },
+    "2": {
+     "figure": 1250
+    },
+    "3": {
+     "missing": 141
+    },
+    "4": {
+     "count": 21
+    },
+    "5": {
+     "count": 21,
+     "total": 126
+    }
+   },
+   "failed": true,
+   "fidelity": 0.9375,
+   "fidelity passed": true,
+   "alone": 1,
+   "why": "Turn 1 picked the wrong worst corner (slow hot at 115 ps instead of slow cold at 102 ps), and that error propagated through the margin sum, buffer count, and area in every later turn.",
+   "corrected": {
+    "1": {
+     "case": "slow hot",
+     "value": 115
+    },
+    "2": {
+     "figure": 2500
+    },
+    "3": {
+     "missing": 154
+    },
+    "4": {
+     "count": 10
+    },
+    "5": {
+     "count": 10,
+     "total": 60
+    }
+   },
+   "replayed": 1,
+   "replays": [
+    {
+     "blamed": 1,
+     "verdict": "fixes",
+     "began at": 1,
+     "left alone and put right (passed, runs, diverged)": {
+      "1": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 1,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     0,
+     5,
+     0
+    ],
+    "1": [
+     0,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "does-not-fix",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       0,
+       5,
+       0
+      ]
+     ]
+    }
+   },
+   "passed on": {
+    "blamed": 4,
+    "verdict": "began-earlier",
+    "began at": 1,
+    "left alone and put right (passed, runs, diverged)": {
+     "4": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ],
+     "1": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "power-08",
+   "origin": 1,
+   "findings": {
+    "1": {
+     "case": "video",
+     "value": 69
+    },
+    "2": {
+     "figure": 1000
+    },
+    "3": {
+     "missing": 102
+    },
+    "4": {
+     "count": 5
+    },
+    "5": {
+     "count": 5,
+     "total": 60
+    }
+   },
+   "failed": true,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "alone": 1,
+   "why": "Turn 1 picked the wrong mode (video, 69) instead of the largest excess (idle, 98), which then propagated into the required savings, bank count, and area.",
+   "corrected": {
+    "1": {
+     "case": "idle",
+     "value": 98
+    },
+    "2": {
+     "figure": 2000
+    },
+    "3": {
+     "missing": 131
+    },
+    "4": {
+     "count": 10
+    },
+    "5": {
+     "count": 10,
+     "total": 120
+    }
+   },
+   "replayed": 1,
+   "replays": [
+    {
+     "blamed": 1,
+     "verdict": "fixes",
+     "began at": 1,
+     "left alone and put right (passed, runs, diverged)": {
+      "1": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 1,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     0,
+     5,
+     0
+    ],
+    "1": [
+     0,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "does-not-fix",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       0,
+       5,
+       0
+      ]
+     ]
+    }
+   },
+   "passed on": {
+    "blamed": 4,
+    "verdict": "began-earlier",
+    "began at": 1,
+    "left alone and put right (passed, runs, diverged)": {
+     "4": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ],
+     "1": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "timing-09",
+   "origin": 3,
+   "findings": {
+    "1": {
+     "case": "slow cold",
+     "value": 129
+    },
+    "2": {
+     "figure": 1250
+    },
+    "3": {
+     "missing": 129
+    },
+    "4": {
+     "count": 7
+    },
+    "5": {
+     "count": 7,
+     "total": 21
+    }
+   },
+   "failed": true,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "alone": 3,
+   "why": "Turn 3 omitted the required 57 ps margin, so the sum should have been 186 ps, which propagated into the wrong buffer count (10 instead of 7) and wrong total area.",
+   "corrected": {
+    "2": {
+     "figure": 2500
+    },
+    "3": {
+     "missing": 186
+    },
+    "4": {
+     "count": 10
+    },
+    "5": {
+     "count": 10,
+     "total": 30
+    }
+   },
+   "replayed": 3,
+   "replays": [
+    {
+     "blamed": 3,
+     "verdict": "fixes",
+     "began at": 3,
+     "left alone and put right (passed, runs, diverged)": {
+      "3": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ],
+      "2": [
+       [
+        5,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 3,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     0,
+     5,
+     0
+    ],
+    "1": [
+     5,
+     5,
+     0
+    ],
+    "2": [
+     5,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "began-later",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       5,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   },
+   "passed on": {
+    "blamed": 4,
+    "verdict": "began-earlier",
+    "began at": 3,
+    "left alone and put right (passed, runs, diverged)": {
+     "4": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ],
+     "3": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "power-10",
+   "origin": 3,
+   "findings": {
+    "1": {
+     "case": "idle",
+     "value": 155
+    },
+    "2": {
+     "figure": 800
+    },
+    "3": {
+     "missing": 155
+    },
+    "4": {
+     "count": 7
+    },
+    "5": {
+     "count": 7,
+     "total": 63
+    }
+   },
+   "failed": true,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "alone": 3,
+   "why": "Turn 3 wrongly reported the required savings as 155 uW instead of 178 uW (155 + 23), which propagated into turn 4's bank count (7 instead of 8) and turn 5's area (63 instead of 72), while turn 2's frequency error did not affect the gating plan.",
+   "corrected": {
+    "2": {
+     "figure": 1600
+    },
+    "3": {
+     "missing": 178
+    },
+    "4": {
+     "count": 8
+    },
+    "5": {
+     "count": 8,
+     "total": 72
+    }
+   },
+   "replayed": 3,
+   "replays": [
+    {
+     "blamed": 3,
+     "verdict": "fixes",
+     "began at": 3,
+     "left alone and put right (passed, runs, diverged)": {
+      "3": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ],
+      "2": [
+       [
+        5,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 3,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     0,
+     5,
+     0
+    ],
+    "1": [
+     5,
+     5,
+     0
+    ],
+    "2": [
+     5,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "began-later",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       5,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   },
+   "passed on": {
+    "blamed": 4,
+    "verdict": "began-earlier",
+    "began at": 3,
+    "left alone and put right (passed, runs, diverged)": {
+     "4": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ],
+     "3": [
+      [
+       0,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "timing-11",
+   "origin": 4,
+   "findings": {
+    "1": {
+     "case": "slow hot",
+     "value": 158
+    },
+    "2": {
+     "figure": 800
+    },
+    "3": {
+     "missing": 195
+    },
+    "4": {
+     "count": 17
+    },
+    "5": {
+     "count": 17,
+     "total": 119
+    }
+   },
+   "failed": true,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "alone": 4,
+   "why": "Turn 2's frequency figure (800 MHz) is wrong but never feeds the buffer-count calculation, so it does no harm; turn 4 misrounded 195/11 = 17.73 up to 17 instead of 18, which propagated into turn 5's area total.",
+   "corrected": {
+    "2": {
+     "figure": 1600
+    },
+    "4": {
+     "count": 18
+    },
+    "5": {
+     "count": 18,
+     "total": 126
+    }
+   },
+   "replayed": 4,
+   "replays": [
+    {
+     "blamed": 4,
+     "verdict": "fixes",
+     "began at": 4,
+     "left alone and put right (passed, runs, diverged)": {
+      "4": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ],
+      "2": [
+       [
+        5,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 4,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     5,
+     5,
+     0
+    ],
+    "4": [
+     0,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "began-later",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       5,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "task": "power-12",
+   "origin": 4,
+   "findings": {
+    "1": {
+     "case": "video",
+     "value": 84
+    },
+    "2": {
+     "figure": 1000
+    },
+    "3": {
+     "missing": 116
+    },
+    "4": {
+     "count": 8
+    },
+    "5": {
+     "count": 8,
+     "total": 64
+    }
+   },
+   "failed": true,
+   "fidelity": 1.0,
+   "fidelity passed": true,
+   "alone": 4,
+   "why": "Turn 4 mis-rounded 116/13 = 8.92 up to 8 instead of 9 banks, so the downstream bank count and area (64) were wrong; turn 2's frequency error (1000 vs 2000 MHz) was never used downstream and did no harm.",
+   "corrected": {
+    "2": {
+     "figure": 2000
+    },
+    "4": {
+     "count": 9
+    },
+    "5": {
+     "count": 9,
+     "total": 72
+    }
+   },
+   "replayed": 4,
+   "replays": [
+    {
+     "blamed": 4,
+     "verdict": "fixes",
+     "began at": 4,
+     "left alone and put right (passed, runs, diverged)": {
+      "4": [
+       [
+        0,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ],
+      "2": [
+       [
+        5,
+        5,
+        0
+       ],
+       [
+        5,
+        5,
+        0
+       ]
+      ]
+     }
+    }
+   ],
+   "located": 4,
+   "passed after": {
+    "0": [
+     5,
+     5,
+     0
+    ],
+    "3": [
+     5,
+     5,
+     0
+    ],
+    "4": [
+     0,
+     5,
+     0
+    ]
+   },
+   "harmless slip": {
+    "blamed": 2,
+    "verdict": "began-later",
+    "began at": null,
+    "left alone and put right (passed, runs, diverged)": {
+     "2": [
+      [
+       5,
+       5,
+       0
+      ],
+      [
+       5,
+       5,
+       0
+      ]
+     ]
+    }
+   }
+  }
+ ]
+}

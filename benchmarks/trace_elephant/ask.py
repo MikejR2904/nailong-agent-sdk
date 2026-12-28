@@ -36,6 +36,7 @@ class Asker:
     most_tokens: int = 9_000
     worst_call: float = WORST_CALL
     most_price: tuple[float, float] | None = None
+    temperature: float = 0.0
     waiting: int = 0
     spent: float = 0.0
     kept: dict[str, str] = field(default_factory=dict)
@@ -49,13 +50,17 @@ class Asker:
                 if entry["answer"]:
                     self.kept[entry["key"]] = entry["answer"]
 
-    def key(self, question: str) -> str:
-        return hashlib.sha256(f"{self.model}|{self.effort}|{question}".encode()).hexdigest()
+    def key(self, question: str, draw: int = 0) -> str:
+        again = f"|draw {draw}" if draw else ""
+        return hashlib.sha256(f"{self.model}|{self.effort}|{question}{again}".encode()).hexdigest()
 
-    def ask(self, question: str) -> str:
-        """The answer, or an empty text when the service gave none."""
+    def ask(self, question: str, draw: int = 0) -> str:
+        """The answer, or an empty text when the service gave none.
 
-        key = self.key(question)
+        A new ``draw`` asks the same question afresh, which says something only above temperature 0.
+        """
+
+        key = self.key(question, draw)
         with self.lock:
             if key in self.kept:
                 return self.kept[key]
@@ -93,10 +98,11 @@ class Asker:
             "messages": [{"role": "user", "content": question}],
             "reasoning": {"effort": self.effort, "exclude": True},
             "max_tokens": self.most_tokens,
-            "temperature": 0,
-            "seed": 1,
+            "temperature": self.temperature,
             "usage": {"include": True},
         }
+        if self.temperature == 0:
+            body["seed"] = 1
         if self.most_price:
             prompt, completion = self.most_price
             body["provider"] = {
