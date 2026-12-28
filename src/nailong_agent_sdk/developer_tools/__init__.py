@@ -51,6 +51,7 @@ from .attribute_root_cause import (
     attribute_root_cause,
     text_checks,
 )
+from .blame_replay import BlameReport, BlameTrial, BlameVerdict, assess_blame
 from .catalog import (
     PublicApiCatalog,
     PublicApiSymbol,
@@ -228,6 +229,9 @@ __all__ = [
     "ApprovedAssumption",
     "ArtifactTrace",
     "AuthorizationRef",
+    "BlameReport",
+    "BlameTrial",
+    "BlameVerdict",
     "BlockedAttribution",
     "CauseBasis",
     "CauseClaim",
@@ -307,6 +311,7 @@ __all__ = [
     "VersionVerdict",
     "assess_replay_repair",
     "assess_state_repairs",
+    "assess_blame",
     "attribute_defect",
     "attribute_failure",
     "attribute_graph",

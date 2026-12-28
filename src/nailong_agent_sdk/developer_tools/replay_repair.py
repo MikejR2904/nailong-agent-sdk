@@ -22,7 +22,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from ..agent.model import AgentModel
+from ..agent.model import AgentModel, ModelContext, ModelTurnResponse
 from ..agent.model_recording import DEFAULT_STABILITY, NO_REDACTION, RedactionRules, StabilityRules
 from ..agent.model_replay import (
     CutPointModel,
@@ -33,7 +33,7 @@ from ..agent.model_replay import (
     served_calls_before,
 )
 from ..agent.verification import VerificationDecision, VerificationStatus
-from ..foundations.contracts import StrictModel
+from ..foundations.contracts import AgentTurn, StrictModel
 from ..foundations.proportions import newcombe_difference, wilson_interval
 from ..tools.artifacts import ArtifactStore
 from ..tools.policy import SideEffectClass
@@ -46,6 +46,7 @@ _EFFECTFUL = frozenset({SideEffectClass.PROCESS, SideEffectClass.DESTRUCTIVE})
 
 type ReplayRunner = Callable[[AgentModel, Path], Awaitable[Path]]
 type Intervention = Callable[[Path], None]
+type Answer = AgentTurn | ModelTurnResponse
 
 
 class ReplayArm(StrictModel):
@@ -165,7 +166,7 @@ async def assess_replay_repair(
     runner: ReplayRunner,
     live_model: Callable[[], AgentModel],
     gate: StateGate,
-    intervene: Intervention,
+    intervene: Intervention | None,
     cut: int,
     fidelity: FidelityReport | None,
     repeats: int = 5,
@@ -178,6 +179,7 @@ async def assess_replay_repair(
     stability: StabilityRules = DEFAULT_STABILITY,
     redaction: RedactionRules = NO_REDACTION,
     scratch: Path | None = None,
+    answers: tuple[Answer, Answer] | None = None,
 ) -> ReplayRepairReport:
     """Run the record with and without ``intervene`` at ``cut`` and compare how often each passes.
 
@@ -189,7 +191,9 @@ async def assess_replay_repair(
     tools run again and a tool that reads the outside world can make the replay diverge.
     ``fidelity`` must show the live model reproduces the recorded actions; without it nothing is
     concluded. A record that made process or destructive calls before the cut is not replayed
-    unless ``allow_effects`` says the runner's sandbox makes that safe.
+    unless ``allow_effects`` says the runner's sandbox makes that safe. ``answers`` are what turn
+    ``cut`` answers in the unchanged and in the changed replay, in place of asking the live model;
+    it goes on from there in both.
     """
 
     if repeats < 1:
@@ -226,8 +230,12 @@ async def assess_replay_repair(
     )
     with tempfile.TemporaryDirectory(dir=scratch, ignore_cleanup_errors=True) as directory:
         base = Path(directory)
-        control, control_ignored = await _arm("control", base, repeats, setup, None)
-        treated, treated_ignored = await _arm("treated", base, repeats, setup, intervene)
+        control, control_ignored = await _arm(
+            "control", base, repeats, setup, None, answers[0] if answers else None
+        )
+        treated, treated_ignored = await _arm(
+            "treated", base, repeats, setup, intervene, answers[1] if answers else None
+        )
     return _conclude(
         run_id,
         cut,
@@ -239,6 +247,18 @@ async def assess_replay_repair(
         calls is not None,
         control_ignored + treated_ignored,
     )
+
+
+class _AnswersFirst:
+    """Gives one fixed answer, then leaves every later turn to the live model."""
+
+    def __init__(self, answer: Answer, live: AgentModel) -> None:
+        self._answer: Answer | None = answer
+        self._live = live
+
+    async def next_turn(self, context: ModelContext) -> Answer:
+        answer, self._answer = self._answer, None
+        return answer if answer is not None else await self._live.next_turn(context)
 
 
 @dataclass(frozen=True)
@@ -316,7 +336,12 @@ def _calls(item: RecordedTurn) -> list[dict[str, object]]:
 
 
 async def _arm(
-    label: str, base: Path, repeats: int, setup: _Setup, intervene: Intervention | None
+    label: str,
+    base: Path,
+    repeats: int,
+    setup: _Setup,
+    intervene: Intervention | None,
+    answer: Answer | None,
 ) -> tuple[ReplayArm, int]:
     passed = failed = undecided = diverged = ignored = 0
     for index in range(repeats):
@@ -324,7 +349,7 @@ async def _arm(
         root.mkdir(parents=True)
         model = CutPointModel(
             setup.recorded,
-            setup.live_model(),
+            setup.live_model() if answer is None else _AnswersFirst(answer, setup.live_model()),
             setup.cut,
             on_cut=_at_cut(root, setup.materialize, intervene),
             calls=setup.calls,
