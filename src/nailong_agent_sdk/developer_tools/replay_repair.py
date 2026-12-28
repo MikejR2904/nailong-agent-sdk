@@ -252,10 +252,12 @@ async def continue_from(
     source_workspace: Path | None = None,
     workspace_of: Callable[[Path], Path] | None = None,
     scratch: Path | None = None,
+    answer: Answer | None = None,
 ) -> ReplayArm | str:
     """How often the run passes when the turns before ``cut`` stand and a live model takes over.
 
-    The arguments are those of ``assess_replay_repair``. A text says why nothing was replayed.
+    ``answer`` is what turn ``cut`` answers in place of asking the live model. The other arguments
+    are those of ``assess_replay_repair``. A text says why nothing was replayed.
     """
 
     setup = _prepare(
@@ -278,7 +280,7 @@ async def continue_from(
     if isinstance(setup, str):
         return setup
     with tempfile.TemporaryDirectory(dir=scratch, ignore_cleanup_errors=True) as directory:
-        arm, _ = await _arm(f"from turn {cut}", Path(directory), repeats, setup, None, None)
+        arm, _ = await _arm(f"from turn {cut}", Path(directory), repeats, setup, None, answer)
     return arm
 
 

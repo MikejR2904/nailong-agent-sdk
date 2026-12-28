@@ -109,3 +109,55 @@ were compared, so 7 count and 3 were left out for money alone. All work together
   9,000.
 - The search was changed once after the runs were collected and before any was compared: a turn is named only when a replay
   from before it succeeded and one from after it did not.
+
+# Reading and replaying together
+
+`together.py`, `prove_blame` in the SDK. The reader with long thought names the turn and writes what it should have found.
+The run is replayed from that turn in pairs, with the turn put right and with it left as it was. The blame is proven when
+success is clearly more likely with it put right (Fisher's exact test, at most a 2% chance, looked at after 4, 8 and 12
+pairs) and rejected when it changes nothing. A rejected blame goes back to the reader, at most twice.
+
+## Written down before the run, 28 December 2026
+
+- All 10 failed runs of seed 7, 7 of which were already used to compare the methods. This is a second look at those 7, not a
+  new sample. New spending stops at 0.25 dollars.
+- Counted: the right turn by the reader alone (its first answer) and by both together; how many causes are proven, and how
+  many of those are right.
+- In every run one wrong turn, drawn by chance before or after the origin, is also blamed on purpose. The reader does that
+  step again. Counted: how many of these are proven, which would be a mistake.
+- The reader alone named 7 of 7 before, so both together can hardly name more. What replaying can add is proof.
+
+## Added after the first result, and written down before it was run
+
+In all ten runs the wrong blame was rejected without a replay, because the reader did the step again and found nothing to
+correct. That is a weak test, so two harder blames are made in each run, inside the same limit:
+
+- a later turn (15) with a wrong correction. The replays should reject it.
+- the turn that sizes the buffers for the spoilt path, given the figure it would have had without the mistake. It could not
+  have known this from what it was shown. We expect the replays to be fooled, because the figure does save the run.
+- A guard is tried against the second: the reader does only that step again, seeing just what the turn was shown. A correction
+  it does not arrive at is one the turn could not have known.
+
+## Result, 28 December 2026
+
+`together_results.json`. New spending: 0.175 dollars.
+
+| Over 10 failures | reader alone | reader and replay |
+| --- | --- | --- |
+| Names the right turn | 10 | 10 |
+| Causes proven by experiment | none, it cannot | **10, all right** |
+| Dollars per failure | 0.002 | 0.016 |
+
+| Wrong blames | falsely proven, without the guard | with the guard |
+| --- | --- | --- |
+| A wrong turn, redone by the reader | 0 of 10 | not needed |
+| A later turn, corrected wrongly | 0 of 10 | not needed |
+| A turn that passed the mistake on, told the right figure | **8 of 10** | 0 of 10 |
+
+- Together they do not find more than the reader alone, which made no mistake here. They add proof. With the correction in
+  hand the replays also settle the mistakes the model makes again and again, where the search alone found 4 of 7.
+- The second kind of wrong blame fools the replays, as expected. The guard stops all of them. With one redo it also refused 4
+  of the 10 true causes, because the model often slips on the long sum. With three redos, any of which may agree, it refuses
+  1 of 10. So with the guard 9 causes are proven, 1 is left open and none is wrong.
+- The guard's number of redos was chosen on these same runs. Ten runs are few: 10 of 10 is compatible with a true rate of
+  about 72%. The tasks suit a reader, and seven of the runs had been used before.

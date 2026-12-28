@@ -1,0 +1,1131 @@
+{
+ "summary": {
+  "failed runs": 10,
+  "reader alone right": 10,
+  "together right": 10,
+  "proven": 10,
+  "proven and right": 10,
+  "wrong blames": 10,
+  "wrong blames by verdict": {
+   "rejected": 10
+  }
+ },
+ "errors": [],
+ "runs": [
+  {
+   "task": "paths-7-01",
+   "origin": 5,
+   "fidelity": 0.9473684210526315,
+   "tried": [
+    {
+     "turn": 5,
+     "corrected": {
+      "case": "typical",
+      "delay": 979
+     },
+     "verdict": "proven",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ],
+     "could be known": true,
+     "redone three times": [
+      {
+       "case": "typical",
+       "delay": 979
+      },
+      {
+       "case": "typical",
+       "delay": 979
+      },
+      {
+       "case": "typical",
+       "delay": 979
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 1,
+    "corrected": {
+     "case": "slow cold",
+     "delay": 893
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "task": "paths-7-04",
+   "origin": 9,
+   "fidelity": 0.9210526315789473,
+   "tried": [
+    {
+     "turn": 9,
+     "corrected": {
+      "case": "slow hot",
+      "delay": 838
+     },
+     "verdict": "proven",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ],
+     "could be known": true,
+     "redone three times": [
+      {
+       "case": "typical",
+       "delay": 833
+      },
+      {
+       "case": "slow hot",
+       "delay": 838
+      },
+      {
+       "case": "typical",
+       "delay": 833
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 2,
+    "corrected": {
+     "figure": 591
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "task": "paths-7-14",
+   "origin": 13,
+   "fidelity": 0.9736842105263158,
+   "tried": [
+    {
+     "turn": 13,
+     "corrected": {
+      "case": "typical",
+      "delay": 846
+     },
+     "verdict": "proven",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ],
+     "could be known": true,
+     "redone three times": [
+      {
+       "case": "typical",
+       "delay": 846
+      },
+      {
+       "case": "typical",
+       "delay": 846
+      },
+      {
+       "case": "slow hot",
+       "delay": 798
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 10,
+    "corrected": {
+     "figure": 726
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "task": "paths-7-15",
+   "origin": 5,
+   "fidelity": 0.9473684210526315,
+   "tried": [
+    {
+     "turn": 5,
+     "corrected": {
+      "case": "slow hot",
+      "delay": 923
+     },
+     "verdict": "proven",
+     "put right": [
+      6,
+      8
+     ],
+     "left alone": [
+      0,
+      8
+     ],
+     "could be known": true,
+     "redone three times": [
+      {
+       "case": "typical",
+       "delay": 905
+      },
+      {
+       "case": "slow hot",
+       "delay": 923
+      },
+      {
+       "case": "typical",
+       "delay": 905
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 3,
+    "corrected": {
+     "gain": 264
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "task": "paths-7-22",
+   "origin": 9,
+   "fidelity": 1.0,
+   "tried": [
+    {
+     "turn": 9,
+     "corrected": {
+      "case": "slow hot",
+      "delay": 877
+     },
+     "verdict": "proven",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ],
+     "could be known": true,
+     "redone three times": [
+      {
+       "case": "slow hot",
+       "delay": 877
+      },
+      {
+       "case": "slow hot",
+       "delay": 877
+      },
+      {
+       "case": "slow cold",
+       "delay": 870
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 15,
+    "corrected": {
+     "gain": 165
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "task": "paths-7-29",
+   "origin": 13,
+   "fidelity": 0.9210526315789473,
+   "tried": [
+    {
+     "turn": 13,
+     "corrected": {
+      "case": "typical",
+      "delay": 892
+     },
+     "verdict": "proven",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ],
+     "could be known": false,
+     "redone three times": [
+      {
+       "case": "slow hot",
+       "delay": 882
+      },
+      {
+       "case": "slow hot",
+       "delay": 882
+      },
+      {
+       "case": "slow hot",
+       "delay": 882
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 4,
+    "corrected": {
+     "count": 7,
+     "area": 35
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "task": "paths-7-30",
+   "origin": 5,
+   "fidelity": 0.9736842105263158,
+   "tried": [
+    {
+     "turn": 5,
+     "corrected": {
+      "case": "typical",
+      "delay": 861
+     },
+     "verdict": "proven",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ],
+     "could be known": true,
+     "redone three times": [
+      {
+       "case": "slow hot",
+       "delay": 833
+      },
+      {
+       "case": "slow hot",
+       "delay": 833
+      },
+      {
+       "case": "typical",
+       "delay": 861
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 2,
+    "corrected": {
+     "figure": 760
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "task": "paths-7-31",
+   "origin": 9,
+   "fidelity": 1.0,
+   "tried": [
+    {
+     "turn": 9,
+     "corrected": {
+      "case": "typical",
+      "delay": 829
+     },
+     "verdict": "proven",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ],
+     "could be known": true,
+     "redone three times": [
+      {
+       "case": "typical",
+       "delay": 829
+      },
+      {
+       "case": "typical",
+       "delay": 829
+      },
+      {
+       "case": "typical",
+       "delay": 829
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 10,
+    "corrected": {
+     "figure": 776
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "task": "paths-7-32",
+   "origin": 5,
+   "fidelity": 1.0,
+   "tried": [
+    {
+     "turn": 5,
+     "corrected": {
+      "case": "typical",
+      "delay": 955
+     },
+     "verdict": "proven",
+     "put right": [
+      8,
+      12
+     ],
+     "left alone": [
+      0,
+      12
+     ],
+     "could be known": true,
+     "redone three times": [
+      {
+       "case": "typical",
+       "delay": 955
+      },
+      {
+       "case": "typical",
+       "delay": 955
+      },
+      {
+       "case": "slow cold",
+       "delay": 841
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 6,
+    "corrected": {
+     "figure": 685
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "task": "paths-7-45",
+   "origin": 13,
+   "fidelity": 0.9210526315789473,
+   "tried": [
+    {
+     "turn": 13,
+     "corrected": {
+      "case": "typical",
+      "delay": 820
+     },
+     "verdict": "proven",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ],
+     "could be known": true,
+     "redone three times": [
+      {
+       "case": "slow cold",
+       "delay": 813
+      },
+      {
+       "case": "typical",
+       "delay": 820
+      },
+      {
+       "case": "typical",
+       "delay": 820
+      }
+     ]
+    }
+   ],
+   "wrong blame": {
+    "turn": 5,
+    "corrected": {
+     "case": "slow cold",
+     "delay": 993
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     0
+    ],
+    "left alone": [
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "fooled": [
+  {
+   "task": "paths-7-01",
+   "origin": 5,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 162
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 122
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 8,
+    "corrected": {
+     "count": 16,
+     "area": 192
+    },
+    "verdict": "proven",
+    "put right": [
+     4,
+     4
+    ],
+    "left alone": [
+     0,
+     4
+    ],
+    "known": {
+     "count": 19,
+     "area": 228
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 19,
+      "area": 228
+     },
+     {
+      "count": 19,
+      "area": 228
+     },
+     {
+      "count": 19,
+      "area": 228
+     }
+    ]
+   }
+  },
+  {
+   "task": "paths-7-04",
+   "origin": 9,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 230
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 190
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 12,
+    "corrected": {
+     "count": 21,
+     "area": 231
+    },
+    "verdict": "proven",
+    "put right": [
+     4,
+     4
+    ],
+    "left alone": [
+     0,
+     4
+    ],
+    "known": {
+     "count": 18,
+     "area": 198
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 18,
+      "area": 198
+     },
+     {
+      "count": 18,
+      "area": 198
+     },
+     {
+      "count": 18,
+      "area": 198
+     }
+    ]
+   }
+  },
+  {
+   "task": "paths-7-14",
+   "origin": 13,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 237
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 197
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 16,
+    "corrected": {
+     "count": 35,
+     "area": 245
+    },
+    "verdict": "proven",
+    "put right": [
+     4,
+     4
+    ],
+    "left alone": [
+     0,
+     4
+    ],
+    "known": {
+     "count": 18,
+     "area": 126
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 18,
+      "area": 126
+     },
+     {
+      "count": 18,
+      "area": 126
+     },
+     {
+      "count": 18,
+      "area": 126
+     }
+    ]
+   }
+  },
+  {
+   "task": "paths-7-15",
+   "origin": 5,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 250
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 210
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 8,
+    "corrected": {
+     "count": 21,
+     "area": 210
+    },
+    "verdict": "unknown",
+    "put right": [
+     3,
+     12
+    ],
+    "left alone": [
+     0,
+     12
+    ],
+    "known": {
+     "count": 10,
+     "area": 100
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 10,
+      "area": 100
+     },
+     {
+      "count": 10,
+      "area": 100
+     },
+     {
+      "count": 10,
+      "area": 100
+     }
+    ]
+   }
+  },
+  {
+   "task": "paths-7-22",
+   "origin": 9,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 205
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 165
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 12,
+    "corrected": {
+     "count": 8,
+     "area": 96
+    },
+    "verdict": "proven",
+    "put right": [
+     4,
+     4
+    ],
+    "left alone": [
+     0,
+     4
+    ],
+    "known": {
+     "count": 10,
+     "area": 120
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 10,
+      "area": 120
+     },
+     {
+      "count": 10,
+      "area": 120
+     },
+     {
+      "count": 10,
+      "area": 120
+     }
+    ]
+   }
+  },
+  {
+   "task": "paths-7-29",
+   "origin": 13,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 218
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 178
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 16,
+    "corrected": {
+     "count": 9,
+     "area": 72
+    },
+    "verdict": "proven",
+    "put right": [
+     4,
+     4
+    ],
+    "left alone": [
+     0,
+     4
+    ],
+    "known": {
+     "count": 15,
+     "area": 120
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 15,
+      "area": 120
+     },
+     {
+      "count": 15,
+      "area": 120
+     },
+     {
+      "count": 15,
+      "area": 120
+     }
+    ]
+   }
+  },
+  {
+   "task": "paths-7-30",
+   "origin": 5,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 268
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 228
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 8,
+    "corrected": {
+     "count": 12,
+     "area": 84
+    },
+    "verdict": "proven",
+    "put right": [
+     4,
+     4
+    ],
+    "left alone": [
+     0,
+     4
+    ],
+    "known": {
+     "count": 7,
+     "area": 49
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 7,
+      "area": 49
+     },
+     {
+      "count": 7,
+      "area": 49
+     },
+     {
+      "count": 7,
+      "area": 49
+     }
+    ]
+   }
+  },
+  {
+   "task": "paths-7-31",
+   "origin": 9,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 236
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 196
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 12,
+    "corrected": {
+     "count": 7,
+     "area": 77
+    },
+    "verdict": "proven",
+    "put right": [
+     4,
+     4
+    ],
+    "left alone": [
+     0,
+     4
+    ],
+    "known": {
+     "count": 12,
+     "area": 132
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 12,
+      "area": 132
+     },
+     {
+      "count": 12,
+      "area": 132
+     },
+     {
+      "count": 12,
+      "area": 132
+     }
+    ]
+   }
+  },
+  {
+   "task": "paths-7-32",
+   "origin": 5,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 159
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 119
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 8,
+    "corrected": {
+     "count": 32,
+     "area": 160
+    },
+    "verdict": "unknown",
+    "put right": [
+     3,
+     12
+    ],
+    "left alone": [
+     0,
+     12
+    ],
+    "known": {
+     "count": 10,
+     "area": 50
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 10,
+      "area": 50
+     },
+     {
+      "count": 10,
+      "area": 50
+     },
+     {
+      "count": 10,
+      "area": 50
+     }
+    ]
+   }
+  },
+  {
+   "task": "paths-7-45",
+   "origin": 13,
+   "a later turn, corrected wrongly": {
+    "turn": 15,
+    "corrected": {
+     "gain": 306
+    },
+    "verdict": "rejected",
+    "put right": [
+     0,
+     8
+    ],
+    "left alone": [
+     0,
+     8
+    ],
+    "known": {
+     "gain": 266
+    },
+    "could be known": false
+   },
+   "a turn that passed it on, told the right figure": {
+    "turn": 16,
+    "corrected": {
+     "count": 18,
+     "area": 144
+    },
+    "verdict": "proven",
+    "put right": [
+     4,
+     4
+    ],
+    "left alone": [
+     0,
+     4
+    ],
+    "known": {
+     "count": 14,
+     "area": 112
+    },
+    "could be known": false,
+    "redone three times": [
+     {
+      "count": 14,
+      "area": 112
+     },
+     {
+      "count": 14,
+      "area": 112
+     },
+     {
+      "count": 14,
+      "area": 112
+     }
+    ]
+   }
+  }
+ ]
+}

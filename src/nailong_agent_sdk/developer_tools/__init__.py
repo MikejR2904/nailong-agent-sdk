@@ -51,6 +51,7 @@ from .attribute_root_cause import (
     attribute_root_cause,
     text_checks,
 )
+from .blame_proof import BlameProof, ProofVerdict, prove_blame
 from .blame_replay import (
     BlameReport,
     BlameTrial,
@@ -236,7 +237,10 @@ __all__ = [
     "ApprovedAssumption",
     "ArtifactTrace",
     "AuthorizationRef",
+    "BlameProof",
     "BlameReport",
+    "ProofVerdict",
+    "prove_blame",
     "BlameTrial",
     "BlameVerdict",
     "BlockedAttribution",

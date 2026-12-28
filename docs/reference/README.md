@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **341 files, 1116 classes and 4,397 functions** (methods and nested closures included).
+covers **342 files, 1118 classes and 4,402 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -657,7 +657,7 @@ the run options. Everything else is a parameter too:
 | [`agent/verification.py`](agent.md#agentverificationpy---host-registered-bounded-output-acceptance-gates) | 529 | host-registered, bounded output-acceptance gates |
 | [`agent/verifier_calibration.py`](agent.md#agentverifier_calibrationpy---a-signed-record-of-how-far-a-verifier-can-be-trusted-and-a-gate-that-refuses-one-without-it) | 596 | a signed record of how far a verifier can be trusted, and a gate that refuses one without it |
 | [`agent/wire_log.py`](agent.md#agentwire_logpy---what-an-adapter-really-sent-and-received-during-one-model-turn) | 77 | what an adapter really sent and received during one model turn |
-| [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 418 | public surface of the developer utilities |
+| [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 422 | public surface of the developer utilities |
 | [`developer_tools/agent_handoffs.py`](developer_tools.md#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 207 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](developer_tools.md#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](developer_tools.md#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -668,6 +668,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/attribute_lineage.py`](developer_tools.md#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 329 | trace a failing run back through what it read to the write or the retrieval that began it |
 | [`developer_tools/attribute_result.py`](developer_tools.md#developer_toolsattribute_resultpy---which-tool-result-of-an-agent-run-first-failed-the-callers-check-and-which-model-turn-asked-for-it) | 207 | which tool result of an agent run first failed the caller's check, and which model turn asked for it |
 | [`developer_tools/attribute_root_cause.py`](developer_tools.md#developer_toolsattribute_root_causepy---one-ranked-answer-to-where-a-failed-run-began) | 1312 | one ranked answer to where a failed run began |
+| [`developer_tools/blame_proof.py`](developer_tools.md#developer_toolsblame_proofpy---prove-or-reject-a-blamed-turn-by-experiment) | 193 | prove or reject a blamed turn by experiment |
 | [`developer_tools/blame_replay.py`](developer_tools.md#developer_toolsblame_replaypy---does-the-failure-go-away-when-the-blamed-turn-is-put-right) | 350 | does the failure go away when the blamed turn is put right |
 | [`developer_tools/catalog.py`](developer_tools.md#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
 | [`developer_tools/cause_claim.py`](developer_tools.md#developer_toolscause_claimpy---an-explanation-of-a-failure-checked-against-the-run-it-explains) | 338 | an explanation of a failure, checked against the run it explains |
@@ -688,7 +689,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/prov_export.py`](developer_tools.md#developer_toolsprov_exportpy---export-a-runs-provenance-as-w3c-prov-json-with-its-approvals-and-delegation-chain) | 299 | export a run's provenance as W3C PROV-JSON with its approvals and delegation chain |
 | [`developer_tools/reasoning_layout.py`](developer_tools.md#developer_toolsreasoning_layoutpy---what-a-model-said-on-the-way-to-one-tool-call-turn-by-turn) | 383 | what a model said on the way to one tool call, turn by turn |
 | [`developer_tools/reasoning_trace.py`](developer_tools.md#developer_toolsreasoning_tracepy---read-the-reasoning-a-run-recorded-and-find-where-a-piece-of-text-first-entered-it) | 294 | read the reasoning a run recorded, and find where a piece of text first entered it |
-| [`developer_tools/replay_repair.py`](developer_tools.md#developer_toolsreplay_repairpy---would-one-change-at-one-turn-have-made-the-final-state-pass-by-running-the-record-again) | 585 | would one change at one turn have made the final state pass, by running the record again |
+| [`developer_tools/replay_repair.py`](developer_tools.md#developer_toolsreplay_repairpy---would-one-change-at-one-turn-have-made-the-final-state-pass-by-running-the-record-again) | 587 | would one change at one turn have made the final state pass, by running the record again |
 | [`developer_tools/requirement_trace.py`](developer_tools.md#developer_toolsrequirement_tracepy---check-that-what-a-run-wrote-serves-a-requirement-or-a-declared-assumption) | 794 | check that what a run wrote serves a requirement or a declared assumption |
 | [`developer_tools/state_repair.py`](developer_tools.md#developer_toolsstate_repairpy---would-restoring-an-earlier-version-have-made-the-final-state-pass) | 424 | would restoring an earlier version have made the final state pass |
 | [`developer_tools/trace_artifacts.py`](developer_tools.md#developer_toolstrace_artifactspy---trace-any-artifact-to-its-sources-and-check-a-runs-records-for-gaps) | 638 | trace any artifact to its sources and check a run's records for gaps |
@@ -947,7 +948,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 341 files, 1116 classes and 4397 functions (including methods and nested closures), each with a written description.*
+*Coverage: 342 files, 1118 classes and 4402 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 
