@@ -1,0 +1,1261 @@
+{
+ "summary": {
+  "runs": 25,
+  "right turn, first blame": 22,
+  "right turn, after judging again": 22,
+  "gained": 0,
+  "lost": 0,
+  "by chance": 1.0,
+  "right blames judged": 22,
+  "right blames found sound": 1,
+  "wrong blames judged": 6,
+  "wrong blames found sound": 3
+ },
+ "all finished": {
+  "runs": 78,
+  "right turn, first blame": 62,
+  "right turn, after judging again": 63,
+  "gained": 1,
+  "lost": 0,
+  "by chance": 1.0,
+  "right blames judged": 66,
+  "right blames found sound": 10,
+  "wrong blames judged": 44,
+  "wrong blames found sound": 34
+ },
+ "runs": [
+  {
+   "run": "livecodebench_pro_macnet_0039",
+   "framework": "macnet",
+   "turns": 4,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gpqa_debate_0019",
+   "framework": "debate",
+   "turns": 6,
+   "right": [
+    4,
+    5,
+    6
+   ],
+   "tried": [
+    [
+     1,
+     true
+    ],
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "mmlu_pro_mathchat_0279",
+   "framework": "mathchat",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "simpleqa_verified_magentic-one_0227",
+   "framework": "magentic-one",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dabench_smolagents_0236",
+   "framework": "smolagents",
+   "turns": 2,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "simpleqa_verified_magentic-one_0481",
+   "framework": "magentic-one",
+   "turns": 13,
+   "right": [
+    12
+   ],
+   "tried": [
+    [
+     12,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "mmlu_pro_mathchat_0046",
+   "framework": "mathchat",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "mmlu_pro_mathchat_0141",
+   "framework": "mathchat",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "mmlu_pro_debate_0051",
+   "framework": "debate",
+   "turns": 6,
+   "right": [
+    1,
+    2,
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "livecodebench_pro_metagpt_0005",
+   "framework": "metagpt",
+   "turns": 3,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0001",
+   "framework": "smolagents",
+   "turns": 2,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0048",
+   "framework": "smolagents",
+   "turns": 2,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0079",
+   "framework": "smolagents",
+   "turns": 4,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0633",
+   "framework": "smolagents",
+   "turns": 2,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0289",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0698",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     true
+    ],
+    [
+     2,
+     true
+    ],
+    [
+     1,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0817",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "math_debate_0019",
+   "framework": "debate",
+   "turns": 6,
+   "right": [
+    4,
+    5,
+    6
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0636",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "bigcodebench_macnet_0071",
+   "framework": "macnet",
+   "turns": 4,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "simpleqa_verified_magentic-one_0300",
+   "framework": "magentic-one",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "alfworld_alfagent_0256",
+   "framework": "alfagent",
+   "turns": 30,
+   "right": [
+    20
+   ],
+   "tried": [
+    [
+     12,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0230",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0201",
+   "framework": "smolagents",
+   "turns": 2,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_magentic-one_0255",
+   "framework": "magentic-one",
+   "turns": 5,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "scibench_dylan_0012",
+   "framework": "dylan",
+   "turns": 11,
+   "right": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "tried": [
+    [
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dacode_smolagents_0218",
+   "framework": "smolagents",
+   "turns": 5,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "alfworld_alfagent_0242",
+   "framework": "alfagent",
+   "turns": 30,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     21,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dacode_smolagents_0211",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "simpleqa_verified_magentic-one_0022",
+   "framework": "magentic-one",
+   "turns": 9,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     1,
+     true
+    ],
+    [
+     8,
+     true
+    ],
+    [
+     6,
+     true
+    ],
+    [
+     7,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0618",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0811",
+   "framework": "smolagents",
+   "turns": 6,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0222",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0794",
+   "framework": "smolagents",
+   "turns": 9,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     8,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "alfworld_alfagent_0216",
+   "framework": "alfagent",
+   "turns": 30,
+   "right": [
+    14
+   ],
+   "tried": [
+    [
+     14,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "math_debate_0132",
+   "framework": "debate",
+   "turns": 6,
+   "right": [
+    1,
+    2,
+    3
+   ],
+   "tried": [
+    [
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0064",
+   "framework": "smolagents",
+   "turns": 4,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     true
+    ],
+    [
+     2,
+     true
+    ],
+    [
+     4,
+     true
+    ],
+    [
+     1,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0794",
+   "framework": "smolagents",
+   "turns": 4,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     4,
+     true
+    ],
+    [
+     2,
+     true
+    ],
+    [
+     1,
+     true
+    ],
+    [
+     3,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0893",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     true
+    ],
+    [
+     2,
+     true
+    ],
+    [
+     1,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "simpleqa_verified_magentic-one_0450",
+   "framework": "magentic-one",
+   "turns": 7,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     6,
+     true
+    ],
+    [
+     5,
+     true
+    ],
+    [
+     4,
+     true
+    ],
+    [
+     3,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0140",
+   "framework": "smolagents",
+   "turns": 6,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dabench_smolagents_0130",
+   "framework": "smolagents",
+   "turns": 7,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0131",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "alfworld_alfagent_0311",
+   "framework": "alfagent",
+   "turns": 30,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "simpleqa_verified_magentic-one_0220",
+   "framework": "magentic-one",
+   "turns": 7,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     7,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dacode_smolagents_0231",
+   "framework": "smolagents",
+   "turns": 7,
+   "right": [
+    6
+   ],
+   "tried": [
+    [
+     3,
+     true
+    ],
+    [
+     7,
+     true
+    ],
+    [
+     4,
+     true
+    ],
+    [
+     2,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "scibench_mathchat_0015",
+   "framework": "mathchat",
+   "turns": 3,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0051",
+   "framework": "smolagents",
+   "turns": 6,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     4,
+     true
+    ],
+    [
+     6,
+     true
+    ],
+    [
+     5,
+     true
+    ],
+    [
+     3,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "dabench_smolagents_0267",
+   "framework": "smolagents",
+   "turns": 2,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0609",
+   "framework": "smolagents",
+   "turns": 2,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "scibench_mathchat_0070",
+   "framework": "mathchat",
+   "turns": 5,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     1,
+     null
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0291",
+   "framework": "smolagents",
+   "turns": 5,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     3,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0285",
+   "framework": "smolagents",
+   "turns": 9,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     9,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "scibench_mathchat_0232",
+   "framework": "mathchat",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "bigcodebench_macnet_0043",
+   "framework": "macnet",
+   "turns": 4,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0290",
+   "framework": "smolagents",
+   "turns": 5,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     true
+    ],
+    [
+     4,
+     true
+    ],
+    [
+     2,
+     true
+    ],
+    [
+     5,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "math_mathchat_0086",
+   "framework": "mathchat",
+   "turns": 3,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     1,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0159",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0334",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0144",
+   "framework": "smolagents",
+   "turns": 6,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     4,
+     true
+    ],
+    [
+     5,
+     true
+    ],
+    [
+     3,
+     true
+    ],
+    [
+     6,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0851",
+   "framework": "smolagents",
+   "turns": 2,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0659",
+   "framework": "smolagents",
+   "turns": 4,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "alfworld_alfagent_0226",
+   "framework": "alfagent",
+   "turns": 30,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     25,
+     true
+    ],
+    [
+     7,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0197",
+   "framework": "smolagents",
+   "turns": 12,
+   "right": [
+    6
+   ],
+   "tried": [
+    [
+     12,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0322",
+   "framework": "smolagents",
+   "turns": 6,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "math_mathchat_0219",
+   "framework": "mathchat",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0494",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0513",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0669",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     2,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "tablebench_smolagents_0337",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     true
+    ],
+    [
+     2,
+     true
+    ],
+    [
+     1,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0046",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0363",
+   "framework": "smolagents",
+   "turns": 5,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0824",
+   "framework": "smolagents",
+   "turns": 8,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     7,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0361",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "scibench_mathchat_0247",
+   "framework": "mathchat",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "dsqa_smolagents_0216",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "math_debate_0013",
+   "framework": "debate",
+   "turns": 6,
+   "right": [
+    4,
+    5,
+    6
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "databench_smolagents_0456",
+   "framework": "smolagents",
+   "turns": 3,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  }
+ ]
+}

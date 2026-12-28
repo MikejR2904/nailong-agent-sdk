@@ -3,7 +3,7 @@ import json
 import pytest
 
 from benchmarks.blame_replay.long_runs import Purse, collect, findings_of
-from benchmarks.blame_replay.long_tasks import STEPS, make_long_tasks
+from benchmarks.blame_replay.long_tasks import make_long_tasks
 from benchmarks.blame_replay.together import examine, final_turn, prover, score, wrong_turn
 from nailong_agent_sdk.developer_tools import ProofVerdict
 from nailong_agent_sdk.developer_tools.blame_proof import _verdict, chance_of
@@ -84,7 +84,7 @@ def test_a_blame_that_was_not_settled_still_counts_as_the_guess():
 
 def test_a_wrong_blame_is_never_the_origin():
     for job in make_long_tasks(6, seed=3):
-        for origin in range(1, STEPS + 1):
+        for origin in range(1, job.steps + 1):
             assert wrong_turn(job, origin) != origin
 
 

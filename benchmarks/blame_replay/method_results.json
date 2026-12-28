@@ -1,0 +1,364 @@
+{
+ "summary": {
+  "failed runs": 8,
+  "right turn": {
+   "method": 8,
+   "reading with long thought": 8
+  },
+  "proven": 7,
+  "proven and right": 7,
+  "blames that fell": 0,
+  "right blames that fell": 0
+ },
+ "errors": [],
+ "runs": [
+  {
+   "task": "paths-12x8-01",
+   "origin": 1,
+   "slips": [
+    1
+   ],
+   "fidelity": 0.9714285714285714,
+   "tried": [
+    {
+     "turn": 1,
+     "said": {
+      "case": "slow cold",
+      "delay": 890
+     },
+     "redone": [
+      {
+       "case": "slow cold",
+       "delay": 890
+      },
+      {
+       "case": "slow cold",
+       "delay": 890
+      },
+      {
+       "case": "slow cold",
+       "delay": 890
+      }
+     ],
+     "verdict": "proven",
+     "by": "replaying",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ]
+    }
+   ],
+   "method": 1,
+   "reading with long thought": 1
+  },
+  {
+   "task": "paths-12x8-06",
+   "origin": 21,
+   "slips": [
+    21
+   ],
+   "fidelity": 0.9714285714285714,
+   "tried": [
+    {
+     "turn": 21,
+     "said": {
+      "case": "slow cold",
+      "delay": 853
+     },
+     "redone": [
+      {
+       "case": "typical",
+       "delay": 825
+      },
+      {
+       "case": "slow cold",
+       "delay": 853
+      },
+      {
+       "case": "slow cold",
+       "delay": 853
+      }
+     ],
+     "verdict": "proven",
+     "by": "replaying",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ]
+    }
+   ],
+   "method": 21,
+   "reading with long thought": 21
+  },
+  {
+   "task": "paths-12x8-07",
+   "origin": 17,
+   "slips": [
+    17
+   ],
+   "fidelity": 0.9428571428571428,
+   "tried": [
+    {
+     "turn": 17,
+     "said": {
+      "case": "slow hot",
+      "delay": 864
+     },
+     "redone": [
+      {
+       "case": "slow hot",
+       "delay": 864
+      },
+      {
+       "case": "slow hot",
+       "delay": 864
+      },
+      {
+       "case": "slow hot",
+       "delay": 864
+      }
+     ],
+     "verdict": "unknown",
+     "by": "replaying",
+     "put right": [
+      3,
+      12
+     ],
+     "left alone": [
+      0,
+      12
+     ]
+    }
+   ],
+   "method": 17,
+   "reading with long thought": 17
+  },
+  {
+   "task": "paths-12x8-09",
+   "origin": 17,
+   "slips": [
+    17
+   ],
+   "fidelity": 1.0,
+   "tried": [
+    {
+     "turn": 17,
+     "said": {
+      "case": "typical",
+      "delay": 887
+     },
+     "redone": [
+      {
+       "case": "slow hot",
+       "delay": 815
+      },
+      {
+       "case": "slow hot",
+       "delay": 815
+      },
+      {
+       "case": "slow hot",
+       "delay": 815
+      }
+     ],
+     "votes for the reader": 3,
+     "verdict": "proven",
+     "by": "replaying",
+     "put right": [
+      6,
+      8
+     ],
+     "left alone": [
+      0,
+      8
+     ]
+    }
+   ],
+   "method": 17,
+   "reading with long thought": 17
+  },
+  {
+   "task": "paths-12x8-10",
+   "origin": 29,
+   "slips": [
+    29
+   ],
+   "fidelity": 0.9571428571428572,
+   "tried": [
+    {
+     "turn": 29,
+     "said": {
+      "case": "typical",
+      "delay": 889
+     },
+     "redone": [
+      {
+       "case": "typical",
+       "delay": 889
+      },
+      {
+       "case": "typical",
+       "delay": 889
+      },
+      {
+       "case": "typical",
+       "delay": 889
+      }
+     ],
+     "verdict": "proven",
+     "by": "replaying",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ]
+    }
+   ],
+   "method": 29,
+   "reading with long thought": 29
+  },
+  {
+   "task": "paths-12x8-11",
+   "origin": 13,
+   "slips": [
+    13
+   ],
+   "fidelity": 1.0,
+   "tried": [
+    {
+     "turn": 13,
+     "said": {
+      "case": "typical",
+      "delay": 930
+     },
+     "redone": [
+      {
+       "case": "slow hot",
+       "delay": 917
+      },
+      {
+       "case": "slow hot",
+       "delay": 917
+      },
+      {
+       "case": "slow hot",
+       "delay": 917
+      }
+     ],
+     "votes for the reader": 3,
+     "verdict": "proven",
+     "by": "replaying",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ]
+    }
+   ],
+   "method": 13,
+   "reading with long thought": 13
+  },
+  {
+   "task": "paths-12x8-13",
+   "origin": 9,
+   "slips": [
+    9
+   ],
+   "fidelity": 0.9714285714285714,
+   "tried": [
+    {
+     "turn": 9,
+     "said": {
+      "case": "typical",
+      "delay": 844
+     },
+     "redone": [
+      {
+       "case": "slow hot",
+       "delay": 790
+      },
+      {
+       "case": "slow hot",
+       "delay": 790
+      },
+      {
+       "case": "typical",
+       "delay": 844
+      }
+     ],
+     "votes for the reader": 3,
+     "verdict": "proven",
+     "by": "replaying",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ]
+    }
+   ],
+   "method": 9,
+   "reading with long thought": 9
+  },
+  {
+   "task": "paths-12x8-14",
+   "origin": 17,
+   "slips": [
+    17,
+    25
+   ],
+   "fidelity": 0.9714285714285714,
+   "tried": [
+    {
+     "turn": 17,
+     "said": {
+      "case": "typical",
+      "delay": 909
+     },
+     "redone": [
+      {
+       "case": "typical",
+       "delay": 909
+      },
+      {
+       "case": "typical",
+       "delay": 909
+      },
+      {
+       "case": "typical",
+       "delay": 909
+      }
+     ],
+     "verdict": "proven",
+     "by": "replaying",
+     "put right": [
+      4,
+      4
+     ],
+     "left alone": [
+      0,
+      4
+     ]
+    }
+   ],
+   "method": 17,
+   "reading with long thought": 17
+  }
+ ]
+}

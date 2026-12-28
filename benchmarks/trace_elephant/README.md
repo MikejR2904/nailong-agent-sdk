@@ -350,3 +350,35 @@ read, so all 29 were tried again.
 - The second try was therefore taken out of the SDK. `check_cause` stays, as a check of whether an explanation is true to the
   records.
 - One grader, who also built the check. The tries were hidden, but some of the texts were nearly the same.
+
+## Judging a blamed turn again from what it was shown
+
+`recheck.py`. In `benchmarks/blame_replay` a blamed turn is judged again from only what it had been shown, and then tested by
+replaying. The first part needs no replay, so it can be tried here. The second was not: it needs the
+teams themselves, with their tools and web pages, and the saved files alone cannot be run again. So no cause is proven on these sets.
+TraceElephant's authors say its environments can be reproduced with their own code, which was not tried.
+
+Written down on 28 December before any answer was seen, except for the answer format on three Who&When Pro runs:
+
+- Who&When Pro: 80 text runs drawn by chance. MiniMax M3.1 Flash reads the run, without the task's answer, and names a turn. Three
+  judges see that turn and what it was shown, not the later turns. When two find it sound, the reader names another, up to four.
+- TraceElephant: the 108 development runs, in the order of `picker.py`. The held-out half has been used too often.
+- Counted: the right step before and after, on the same runs, with an exact sign test.
+- At most 0.19 dollars for each set (raised from 0.12 after the three trial runs showed the price). If the limit is reached, the set is not scored in part.
+- We expect a gain on Pro, where the planted turn is wrong by itself. On TraceElephant we expect little: judging turns one by one did
+  badly there before (`judged.py`), and people mark some turns that were sound when they were made.
+
+**Result: no real gain.** Both sets reached the limit before every run was finished, so against the rule above the finished runs
+are scored: 78 of 80 and 74 of 108. Runs with many fallen blames are the ones cut off. Spent: 0.37 dollars.
+
+| Right step | first blame | after judging again | gained / lost |
+| --- | --- | --- | --- |
+| Who&When Pro, 78 runs | 62 (79.5%) | **63 (80.8%, 95% interval 70.7 to 88.0%)** | 1 / 0 |
+| TraceElephant, 74 development runs | **28 (37.8%)** | 25 (33.8%) | 1 / 4 |
+
+- On Pro the judges do tell turns apart: they found 10 of 66 right blames sound, and 34 of 44 wrong ones. But when a wrong blame
+  fell, the reader seldom named the right turn next.
+- On TraceElephant they do not: 16 of 34 right blames and 57 of 102 wrong ones were found sound. It should not be used there.
+- By length, on Pro: 46 of 46 with fewer than 5 turns, 14 of 24 with 5 to 9, and 3 of 8 with more. Long runs are the open problem.
+- The reader learned nothing from labels. The best model asked directly in the Pro paper finds 73.9%, on other runs and perhaps
+  asked differently, so this is not a win. ReCast, trained on the set, reports 91.4%.

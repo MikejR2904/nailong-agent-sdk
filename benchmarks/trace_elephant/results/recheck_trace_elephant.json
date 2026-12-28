@@ -1,0 +1,1312 @@
+{
+ "summary": {
+  "runs": 66,
+  "right turn, first blame": 25,
+  "right turn, after judging again": 23,
+  "gained": 1,
+  "lost": 3,
+  "by chance": 0.625,
+  "right blames judged": 31,
+  "right blames found sound": 15,
+  "wrong blames judged": 94,
+  "wrong blames found sound": 55
+ },
+ "all finished": {
+  "runs": 74,
+  "right turn, first blame": 28,
+  "right turn, after judging again": 25,
+  "gained": 1,
+  "lost": 4,
+  "by chance": 0.375,
+  "right blames judged": 34,
+  "right blames found sound": 16,
+  "wrong blames judged": 102,
+  "wrong blames found sound": 57
+ },
+ "runs": [
+  {
+   "run": "assistantbench_task_10_gpt-4o_cetjz34h6k53",
+   "framework": "captain-assistantbench",
+   "turns": 8,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     6,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "assistantbench_task_25_gpt-4o_az0e10z69rat",
+   "framework": "captain-assistantbench",
+   "turns": 10,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     6,
+     true
+    ],
+    [
+     8,
+     true
+    ],
+    [
+     9,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "assistantbench_task_28_gpt-4o_zbdtn0ovf4x2",
+   "framework": "captain-assistantbench",
+   "turns": 12,
+   "right": [
+    6
+   ],
+   "tried": [
+    [
+     8,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "assistantbench_task_2_gpt-4o_i5qylu4ru0rs",
+   "framework": "captain-assistantbench",
+   "turns": 54,
+   "right": [
+    12
+   ],
+   "tried": [
+    [
+     12,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "assistantbench_task_31_gpt-4o_dy9f8k11j71z",
+   "framework": "captain-assistantbench",
+   "turns": 24,
+   "right": [
+    10
+   ],
+   "tried": [
+    [
+     6,
+     true
+    ],
+    [
+     10,
+     true
+    ],
+    [
+     22,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "assistantbench_task_6_gpt-4o_ukwnmmk6jzav",
+   "framework": "captain-assistantbench",
+   "turns": 14,
+   "right": [
+    6
+   ],
+   "tried": [
+    [
+     12,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "assistantbench_task_9_gpt-4o_txdtswz9bhdt",
+   "framework": "captain-assistantbench",
+   "turns": 12,
+   "right": [
+    6
+   ],
+   "tried": [
+    [
+     6,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_102_gpt-4o_pqlyiyhiled5",
+   "framework": "captain-gaia",
+   "turns": 12,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     6,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_10_gpt-4o_7mq4arhyp73r",
+   "framework": "captain-gaia",
+   "turns": 43,
+   "right": [
+    9
+   ],
+   "tried": [
+    [
+     9,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_110_gpt-4o_8ed5isb1fndo",
+   "framework": "captain-gaia",
+   "turns": 13,
+   "right": [
+    9
+   ],
+   "tried": [
+    [
+     9,
+     true
+    ],
+    [
+     11,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_111_gpt-4o_j11nwklarvzs",
+   "framework": "captain-gaia",
+   "turns": 19,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     13,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_114_gpt-4o_ptg7nj02f1l1",
+   "framework": "captain-gaia",
+   "turns": 20,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     8,
+     true
+    ],
+    [
+     4,
+     true
+    ],
+    [
+     16,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_117_gpt-4o_gdvm03ns4tc7",
+   "framework": "captain-gaia",
+   "turns": 55,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     7,
+     true
+    ],
+    [
+     9,
+     true
+    ],
+    [
+     5,
+     true
+    ],
+    [
+     35,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_11_gpt-4o_r3ec5bwyqqts",
+   "framework": "captain-gaia",
+   "turns": 7,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     3,
+     true
+    ],
+    [
+     5,
+     true
+    ],
+    [
+     6,
+     true
+    ],
+    [
+     1,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_125_gpt-4o_uvp7tqi212j1",
+   "framework": "captain-gaia",
+   "turns": 25,
+   "right": [
+    23
+   ],
+   "tried": [
+    [
+     21,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_129_gpt-4o_rlpxci0e8957",
+   "framework": "captain-gaia",
+   "turns": 32,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     8,
+     true
+    ],
+    [
+     4,
+     true
+    ],
+    [
+     6,
+     true
+    ],
+    [
+     14,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_133_gpt-4o_hy4iii19wg2y",
+   "framework": "captain-gaia",
+   "turns": 9,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     7,
+     true
+    ],
+    [
+     8,
+     true
+    ],
+    [
+     5,
+     true
+    ],
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_136_gpt-4o_20psw1p1yzvk",
+   "framework": "captain-gaia",
+   "turns": 55,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     5,
+     true
+    ],
+    [
+     11,
+     true
+    ],
+    [
+     7,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_13_gpt-4o_xs85jeo2kwvk",
+   "framework": "captain-gaia",
+   "turns": 5,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_150_gpt-4o_6aov17mfviqg",
+   "framework": "captain-gaia",
+   "turns": 11,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     9,
+     true
+    ],
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_151_gpt-4o_2exfcyxkocos",
+   "framework": "captain-gaia",
+   "turns": 11,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     7,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_156_gpt-4o_9s0s7753pgbd",
+   "framework": "captain-gaia",
+   "turns": 15,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     13,
+     true
+    ],
+    [
+     11,
+     true
+    ],
+    [
+     5,
+     true
+    ],
+    [
+     7,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_158_gpt-4o_v09k8hwavwz7",
+   "framework": "captain-gaia",
+   "turns": 15,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     11,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_163_gpt-4o_br8gwfpkycn7",
+   "framework": "captain-gaia",
+   "turns": 51,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_22_gpt-4o_8i25tke0ajgs",
+   "framework": "captain-gaia",
+   "turns": 10,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_24_gpt-4o_sq9nx9f5p7il",
+   "framework": "captain-gaia",
+   "turns": 58,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_26_gpt-4o_u4v5n2sijhx2",
+   "framework": "captain-gaia",
+   "turns": 17,
+   "right": [
+    9
+   ],
+   "tried": [
+    [
+     11,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_29_gpt-4o_3kd5m46uqqse",
+   "framework": "captain-gaia",
+   "turns": 17,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_38_gpt-4o_phtzcdl8l3jb",
+   "framework": "captain-gaia",
+   "turns": 59,
+   "right": [
+    9
+   ],
+   "tried": [
+    [
+     9,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_41_gpt-4o_rfj23au4zepz",
+   "framework": "captain-gaia",
+   "turns": 15,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     9,
+     true
+    ],
+    [
+     11,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_46_gpt-4o_81dhhljsfkhu",
+   "framework": "captain-gaia",
+   "turns": 37,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     9,
+     true
+    ],
+    [
+     7,
+     true
+    ],
+    [
+     11,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_52_gpt-4o_vw729mqtm5to",
+   "framework": "captain-gaia",
+   "turns": 15,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     13,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_59_gpt-4o_ll47f20jbsfw",
+   "framework": "captain-gaia",
+   "turns": 15,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     7,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_60_gpt-4o_y87fawshonr7",
+   "framework": "captain-gaia",
+   "turns": 10,
+   "right": [
+    2
+   ],
+   "tried": [
+    [
+     6,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_63_gpt-4o_kw6fcxx0pp6z",
+   "framework": "captain-gaia",
+   "turns": 27,
+   "right": [
+    9
+   ],
+   "tried": [
+    [
+     9,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_67_gpt-4o_bpeleww3r889",
+   "framework": "captain-gaia",
+   "turns": 36,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     8,
+     true
+    ],
+    [
+     10,
+     true
+    ],
+    [
+     6,
+     true
+    ],
+    [
+     4,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_68_gpt-4o_nx5c662snteb",
+   "framework": "captain-gaia",
+   "turns": 57,
+   "right": [
+    11
+   ],
+   "tried": [
+    [
+     11,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_6_gpt-4o_2azkq9yls670",
+   "framework": "captain-gaia",
+   "turns": 9,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     7,
+     null
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_81_gpt-4o_5j5cmfqpw5s4",
+   "framework": "captain-gaia",
+   "turns": 21,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_82_gpt-4o_rsu7a9vsi43f",
+   "framework": "captain-gaia",
+   "turns": 48,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     6,
+     true
+    ],
+    [
+     10,
+     true
+    ],
+    [
+     14,
+     true
+    ],
+    [
+     22,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_84_gpt-4o_ifs29ob0lzl8",
+   "framework": "captain-gaia",
+   "turns": 15,
+   "right": [
+    9
+   ],
+   "tried": [
+    [
+     9,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_85_gpt-4o_48oxzc1oyfpj",
+   "framework": "captain-gaia",
+   "turns": 7,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     3,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_91_gpt-4o_n1v7gz0m70n9",
+   "framework": "captain-gaia",
+   "turns": 10,
+   "right": [
+    9
+   ],
+   "tried": [
+    [
+     6,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "assistant_bench_task_10_gpt_4o_rpuxwpqmrriu",
+   "framework": "magentic-assistant-bench",
+   "turns": 47,
+   "right": [
+    11
+   ],
+   "tried": [
+    [
+     47,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "assistant_bench_task_18_gpt_4o_1qg6k1eit88j",
+   "framework": "magentic-assistant-bench",
+   "turns": 22,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     7,
+     true
+    ],
+    [
+     13,
+     true
+    ],
+    [
+     5,
+     true
+    ],
+    [
+     11,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "assistant_bench_task_22_gpt_4o_uujrpae2vge6",
+   "framework": "magentic-assistant-bench",
+   "turns": 46,
+   "right": [
+    28
+   ],
+   "tried": [
+    [
+     29,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "assistant_bench_task_29_gpt_4o_zukrf40ab3t4",
+   "framework": "magentic-assistant-bench",
+   "turns": 18,
+   "right": [
+    15
+   ],
+   "tried": [
+    [
+     15,
+     true
+    ],
+    [
+     16,
+     true
+    ],
+    [
+     18,
+     true
+    ],
+    [
+     13,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "assistant_bench_task_6_gpt_4o_kxg2gwp1q09n",
+   "framework": "magentic-assistant-bench",
+   "turns": 28,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     8,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_101_gpt_4o_4dukklab6hjl",
+   "framework": "magentic-gaia",
+   "turns": 48,
+   "right": [
+    9
+   ],
+   "tried": [
+    [
+     7,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_10_gpt_4o_925intg1vmdv",
+   "framework": "magentic-gaia",
+   "turns": 24,
+   "right": [
+    24
+   ],
+   "tried": [
+    [
+     21,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_116_gpt_4o_2ou6vfvadbst",
+   "framework": "magentic-gaia",
+   "turns": 48,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     7,
+     true
+    ],
+    [
+     15,
+     true
+    ],
+    [
+     9,
+     true
+    ],
+    [
+     6,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_117_gpt_4o_4g54pcu5gyyj",
+   "framework": "magentic-gaia",
+   "turns": 50,
+   "right": [
+    21
+   ],
+   "tried": [
+    [
+     24,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_11_gpt_4o_q7dqzrivkurc",
+   "framework": "magentic-gaia",
+   "turns": 19,
+   "right": [
+    1
+   ],
+   "tried": [
+    [
+     16,
+     true
+    ],
+    [
+     19,
+     true
+    ],
+    [
+     15,
+     true
+    ],
+    [
+     5,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_124_gpt_4o_uz6dqfin244q",
+   "framework": "magentic-gaia",
+   "turns": 9,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     7,
+     true
+    ],
+    [
+     4,
+     true
+    ],
+    [
+     9,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_126_gpt_4o_ro4e1lp48rwz",
+   "framework": "magentic-gaia",
+   "turns": 37,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     28,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_12_gpt_4o_whbad7hu1vzm",
+   "framework": "magentic-gaia",
+   "turns": 49,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     8,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_131_gpt_4o_jl6sojdohis5",
+   "framework": "magentic-gaia",
+   "turns": 49,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     9,
+     true
+    ],
+    [
+     20,
+     true
+    ],
+    [
+     23,
+     true
+    ],
+    [
+     14,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_137_gpt_4o_g6iupr49bt72",
+   "framework": "magentic-gaia",
+   "turns": 21,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     17,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_138_gpt_4o_b9y8e6uaphsu",
+   "framework": "magentic-gaia",
+   "turns": 12,
+   "right": [
+    10
+   ],
+   "tried": [
+    [
+     10,
+     true
+    ],
+    [
+     12,
+     true
+    ],
+    [
+     7,
+     true
+    ],
+    [
+     9,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_139_gpt_4o_gmcyegtn3d08",
+   "framework": "magentic-gaia",
+   "turns": 44,
+   "right": [
+    29
+   ],
+   "tried": [
+    [
+     44,
+     true
+    ],
+    [
+     31,
+     true
+    ],
+    [
+     28,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_142_gpt_4o_g62uar88ynk2",
+   "framework": "magentic-gaia",
+   "turns": 14,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     9,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_143_gpt_4o_7v2g71jb0i39",
+   "framework": "magentic-gaia",
+   "turns": 22,
+   "right": [
+    21
+   ],
+   "tried": [
+    [
+     6,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_147_gpt_4o_tzbt42416nho",
+   "framework": "magentic-gaia",
+   "turns": 14,
+   "right": [
+    13
+   ],
+   "tried": [
+    [
+     11,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_149_gpt_4o_b1h9tg0r0bil",
+   "framework": "magentic-gaia",
+   "turns": 25,
+   "right": [
+    5
+   ],
+   "tried": [
+    [
+     23,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_153_gpt_4o_e8732vyd8y63",
+   "framework": "magentic-gaia",
+   "turns": 6,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_155_gpt_4o_pm0qa8fnecs0",
+   "framework": "magentic-gaia",
+   "turns": 48,
+   "right": [
+    8
+   ],
+   "tried": [
+    [
+     9,
+     true
+    ],
+    [
+     7,
+     true
+    ],
+    [
+     8,
+     true
+    ],
+    [
+     48,
+     true
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_163_gpt_4o_coyf1emzjjgy",
+   "framework": "magentic-gaia",
+   "turns": 22,
+   "right": [
+    11
+   ],
+   "tried": [
+    [
+     11,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_164_gpt_4o_qpqjd8n69kwy",
+   "framework": "magentic-gaia",
+   "turns": 47,
+   "right": [
+    11
+   ],
+   "tried": [
+    [
+     11,
+     true
+    ],
+    [
+     20,
+     true
+    ],
+    [
+     9,
+     true
+    ],
+    [
+     47,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_22_gpt_4o_ms1ouz2u61dl",
+   "framework": "magentic-gaia",
+   "turns": 24,
+   "right": [
+    11
+   ],
+   "tried": [
+    [
+     22,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_32_gpt_4o_83o8ws0rcw9o",
+   "framework": "magentic-gaia",
+   "turns": 22,
+   "right": [
+    7
+   ],
+   "tried": [
+    [
+     20,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_37_gpt_4o_tbzo16n97htr",
+   "framework": "magentic-gaia",
+   "turns": 35,
+   "right": [
+    25
+   ],
+   "tried": [
+    [
+     6,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_39_gpt_4o_m8gv0vyms4op",
+   "framework": "magentic-gaia",
+   "turns": 7,
+   "right": [
+    3
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "gaia_task_86_gpt_4o_hhnb5tqrm7uu",
+   "framework": "magentic-gaia",
+   "turns": 6,
+   "right": [
+    4
+   ],
+   "tried": [
+    [
+     4,
+     false
+    ]
+   ]
+  },
+  {
+   "run": "pytest-dev__pytest-10356",
+   "framework": "swe-agent-swe-bench",
+   "turns": 35,
+   "right": [
+    21
+   ],
+   "tried": [
+    [
+     10,
+     false
+    ]
+   ]
+  }
+ ]
+}

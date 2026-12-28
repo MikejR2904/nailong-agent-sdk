@@ -161,3 +161,38 @@ correct. That is a weak test, so two harder blames are made in each run, inside 
   1 of 10. So with the guard 9 causes are proven, 1 is left open and none is wrong.
 - The guard's number of redos was chosen on these same runs. Ten runs are few: 10 of 10 is compatible with a true rate of
   about 72%. The tasks suit a reader, and seven of the runs had been used before.
+
+# The whole method on fresh, harder failures
+
+`method.py`: read, redo, replay, and ask again when a blame falls. The tasks have 34 steps instead of 18 (`7x8` style names: eight
+paths).
+
+## Written down before the test runs were made, 28 December 2026
+
+- Practice: 6 runs of `11x8`, of which 2 failed. They showed that the guard of `together.py` throws out a right blame when the
+  model repeats its own mistake each time it redoes the step. Now, when redoing gives nothing new, the model is asked three times
+  which of the two findings follows from what the turn was shown, and the blame falls unless the reader's wins twice. On the ten
+  old failures, the ten old tricks and the two practice failures it kept 11 of 12 right blames and stopped 10 of 10 tricks.
+- Test: 24 new tasks, `12x8`. At most the first 8 failures. All spending on this part, practice included, stops at 0.50 dollars.
+- **Stop early:** the reader is asked first. If its first answer is right in every failure, there is nothing for the method to
+  win, and only what is needed to show the proofs is spent.
+- Counted: the right turn by the method, by the reader alone (its first answer), by *reading three times* and by *turn by turn*
+  (the best published way before). *By halves* and *reading once* are left out to save money; they were weaker before.
+- Also counted: proven causes and how many are right, and blames that fell although they were right.
+- `method.py` is not changed after this point.
+
+## Result, 28 December 2026
+
+`method_results.json`. 13 of the 24 runs failed; the first 8 count. The reader's first answer was right in all 8, so the
+comparison with the other readers was stopped as written down, and only the proofs were made. Spent: 0.476 dollars.
+
+| Over 8 fresh failures | reader alone | the method |
+| --- | --- | --- |
+| Names the right turn | 8 | 8 |
+| Causes proven | none, it cannot | 7, all right |
+| Left open | | 1 (right, but only 3 of 12 replays succeeded with the turn put right) |
+
+- **No gain in finding the turn.** 34 steps did not make the reader err, so these tasks cannot show one.
+- The proofs hold on fresh runs with nothing changed: with the ten before, 17 of 18, on two sizes of the same kind of task.
+- In 3 of the 8 the model repeated its own mistake when it redid the step. The older guard would have thrown out or left open
+  these right blames; asking which of the two findings follows kept all three.

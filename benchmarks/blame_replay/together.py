@@ -32,7 +32,7 @@ from benchmarks.blame_replay.long_runs import (
     turn_in,
     work,
 )
-from benchmarks.blame_replay.long_tasks import STEPS, LongTask, make_long_tasks
+from benchmarks.blame_replay.long_tasks import LongTask, tasks_of
 from benchmarks.blame_replay.real_model import TRIES, Ask, finding_in, json_in, workspace_of
 from benchmarks.blame_replay.tasks import Finding, write
 from nailong_agent_sdk.agent.model_replay import load_recorded_run, measure_fidelity
@@ -62,7 +62,7 @@ def named(
     listed = REFUTED.format(turns=", ".join(map(str, refuted))) if refuted else ""
     for _ in range(TRIES):
         answer = ask(told(job, found) + NAME.format(refuted=listed))
-        turn, said = turn_in(answer), json_in(answer)
+        turn, said = turn_in(job, answer), json_in(answer)
         if turn is not None:
             finding = finding_in(said.get("corrected"), job.needs(turn))
             if finding is not None:
@@ -83,7 +83,7 @@ def wrong_turn(job: LongTask, origin: int) -> int:
     """A turn to blame wrongly: in turn one before the origin and one after it, by chance."""
 
     draw = random.Random(f"wrong {job.name}")
-    before, after = range(1, origin), range(origin + 1, STEPS)
+    before, after = range(1, origin), range(origin + 1, job.steps)
     side = before if (before and draw.random() < 0.5) or not after else after
     return draw.choice(list(side))
 
@@ -238,11 +238,12 @@ def main() -> None:
         return
     folder, limit = Path(sys.argv[1]), float(sys.argv[2])
     what, step = ("fool", fool) if sys.argv[7:] == ["fool"] else ("together", examine)
-    seed, count, part, parts = map(int, sys.argv[3:7])
+    seed = sys.argv[3]
+    count, part, parts = map(int, sys.argv[4:7])
     purse = Purse(folder, limit, part)
     jobs = [
         job
-        for job in make_long_tasks(count, seed)
+        for job in tasks_of(seed, count)
         if spoilt_run(folder / "runs" / job.name, job) is not None
     ]
 

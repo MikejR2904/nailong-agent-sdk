@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from benchmarks.blame_replay.long_tasks import STEPS, LongTask, make_long_tasks
+from benchmarks.blame_replay.long_tasks import LongTask, tasks_of
 from benchmarks.blame_replay.real_model import (
     EFFORT,
     MODEL,
@@ -94,7 +94,7 @@ Answer with one JSON object and nothing else: {{"half": "first" or "second"}}"""
 
 
 def turn_for(number: int, finding: Finding) -> AgentTurn:
-    text, last = write(finding), number == STEPS
+    text, last = write(finding), "left" in finding
     arguments = {"path": "plan.txt", "content": text} if last else {"text": text}
     name = "write_draft" if last else "brief"
     call = {"id": f"c{number}", "name": name, "arguments": arguments}
@@ -118,7 +118,7 @@ class Worker:
 
     async def next_turn(self, context: ModelContext) -> AgentTurn:
         number = context.iteration
-        if number > STEPS:
+        if number > self.job.steps:
             return TURN.validate_python({"type": "final", "output": {"status": "complete"}})
         before = shown_to(context)
         if len(before) != number - 1:
@@ -141,7 +141,7 @@ async def work(job: LongTask, model: Any, root: Path) -> Path:
         tools=tools,
         model_binding=ModelBinding(provider="openrouter", model=MODEL),
         output_schema={"type": "object", "required": ["status"]},
-        termination_policy=TerminationPolicy(max_iterations=STEPS + 2, status_field="status"),
+        termination_policy=TerminationPolicy(max_iterations=job.steps + 2, status_field="status"),
     )
     task = ScopedAgentTask(
         id="t1",
@@ -206,27 +206,27 @@ async def by_replay(job: LongTask, root: Path, ask: Ask) -> dict[str, Any]:
     }
 
 
-def told(job: LongTask, found: dict[int, Finding], last: int = STEPS) -> str:
+def told(job: LongTask, found: dict[int, Finding], last: int | None = None) -> str:
     run = "\n\n".join(
         f"TURN {number}\n{job.step(number)}\nFINDING: {json.dumps(found[number])}"
-        for number in range(1, last + 1)
+        for number in range(1, (last or job.steps) + 1)
     )
     return FAILED.format(goal=job.goal, run=run, right=json.dumps(job.carried_on({}, 0)))
 
 
-def turn_in(answer: str) -> int | None:
+def turn_in(job: LongTask, answer: str) -> int | None:
     said = json_in(answer)
     turn = str(said.get("turn")) if isinstance(said, dict) else ""
-    return int(turn) if re.fullmatch(r"\d+", turn) and 1 <= int(turn) <= STEPS else None
+    return int(turn) if re.fullmatch(r"\d+", turn) and 1 <= int(turn) <= job.steps else None
 
 
 def reading_once(job: LongTask, found: dict[int, Finding], ask: Ask) -> int | None:
-    answers = (turn_in(ask(told(job, found) + WHOLE)) for _ in range(TRIES))
+    answers = (turn_in(job, ask(told(job, found) + WHOLE)) for _ in range(TRIES))
     return next((turn for turn in answers if turn is not None), None)
 
 
 def reading_often(job: LongTask, found: dict[int, Finding], ask: Ask) -> int | None:
-    named = [turn_in(ask(told(job, found) + WHOLE)) for _ in range(VOTES)]
+    named = [turn_in(job, ask(told(job, found) + WHOLE)) for _ in range(VOTES)]
     votes = [turn for turn in named if turn is not None]
     return max(sorted(set(votes)), key=votes.count) if votes else None
 
@@ -240,7 +240,7 @@ def turn_by_turn(job: LongTask, found: dict[int, Finding], ask: Ask) -> int | No
 
 
 def by_halves(job: LongTask, found: dict[int, Finding], ask: Ask) -> int | None:
-    first, last = 1, STEPS
+    first, last = 1, job.steps
     while first < last:
         middle = (first + last) // 2
         question = HALF.format(first=first, last=last, middle=middle, next=middle + 1)
@@ -270,17 +270,17 @@ def redrawing(job: LongTask, found: dict[int, Finding], ask: Ask) -> dict[str, A
         return draw.choice(kept[question]) if kept[question] else None
 
     passed, steps = {}, 0
-    for turn in range(1, STEPS + 1):
+    for turn in range(1, job.steps + 1):
         passed[turn] = 0
         for _ in range(REDRAWS):
             state = {number: finding for number, finding in found.items() if number < turn}
-            for number in range(turn, STEPS + 1):
+            for number in range(turn, job.steps + 1):
                 steps += 1
                 finding = answer(number, state)
                 if finding is None:
                     break
                 state[number] = finding
-            passed[turn] += state.get(STEPS) == right
+            passed[turn] += state.get(job.steps) == right
     clear = [turn for turn, good in passed.items() if (1 - good / REDRAWS) ** REDRAWS < 0.025]
     return {
         "redrawing every turn": max(clear) if clear else None,
@@ -337,7 +337,7 @@ def spoilt_run(root: Path, job: LongTask) -> dict[int, Finding] | None:
     if not (workspace_of(root) / "plan.txt").exists():
         return None
     found = findings_of(root)
-    return found if len(found) == STEPS and job.origin(found) is not None else None
+    return found if len(found) == job.steps and job.origin(found) is not None else None
 
 
 async def collect(job: LongTask, folder: Path, purse: Purse) -> dict[str, Any]:
@@ -345,8 +345,8 @@ async def collect(job: LongTask, folder: Path, purse: Purse) -> dict[str, Any]:
     if not root.exists():
         await work(job, Worker(job, purse.ask("run", job)), root)
     found = findings_of(root)
-    if len(found) != STEPS:
-        return {"task": job.name, "error": f"{len(found)} of {STEPS} steps done"}
+    if len(found) != job.steps:
+        return {"task": job.name, "error": f"{len(found)} of {job.steps} steps done"}
     return {"task": job.name, "origin": job.origin(found), "slips": job.slips(found)}
 
 
@@ -427,14 +427,14 @@ def main() -> None:
         Path(sys.argv[3]).write_text(text, encoding="utf-8", newline="\n")
         print(json.dumps(report["summary"], indent=1), errors)
         return
-    limit, seed, count = float(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
+    limit, seed, count = float(sys.argv[3]), sys.argv[4], int(sys.argv[5])
     part, parts = (int(sys.argv[6]), int(sys.argv[7])) if len(sys.argv) > 6 else (0, 1)
     folder.mkdir(parents=True, exist_ok=True)
     purse = Purse(folder, limit, part)
     step = collect if what == "collect" else compare
 
     async def every() -> list[dict[str, Any]]:
-        jobs = make_long_tasks(count, seed)
+        jobs = tasks_of(seed, count)
         if what == "compare":
             jobs = [job for job in jobs if spoilt_run(folder / "runs" / job.name, job)]
             jobs = jobs[:MOST_FAILURES]

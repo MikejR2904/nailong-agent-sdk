@@ -11,13 +11,13 @@ from benchmarks.blame_replay.long_runs import (
     turn_by_turn,
     turn_in,
 )
-from benchmarks.blame_replay.long_tasks import STEPS, make_long_tasks
+from benchmarks.blame_replay.long_tasks import make_long_tasks
 from tests.support.agents import arun
 
 
 def worked(job, slips=None):
     found = {}
-    for number in range(1, STEPS + 1):
+    for number in range(1, job.steps + 1):
         found[number] = (slips or {}).get(number) or job.right(number, found)
     return found
 
@@ -43,7 +43,7 @@ def test_the_reading_methods_follow_what_the_model_says():
         return json.dumps({"half": "first" if int(first) <= 7 <= int(middle) else "second"})
 
     assert by_halves(job, found, half) == 7
-    assert turn_in('{"turn": 19}') is None and turn_in("no") is None
+    assert turn_in(job, '{"turn": 19}') is None and turn_in(job, "no") is None
 
 
 def test_redrawing_names_the_last_turn_where_it_helps():
