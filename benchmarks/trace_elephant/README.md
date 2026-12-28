@@ -382,3 +382,56 @@ are scored: 78 of 80 and 74 of 108. Runs with many fallen blames are the ones cu
 - By length, on Pro: 46 of 46 with fewer than 5 turns, 14 of 24 with 5 to 9, and 3 of 8 with more. Long runs are the open problem.
 - The reader learned nothing from labels. The best model asked directly in the Pro paper finds 73.9%, on other runs and perhaps
   asked differently, so this is not a win. ReCast, trained on the set, reports 91.4%.
+
+## Near the right turn, but not on it
+
+Worked out on 28 December from saved answers of `picker.py`, over both halves, without a paid call. Not a test.
+
+| Who&When | exact turn | within one turn | within three | marked turn among those compared |
+| --- | --- | --- | --- | --- |
+| `picker.py`, 182 runs | 43.4% | **61.0%** | **78.6%** | 89.6% |
+| [DeFA](https://arxiv.org/abs/2610.01256) with GLM-5.2, 184 runs | **52.7%** | 57.1% | 71.7% | 83.2% |
+
+- The shortlist is not what is missing; the choice within it is. `picker.py` learned from labels and is given the task's answer; DeFA
+  used a stronger model and does not say whether it was given the answer. So the rows are not a fair race.
+- DeFA shows its last question how each error reached the later turns. Without those links, over the same turns, it finds 40.2%.
+  `picker.py` shows no links. `judged.py` had links but let a fixed rule decide from them.
+- On TraceElephant `picker.py` is within one turn in 50.9% and within three in 70.6%. DeFA was not scored there.
+- By length, TraceElephant finds 17 of 55 with 40 turns or more, and Who&When 2 of 26.
+
+## Showing the last question how each error travelled
+
+`paths.py`. The shortlist is that of `picker.py`. For each turn on it the model first says what wrong thing the turn brought in, who
+used that later and whether it was corrected. Then it reads the listed turns in fuller text and says which one could have been done
+right and would have saved the run: once with these error paths and once in the same words without them.
+
+Written down on 28 December before any scored answer was seen. Only the format was tried, on 12 runs of the other half.
+
+- The 200 development runs, once, with MiniMax M3.1 Flash. Nothing in `paths.py` is changed afterwards.
+- **Do the paths help?** The right turn with them against without them, on the same runs, with an exact sign test.
+- **Is it better than `picker.py`?** The same, against its 79 of 200. It takes its place only if it finds more and the chance of
+  such a difference by luck is at most 5%.
+- An unreadable answer leaves the ranker's order, as in `picker.py`. If the limit is reached, only finished runs count.
+- At most 1.00 dollars, trials included.
+
+**Result: no gain.** `paths.py` ran once, unchanged, sha256 `fde6aebbb74e9ace`. It cost 0.63 dollars with the trials.
+`results/paths_*.json` holds every error path and both answers. All 200 runs finished.
+
+| Right turn | TraceElephant, 108 | Who&When, 92 | both, 200 | within one turn |
+| --- | --- | --- | --- | --- |
+| `picker.py` | **40** | **39** | **79** | 111 |
+| Fuller text, without paths | 39 | **39** | 78 | **114** |
+| Fuller text, with paths | 36 | 37 | 73 | 110 |
+
+- With the paths 12 runs were gained and 17 lost against the same question without them (p = 0.46), and 14 gained and 20 lost
+  against `picker.py` (p = 0.39). No difference is larger than chance, and none points the hoped-for way. `picker.py` stays.
+- This does not repeat DeFA's 12.5 points. DeFA used stronger models, more steps to build its links and another shortlist, so this
+  says that its idea did not help here, not that it is wrong.
+
+What the saved paths show, looked at afterwards and so not a test:
+
+- **The paths often point one turn away from the marked one.** Of the 168 marked turns on the shortlist, the tracer called 67 an error
+  of their own, 74 taken over from an earlier turn, and 21 not wrong; 6 were not judged. In 38 of the 74 the last question then
+  named the earlier turn.
+- **Both often tell the same story.** In a sample of 14 of those 74, the experts mostly marked the turn that stated the wrong thing as
+  fact, while the tracer went back to the turn that had failed to find it out.

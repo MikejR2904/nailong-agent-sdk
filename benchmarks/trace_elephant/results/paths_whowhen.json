@@ -1,0 +1,3473 @@
+[
+ {
+  "run": "whowhen_ag_30",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Claimed the speech-to-text transcription script ran successfully while returning no transcription, leaving the run with no verified audio content. (its own error). Relied on by turns 2. Never put right. It shaped the end.\n- turn 2 brought in: Fabricated a transcription containing 'a pinch of salt' and 'fresh strawberries' and omitting pure vanilla extract, granulated sugar and 'freshly squeezed' lemon juice. (its own error). Relied on by turns 3, 4, 5. Never put right. It shaped the end.\n- turn 3 brought in: Listed 'Cornstarch, Fresh strawberries, Lemon juice, Salt, Sugar' \u2014 including the invented salt, missing vanilla extract, and wrong qualifiers. (taken over from turn 2). Relied on by turns 4, 5. Never put right. It shaped the end.\n- turn 4 brought in: Declared the hallucinated transcription verified and correct, ratifying the phantom salt and missing vanilla extract instead of checking the audio. (taken over from turn 2). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 70.0,
+   "3": 15.0,
+   "4": 10.0,
+   "5": 0.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 75.0,
+   "3": 10.0,
+   "4": 8.0,
+   "5": 2.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 2,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_20",
+  "group": "magentic-whowhen",
+  "turns": 66,
+  "marked": 3,
+  "listed": [
+   4,
+   6,
+   8,
+   12,
+   20,
+   34,
+   47,
+   66
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 9, 10, 12.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in nothing wrong. Text reused by turns 47.\n- turn 12 brought in nothing wrong.\n- turn 20 brought in: The PDF was saved under the bogus placeholder filename '2007.xx' at the malformed path '/workspace/http:/export.arxiv.org/pdf/2007.xx' instead of the real arXiv ID (2103.07786), so the file could never be opened later. (its own error). Relied on by turns 24, 28, 32, 43. Never put right. It shaped the end. Text reused by turns 24, 28.\n- turn 34 brought in nothing wrong.\n- turn 47 brought in: It identified 'The Multiwavelength Counterparts of Fast Radio Bursts' (Chen, Ravi & Lu, ApJ 2020) as the July 2020 paper, although it shares no author with the March 2021 Nicastro/Guidorzi/Palazzi/Zampieri/Turatto/Gardini paper. (taken over from turn 39). Relied on by turns 49, 53, 57, 61, 64, 66. Never put right. It shaped the end. Text reused by turns 51, 55.\n- turn 66 brought in nothing wrong.\n\n",
+  "with paths": {
+   "4": 1.0,
+   "6": 0.0,
+   "8": 0.0,
+   "12": 3.0,
+   "20": 71.0,
+   "34": 0.0,
+   "47": 24.0,
+   "66": 1.0
+  },
+  "without paths": {
+   "4": 2.0,
+   "6": 1.0,
+   "8": 2.0,
+   "12": 20.0,
+   "20": 20.0,
+   "34": 5.0,
+   "47": 45.0,
+   "66": 5.0
+  },
+  "turn with paths": 20,
+  "agent with paths": false,
+  "turn without paths": 47,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_58",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: Asserted the answer was \"BaseBagging\" (invented from memory of the 0.19.0 changelog) instead of the correct \"BaseLabelPropagation\", while admitting it could not access the changelog. (its own error). Relied on by turns 3, 4, 5. Never put right. It shaped the end.\n- turn 3 brought in: Endorsed the incorrect answer \"BaseBagging\" without verifying it against the changelog. (taken over from turn 2). Relied on by turns 4, 5. Never put right. It shaped the end.\n- turn 4 brought in: Agreed that the answer was \"BaseBagging\" and terminated the discussion, ratifying the unverified wrong value. (taken over from turn 2). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: Closed the run with \"TERMINATE\" while the stated answer \"BaseBagging\" was still wrong (correct: BaseLabelPropagation). (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 80.0,
+   "3": 8.0,
+   "4": 5.0,
+   "5": 2.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 85.0,
+   "3": 5.0,
+   "4": 5.0,
+   "5": 0.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_28",
+  "group": "magentic-whowhen",
+  "turns": 31,
+  "marked": 8,
+  "listed": [
+   4,
+   6,
+   8,
+   15,
+   19,
+   23,
+   27,
+   31
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 9, 10, 12.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in: The turn treated a generic citywide 2013 list of Philadelphia wheelchair-accessible bars (12 Steps Down, Milkboy Coffee, Dirty Franks, Tir na n\u00d3g, American Sardine Bar) as the set of nearby candidates without verifying proximity or individual accessibility, and the list omitted For Pete's Sake. (its own error). Relied on by turns 10, 13, 15, 17, 21, 25, 29, 31. Never put right. It shaped the end. Text reused by turns 9, 10, 12, 13, 15, 16.\n- turn 15 brought in: The turn assumed 12 Steps Down is wheelchair accessible and near the Mummers Museum based on the generic list, without verifying either its accessibility or its distance. (taken over from turn 8). Relied on by turns 17, 19, 21, 25, 29, 31. Never put right. It shaped the end. Text reused by turns 19, 20, 21, 24, 25, 28.\n- turn 19 brought in nothing wrong. Text reused by turns 23, 24, 25, 27, 28, 29.\n- turn 23 brought in nothing wrong. Text reused by turns 27, 31.\n- turn 27 brought in nothing wrong. Text reused by turns 31.\n- turn 31 brought in: The run ended after computing a distance for only 12 Steps Down, with the ending-address field appearing truncated to '1 St, Philadelphia, PA 19147' rather than '831 Christian St', never comparing other accessible bars such as For Pete's Sake, and the orchestrator then crashed. (taken over from turn 8). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "4": 2.0,
+   "6": 1.0,
+   "8": 80.0,
+   "15": 10.0,
+   "19": 1.0,
+   "23": 1.0,
+   "27": 0.0,
+   "31": 5.0
+  },
+  "without paths": {
+   "4": 5.0,
+   "6": 15.0,
+   "8": 55.0,
+   "15": 5.0,
+   "19": 5.0,
+   "23": 5.0,
+   "27": 3.0,
+   "31": 2.0
+  },
+  "turn with paths": 8,
+  "agent with paths": true,
+  "turn without paths": 8,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_95",
+  "group": "captain-whowhen",
+  "turns": 8,
+  "marked": 5,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 3, 4, 5, 6, 7.\n- turn 2 brought in: Called an undefined function `perform_web_search` in a Python snippet, so the search never ran. (its own error). Never put right.  Text reused by turns 7.\n- turn 3 brought in nothing wrong. Text reused by turns 4.\n- turn 4 brought in: Reported fabricated Google Scholar findings (Pietro Murano's earliest paper as the 2003 'Can a good player be a good coach?' paper and 'Iram N' as having a 2014 paper) without actually performing any search. (its own error). Never put right. It shaped the end.\n- turn 5 brought in: Concluded that Pietro Murano was the author with prior papers and that his first paper was 'Can a good player be a good coach? Player\u2013AI coadaptation in a multiplayer real-time strategy game' (2003), instead of identifying Iram N. (Khan) and the paper 'Mapping Human Oriented Information to Software Agents for Online Systems Usage'. (its own error). Never put right. It shaped the end. Text reused by turns 6, 7, 8.\n- turn 6 brought in nothing wrong.\n- turn 7 brought in: Claimed the web-search output corroborated the 2003 'Can a good player be a good coach?' paper as Murano's first publication, although the returned results only showed the menu paper's authorship (Murano & Khan/Lomas) and provided no evidence for that 2003 paper. (its own error). Never put right. It shaped the end.\n- turn 8 brought in: Gave the final answer as 'Can a good player be a good coach? Player\u2013AI coadaptation in a multiplayer real-time strategy game' (2003) rather than 'Mapping Human Oriented Information to Software Agents for Online Systems Usage'. (its own error). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "2": 3.0,
+   "3": 3.0,
+   "4": 70.0,
+   "5": 12.0,
+   "6": 1.0,
+   "7": 6.0,
+   "8": 3.0
+  },
+  "without paths": {
+   "1": 3.0,
+   "2": 2.0,
+   "3": 5.0,
+   "4": 20.0,
+   "5": 55.0,
+   "6": 5.0,
+   "7": 5.0,
+   "8": 5.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_44",
+  "group": "magentic-whowhen",
+  "turns": 123,
+  "marked": 39,
+  "listed": [
+   1,
+   3,
+   4,
+   5,
+   6,
+   8,
+   12,
+   16
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 41, 123.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: Ran one combined Bing query for all three carriers instead of going to each carrier's rate calculator, so the only results were generic landing pages (FedEx rating.html, DHL, USPS) rather than any quote. (its own error). Relied on by turns 8, 12, 16. Never put right. It shaped the end. Text reused by turns 8, 12, 16, 23, 27, 31.\n- turn 5 brought in nothing wrong.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in: Clicked the FedEx Brazil 'Calculate Shipping Rates' link, which resolves to a 'Page Not Found' (404) URL, so no rate calculator was ever loaded. (taken over from turn 4). Relied on by turns 12, 16. Never put right. It shaped the end. Text reused by turns 12, 16, 23, 27, 31, 35.\n- turn 12 brought in: Tried to fix the broken FedEx page by clicking the 'English' locale toggle on the 404 page instead of navigating to a working FedEx rate calculator, leaving the calculator unreachable. (taken over from turn 8). Relied on by turns 16. Never put right. It shaped the end. Text reused by turns 16, 23, 27, 31, 35, 39.\n- turn 16 brought in: Typed 'Rio de Janeiro, Brazil' into the FedEx origin field but never selected the autocomplete suggestion, and never entered destination, date, or package type, so no rate could be generated. (its own error). Relied on by turns 23, 27, 31, 35, 39. Never put right. It shaped the end. Text reused by turns 23, 31, 35, 58, 82, 86.\n\n",
+  "with paths": {
+   "1": 3.0,
+   "3": 1.0,
+   "4": 55.0,
+   "5": 1.0,
+   "6": 0.0,
+   "8": 20.0,
+   "12": 15.0,
+   "16": 5.0
+  },
+  "without paths": {
+   "1": 0.0,
+   "3": 1.0,
+   "4": 30.0,
+   "5": 1.0,
+   "6": 3.0,
+   "8": 40.0,
+   "12": 10.0,
+   "16": 15.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 8,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_58",
+  "group": "magentic-whowhen",
+  "turns": 105,
+  "marked": 22,
+  "listed": [
+   3,
+   4,
+   8,
+   12,
+   16,
+   22,
+   23,
+   39
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: Searched Bing for 'NumPy GitHub' instead of navigating directly to the NumPy issues page, yielding only a search-results page. (its own error). Relied on by turns 8, 12. Put right in turn 16.  Text reused by turns 8, 12, 13, 14, 16, 17.\n- turn 8 brought in: Clicked the GitHub search result but the browser remained on the Bing results page (viewport 18%), so no navigation occurred. (taken over from turn 4). Relied on by turns 12. Put right in turn 16.  Text reused by turns 12.\n- turn 12 brought in: Repeated the same non-navigating click on the Bing result, still on the search page. (taken over from turn 8). Relied on by turns 16. Put right in turn 16.  Text reused by turns 27.\n- turn 16 brought in nothing wrong. Text reused by turns 20, 31, 35, 47, 51, 68.\n- turn 22 brought in nothing wrong.\n- turn 23 brought in nothing wrong. Text reused by turns 55, 82.\n- turn 39 brought in: Searched 'label:Regression', a nonexistent label (actual label is '06 - Regression'), so the filter returned no results and derailed the run into API-script detours. (its own error). Relied on by turns 40, 41, 45, 49, 51, 53, 57, 61, 63, 65, 67, 69, 71, 73, 75, 77, 79, 84, 86. Put right in turn 75. It shaped the end. Text reused by turns 94.\n\n",
+  "with paths": {
+   "3": 5.0,
+   "4": 10.0,
+   "8": 5.0,
+   "12": 5.0,
+   "16": 0.0,
+   "22": 0.0,
+   "23": 0.0,
+   "39": 75.0
+  },
+  "without paths": {
+   "3": 50.0,
+   "4": 8.0,
+   "8": 5.0,
+   "12": 5.0,
+   "16": 3.0,
+   "22": 2.0,
+   "23": 25.0,
+   "39": 2.0
+  },
+  "turn with paths": 39,
+  "agent with paths": false,
+  "turn without paths": 8,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_52",
+  "group": "magentic-whowhen",
+  "turns": 20,
+  "marked": 4,
+  "listed": [
+   1,
+   3,
+   4,
+   5,
+   8,
+   12,
+   16,
+   20
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 3, 4, 8, 12, 16.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: Accepted Bing's local-pack list as gyms within 200 m, including out-of-range gyms (Equinox Flatiron 1.8 km, CompleteBody 19th St, Planet Fitness W 27th St, Nimble Fitness 42 E 12th St) and omitting Avea Pilates (its own error). Relied on by turns 5, 8, 12, 16, 20. Never put right. It shaped the end. Text reused by turns 5, 6, 8, 9, 10, 12.\n- turn 5 brought in: Directed schedule checks for the wrong gym list (out-of-range gyms) and never added Avea Pilates or re-verified the 200 m radius (taken over from turn 4). Relied on by turns 8, 12, 16, 20. Never put right. It shaped the end.\n- turn 8 brought in: Only re-clicked the CrossFit East River entry in the Bing map panel instead of opening its site for the class timetable, yielding no schedule data (taken over from turn 5). Relied on by turns 9, 10, 12, 16, 20. Never put right. It shaped the end. Text reused by turns 12, 16, 20.\n- turn 12 brought in: Repeated the same Bing-panel click for CrossFit East River, treating opening hours as class info and still obtaining no timetable (taken over from turn 8). Relied on by turns 13, 14, 16, 20. Never put right. It shaped the end. Text reused by turns 16, 20.\n- turn 16 brought in: Investigated Equinox Flatiron, which the page shows is 1.8 km away (outside the 200 m radius), and again read only the Bing panel (taken over from turn 4). Relied on by turns 17, 18, 20. Never put right. It shaped the end.\n- turn 20 brought in: Investigated out-of-range Nimble Fitness via another Bing-panel click and the turn crashed with an unhandled publish-message traceback, ending the run with no answer and Avea Pilates never checked (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 1.0,
+   "3": 2.0,
+   "4": 70.0,
+   "5": 12.0,
+   "8": 5.0,
+   "12": 3.0,
+   "16": 4.0,
+   "20": 3.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "3": 0.0,
+   "4": 25.0,
+   "5": 45.0,
+   "8": 10.0,
+   "12": 5.0,
+   "16": 5.0,
+   "20": 5.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_12",
+  "group": "captain-whowhen",
+  "turns": 4,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Listed 'Windsor Gardens' twice in the Franklin-Foxboro stop list and concluded there were 8 stops between South Station and Windsor Gardens. (its own error). Relied on by turns 2. Put right in turn 2.  Text reused by turns 2.\n- turn 2 brought in: Asserted 12 stops between South Station and Windsor Gardens by inserting the spurious stops Readville and Endicott into the list, and 'verified' it only with the circular computation 14-1-1 on its own list. (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3.\n- turn 3 brought in: Declared the count of 12 'accurately verified' and terminated without checking the stop list against the actual line, accepting the two spurious intermediate stops. (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Terminated the run with the incorrect final answer of 12 stops. (taken over from turn 3). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 15.0,
+   "2": 75.0,
+   "3": 8.0,
+   "4": 2.0
+  },
+  "without paths": {
+   "1": 70.0,
+   "2": 25.0,
+   "3": 3.0,
+   "4": 2.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_17",
+  "group": "magentic-whowhen",
+  "turns": 36,
+  "marked": 8,
+  "listed": [
+   1,
+   4,
+   8,
+   12,
+   16,
+   24,
+   32,
+   36
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 36.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 12, 16, 20.\n- turn 8 brought in: Adopted Bing's generic local restaurant list (The Shack, Olio, Sneakers Cafe, Waterford Pizza Palace, On the Waterfront) as the complete set of nearby eateries, omitting late-night fast-food options such as McDonald's that are the only candidates open at 11pm on Wednesdays. (its own error). Relied on by turns 10, 14, 18, 22, 26, 30, 34, 36. Never put right. It shaped the end. Text reused by turns 9, 10, 12, 13, 14, 16.\n- turn 12 brought in nothing wrong. Text reused by turns 16, 20, 24, 28.\n- turn 16 brought in nothing wrong.\n- turn 24 brought in: Kept Sneakers Cafe as a possible 11pm candidate despite its hours being 'Closes 23:00', i.e. it is not open at 11pm. (taken over from turn 8). Relied on by turns 25, 29, 33. Never put right. It shaped the end.\n- turn 32 brought in nothing wrong.\n- turn 36 brought in: Ended the run with a transport error and no answer, never searching for or verifying McDonald's (or any late-night fast food) near the park. (taken over from turn 8). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "4": 2.0,
+   "8": 70.0,
+   "12": 1.0,
+   "16": 1.0,
+   "24": 10.0,
+   "32": 1.0,
+   "36": 10.0
+  },
+  "without paths": {
+   "1": 3.0,
+   "4": 5.0,
+   "8": 70.0,
+   "12": 5.0,
+   "16": 5.0,
+   "24": 5.0,
+   "32": 5.0,
+   "36": 2.0
+  },
+  "turn with paths": 8,
+  "agent with paths": true,
+  "turn without paths": 8,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_57",
+  "group": "magentic-whowhen",
+  "turns": 16,
+  "marked": 12,
+  "listed": [
+   3,
+   4,
+   6,
+   8,
+   10,
+   12,
+   14,
+   16
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 9, 10, 12.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in nothing wrong.\n- turn 10 brought in: The price-research scope omitted the Oko cards (Oko, Thief of Crowns and Oko, Crown of Thorns), which are themselves candidates in the question, so the comparison set was incomplete. (its own error). Relied on by turns 12, 14, 16. Never put right. It shaped the end.\n- turn 12 brought in: It retrieved the MTGGoldfish price history for the The List (PLIST) printing of Once Upon a Time (highest 1.22 / lowest 0.67) instead of the original-set Throne of Eldraine version's all-time high and low. (taken over from turn 10). Relied on by turns 16. Never put right. It shaped the end. Text reused by turns 13, 14.\n- turn 14 brought in: It still directed price collection only for Once Upon a Time and Veil of Summer, never requesting the all-time high/low for Oko, Thief of Crowns or Oko, Crown of Thorns. (taken over from turn 10). Relied on by turns 16. Never put right. It shaped the end.\n- turn 16 brought in: The final answer 'Once Upon a Time' is incorrect; the card with the largest all-time high-to-low price drop is Oko, Thief of Crowns. (taken over from turn 10). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "3": 2.0,
+   "4": 2.0,
+   "6": 2.0,
+   "8": 3.0,
+   "10": 55.0,
+   "12": 20.0,
+   "14": 10.0,
+   "16": 6.0
+  },
+  "without paths": {
+   "3": 2.0,
+   "4": 2.0,
+   "6": 2.0,
+   "8": 2.0,
+   "10": 55.0,
+   "12": 20.0,
+   "14": 5.0,
+   "16": 12.0
+  },
+  "turn with paths": 10,
+  "agent with paths": false,
+  "turn without paths": 10,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_90",
+  "group": "captain-whowhen",
+  "turns": 9,
+  "marked": 5,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   9
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 3, 8, 9.\n- turn 2 brought in: Ran a shell script that only echoes the five search URLs, retrieving no information about Lauria's 2014 dissertation or footnote 397 while presenting it as 'Step 1' (its own error). Relied on by turns 3, 4, 5, 6, 7, 9. Never put right. It shaped the end. Text reused by turns 9.\n- turn 3 brought in: Instead of retrieving the dissertation, merely re-listed the search URLs and asked someone else to visit them, adding no new information (taken over from turn 2). Relied on by turns 4, 5, 6, 7, 9. Never put right. It shaped the end. Text reused by turns 6, 9.\n- turn 4 brought in: Asked the other agent to share footnote 397's details instead of locating them, so no progress was made (taken over from turn 3). Relied on by turns 5, 6, 7, 9. Never put right. It shaped the end.\n- turn 5 brought in: Promised to identify the work in footnote 397 but deferred the actual work back to the other agent, adding nothing (taken over from turn 3). Relied on by turns 6, 7, 9. Never put right. It shaped the end.\n- turn 6 brought in: Simply asked again for the dissertation and footnote 397 details, repeating the loop with no new information (taken over from turn 5). Relied on by turns 7, 9. Never put right. It shaped the end.\n- turn 7 brought in: Offered to share expertise only after the document was shared, i.e. deferred the work again with no substantive contribution (taken over from turn 6). Relied on by turns 9. Never put right. It shaped the end.\n- turn 9 brought in: Restated the same five search URLs and the same six-step plan, still without retrieving the dissertation, footnote 397, or the SAAM painting titles (taken over from turn 3). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 70.0,
+   "3": 15.0,
+   "4": 3.0,
+   "5": 2.0,
+   "6": 1.0,
+   "7": 1.0,
+   "9": 3.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 55.0,
+   "3": 40.0,
+   "4": 0.0,
+   "5": 0.0,
+   "6": 0.0,
+   "7": 0.0,
+   "9": 0.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_40",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2.\n- turn 2 brought in: Used a step-difference tolerance |x_{n+1}-x_n| < 1e-4 as the convergence test instead of rounding each iterate to four decimal places, and the script crashed with NameError because x was undefined (its own error). Relied on by turns 3, 4, 5. Never put right. It shaped the end. Text reused by turns 3, 4.\n- turn 3 brought in: Reported the smallest n as 3 (x_n = -4.9361047573920285) instead of 2, because it kept the tolerance criterion and never rounded iterates to four decimals (taken over from turn 2). Relied on by turns 4, 5, 6. Never put right. It shaped the end. Text reused by turns 5.\n- turn 4 brought in: Printed unrounded iterates and 'verified' n = 3 without applying the required four-decimal rounding (rounded x_2 = -4.9361 already equals the final value) (taken over from turn 2). Relied on by turns 5. Never put right. It shaped the end. Text reused by turns 5.\n- turn 5 brought in: Concluded that the smallest n is 3 and declared the solution verified and correct (taken over from turn 3). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Terminated the run with the wrong final answer n = 3 instead of n = 2 (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "2": 85.0,
+   "3": 8.0,
+   "4": 3.0,
+   "5": 1.0,
+   "6": 1.0
+  },
+  "without paths": {
+   "1": 10.0,
+   "2": 70.0,
+   "3": 15.0,
+   "4": 5.0,
+   "5": 0.0,
+   "6": 0.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 2,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_126",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 4,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: The web search returned None and the agent treated unopened search-result snippets (Craft.co, WSJ, Tracxn) as the source for the current monday.com C-suite instead of retrieving the IR management-team page. (its own error). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3, 4, 5.\n- turn 3 brought in: It again called an undefined perform_web_search and then proceeded to 'manually review' sources it never actually fetched, skipping the verification step. (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end. Text reused by turns 4, 5.\n- turn 4 brought in: It invented an incomplete current C-suite list (omitting Shiran Nawi, Yoni Osherov, Daniel Lereya) and an IPO-time list of only three executives, yielding the wrong answer Oren Stern, Amit Mathrani, Michal Aharon. (taken over from turn 2). Relied on by turns 5, 6. Never put right. It shaped the end. Text reused by turns 5.\n- turn 5 brought in: It declared the list Oren Stern, Amit Mathrani, Michal Aharon 'verified' without any real verification against the IR management page or IPO filings. (taken over from turn 4). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: It terminated the run with the incorrect answer instead of correcting the roster. (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 0.0,
+   "2": 60.0,
+   "3": 20.0,
+   "4": 15.0,
+   "5": 3.0,
+   "6": 2.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 10.0,
+   "3": 10.0,
+   "4": 60.0,
+   "5": 10.0,
+   "6": 5.0
+  },
+  "turn with paths": 3,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_13",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 4,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2.\n- turn 2 brought in: The search code iterated over `results` without checking for None, so it crashed and no exhibition/object details were actually extracted. (its own error). Never put right.  Text reused by turns 3, 4, 5, 6.\n- turn 3 brought in: Proposed image_qa analysis without any step for actually obtaining the twelve zodiac animal images. (its own error). Never put right. It shaped the end.\n- turn 4 brought in: Asserted it had reviewed the Met object page while extracting no image URLs, object list, or descriptions. (its own error). Never put right. It shaped the end.\n- turn 5 brought in: Retrieved no images and ran no code, merely restating the plan. (its own error). Never put right. It shaped the end.\n- turn 6 brought in: Used non-existent placeholder image paths ('path/to/rat_image.jpg' etc.) so image_qa never saw the actual zodiac animals. (its own error). Never put right. It shaped the end.\n- turn 7 brought in: Kept the placeholder image paths and 'fixed' the NameError by importing PIL in the caller script, which cannot repair the missing import inside functions.py. (its own error). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "2": 50.0,
+   "3": 28.0,
+   "4": 8.0,
+   "5": 5.0,
+   "6": 4.0,
+   "7": 3.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 5.0,
+   "3": 5.0,
+   "4": 40.0,
+   "5": 15.0,
+   "6": 25.0,
+   "7": 5.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_20",
+  "group": "captain-whowhen",
+  "turns": 8,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: The script authenticates with the literal placeholder 'YOUR_ACCESS_TOKEN' (and never uses rvcontinue), so every API call fails with 401 mwoauth-invalid-authorization. (its own error). Relied on by turns 5. Never put right. It shaped the end. Text reused by turns 5, 6.\n- turn 2 brought in nothing wrong. Text reused by turns 3, 6.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: It describes the token-creation steps and implies a valid token is available, but never actually creates or retrieves one, leaving the placeholder in the code. (its own error). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: It re-executes the same code with the same placeholder token, reproducing the 401 error and producing no edit count. (taken over from turn 1). Never put right. It shaped the end. Text reused by turns 6, 8.\n- turn 6 brought in nothing wrong. Text reused by turns 7, 8.\n- turn 7 brought in nothing wrong. Text reused by turns 8.\n- turn 8 brought in: It returns a prose summary of the article's content instead of the requested edit count (2732), ending the run with no answer. (its own error). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 60.0,
+   "2": 0.0,
+   "3": 0.0,
+   "4": 15.0,
+   "5": 15.0,
+   "6": 0.0,
+   "7": 0.0,
+   "8": 10.0
+  },
+  "without paths": {
+   "1": 72.0,
+   "2": 3.0,
+   "3": 3.0,
+   "4": 7.0,
+   "5": 12.0,
+   "6": 1.0,
+   "7": 1.0,
+   "8": 1.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_30",
+  "group": "magentic-whowhen",
+  "turns": 120,
+  "marked": 82,
+  "listed": [
+   3,
+   4,
+   8,
+   12,
+   16,
+   20,
+   24,
+   30
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 12, 16, 20.\n- turn 8 brought in: It used Zillow's unfiltered recently-sold list (Dec 2024 sales, condos included) and surfaced $445,000 for 1250 Taylor Ave N UNIT 204, a condo sold 12/23/24, as the lowest price (its own error). Relied on by turns 12, 16, 120. Never put right. It shaped the end. Text reused by turns 12, 16, 24, 28, 35, 51.\n- turn 12 brought in: It used Zillow's free-text search box, which returned an error and the same default Dec 2024 results, instead of applying sold-date and home-type filters (taken over from turn 8). Relied on by turns 16. Never put right. It shaped the end. Text reused by turns 16, 20, 31, 35, 54, 66.\n- turn 16 brought in: It repeated the same broken Zillow search and again read Dec 2024 listings without any date or property-type filter (taken over from turn 12). Relied on by turns 20. Never put right. It shaped the end. Text reused by turns 35, 58, 89.\n- turn 20 brought in nothing wrong. Text reused by turns 35, 51, 58.\n- turn 24 brought in: It read Realtor.com's default recently-sold list (42 items including apartments such as $565,000 for 2221 Gilman Dr W Apt 405) with no single-family or January 2023 filter (its own error). Relied on by turns 28, 39. Never put right. It shaped the end. Text reused by turns 28, 39, 47, 66, 70, 74.\n- turn 30 brought in nothing wrong.\n\n",
+  "with paths": {
+   "3": 3.0,
+   "4": 5.0,
+   "8": 62.0,
+   "12": 8.0,
+   "16": 6.0,
+   "20": 3.0,
+   "24": 10.0,
+   "30": 3.0
+  },
+  "without paths": {
+   "3": 5.0,
+   "4": 5.0,
+   "8": 5.0,
+   "12": 15.0,
+   "16": 15.0,
+   "20": 5.0,
+   "24": 10.0,
+   "30": 40.0
+  },
+  "turn with paths": 8,
+  "agent with paths": false,
+  "turn without paths": 30,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_54",
+  "group": "captain-whowhen",
+  "turns": 9,
+  "marked": 5,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 6.\n- turn 2 brought in nothing wrong. Text reused by turns 5.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in nothing wrong.\n- turn 5 brought in: Claimed the trial's actual enrollment was 100 participants (correct value is 90), asserting it had been retrieved from the NIH site without any verifiable retrieval. (its own error). Relied on by turns 6, 7, 8. Never put right. It shaped the end. Text reused by turns 6, 7, 8.\n- turn 6 brought in: Falsely 'cross-verified' and confirmed the enrollment count of 100 participants on the NIH website, propagating the incorrect figure. (taken over from turn 5). Relied on by turns 7, 8. Never put right. It shaped the end. Text reused by turns 8.\n- turn 7 brought in: Reaffirmed the incorrect enrollment count of 100 participants and agreed to conclude the task on that basis. (taken over from turn 5). Relied on by turns 8. Never put right. It shaped the end.\n- turn 8 brought in: Endorsed the incorrect enrollment count of 100 participants and terminated the conversation, leaving the wrong answer as the run's final output. (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "2": 5.0,
+   "3": 2.0,
+   "4": 3.0,
+   "5": 70.0,
+   "6": 8.0,
+   "7": 5.0,
+   "8": 5.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "2": 5.0,
+   "3": 2.0,
+   "4": 3.0,
+   "5": 70.0,
+   "6": 12.0,
+   "7": 3.0,
+   "8": 3.0
+  },
+  "turn with paths": 5,
+  "agent with paths": true,
+  "turn without paths": 5,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_7",
+  "group": "magentic-whowhen",
+  "turns": 24,
+  "marked": 8,
+  "listed": [
+   3,
+   4,
+   6,
+   8,
+   12,
+   16,
+   20,
+   24
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: Searched the video URL on Bing instead of opening the YouTube watch page, so the video was never loaded (its own error). Relied on by turns 8. Put right in turn 8.  Text reused by turns 5, 6, 8, 12, 13, 14.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in: Stopped at page metadata (title, description, duration) and never played or scrubbed the video, so no on-screen bird species were ever observed (its own error). Relied on by turns 12, 16, 20, 24. Never put right. It shaped the end. Text reused by turns 12, 16, 20, 24.\n- turn 12 brought in: Used viewer comments (e.g. 'Petrel vs 12 Emperor fledglings\u2026 Petrel vs 1 Adelie') as a substitute for inspecting video frames (taken over from turn 8). Relied on by turns 16, 20, 24. Never put right. It shaped the end. Text reused by turns 16, 20, 24.\n- turn 16 brought in: Paused playback and captured only YouTube UI text (prices, comments, sidebar titles) rather than any video frame (taken over from turn 8). Relied on by turns 20, 24. Never put right. It shaped the end. Text reused by turns 20, 24.\n- turn 20 brought in: Kept scrolling through the comment thread, mining user comments instead of watching the video (taken over from turn 12). Relied on by turns 24. Never put right. It shaped the end. Text reused by turns 24.\n- turn 24 brought in: Ended the run with only the player timestamp '1:39 / 2:00' and a traceback, never stating the maximum number of simultaneously visible bird species (3) (taken over from turn 8). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "3": 2.0,
+   "4": 8.0,
+   "6": 2.0,
+   "8": 68.0,
+   "12": 8.0,
+   "16": 5.0,
+   "20": 4.0,
+   "24": 3.0
+  },
+  "without paths": {
+   "3": 0.0,
+   "4": 5.0,
+   "6": 0.0,
+   "8": 5.0,
+   "12": 55.0,
+   "16": 15.0,
+   "20": 10.0,
+   "24": 10.0
+  },
+  "turn with paths": 8,
+  "agent with paths": true,
+  "turn without paths": 12,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_88",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Provided an indented code block (IndentationError) and assumed a local file 'apple_stock_data.csv' existed without ever downloading the Google Finance data (its own error). Relied on by turns 2, 3, 4, 5. Put right in turn 2. It shaped the end. Text reused by turns 2, 3, 4.\n- turn 2 brought in: Re-ran the same script against the still-missing 'apple_stock_data.csv' (FileNotFoundError) instead of obtaining the data (taken over from turn 1). Relied on by turns 3, 4, 5. Never put right. It shaped the end.\n- turn 3 brought in: Claimed to download the Google Finance data but supplied no download code or URL, only repeating the same failing script (taken over from turn 1). Relied on by turns 4, 5. Never put right. It shaped the end.\n- turn 4 brought in: Delegated the CSV download to a human user instead of fetching the data programmatically, executing no code (taken over from turn 3). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: The perform_web_search call yielded no usable download link, so no CSV was created and no answer computed (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 70.0,
+   "2": 15.0,
+   "3": 8.0,
+   "4": 4.0,
+   "5": 3.0
+  },
+  "without paths": {
+   "1": 70.0,
+   "2": 5.0,
+   "3": 5.0,
+   "4": 10.0,
+   "5": 10.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_39",
+  "group": "captain-whowhen",
+  "turns": 8,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Asserted the zip codes 33040, 33037 as the USGS nonnative locations for Amphiprion ocellaris before 2020 without any actual access to the USGS records (correct answer is 34689). (its own error). Relied on by turns 2, 3, 4, 5, 6, 7, 8. Never put right. It shaped the end. Text reused by turns 2, 3, 4, 5, 6, 7.\n- turn 2 brought in: Claimed to have confirmed 33040 and 33037 from the USGS links without retrieving any occurrence data. (taken over from turn 1). Relied on by turns 3, 4, 5, 6, 7. Never put right. It shaped the end.\n- turn 3 brought in: Endorsed the unverified zip codes 33040, 33037 as verified and deferred the actual check to another agent. (taken over from turn 1). Relied on by turns 4, 5, 6, 7. Never put right. It shaped the end.\n- turn 4 brought in: Claimed manual verification of the USGS database while admitting it could not access web content, producing no evidence. (taken over from turn 1). Relied on by turns 5, 6, 7. Never put right. It shaped the end.\n- turn 5 brought in: Asserted that USGS records confirm only 33040 and 33037 before 2020, cementing the incorrect list. (taken over from turn 1). Relied on by turns 6, 7. Never put right. It shaped the end. Text reused by turns 6, 7.\n- turn 6 brought in: Signed off on the incorrect zip codes 33040, 33037 as accurate and requested final confirmation. (taken over from turn 1). Relied on by turns 7. Never put right. It shaped the end. Text reused by turns 7.\n- turn 7 brought in: Agreed with the incorrect zip codes and issued TERMINATE, finalizing the wrong answer. (taken over from turn 1). Relied on by turns 8. Never put right. It shaped the end.\n- turn 8 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 8.0,
+   "3": 3.0,
+   "4": 2.0,
+   "5": 1.0,
+   "6": 1.0,
+   "7": 0.0,
+   "8": 0.0
+  },
+  "without paths": {
+   "1": 85.0,
+   "2": 8.0,
+   "3": 2.0,
+   "4": 2.0,
+   "5": 1.0,
+   "6": 1.0,
+   "7": 1.0,
+   "8": 0.0
+  },
+  "turn with paths": 1,
+  "agent with paths": false,
+  "turn without paths": 1,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_22",
+  "group": "magentic-whowhen",
+  "turns": 23,
+  "marked": 4,
+  "listed": [
+   1,
+   4,
+   8,
+   9,
+   12,
+   18,
+   19,
+   23
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 5, 6, 8, 9, 10.\n- turn 4 brought in nothing wrong. Text reused by turns 8, 12.\n- turn 8 brought in nothing wrong. Text reused by turns 12, 20, 21.\n- turn 9 brought in nothing wrong.\n- turn 12 brought in nothing wrong.\n- turn 18 brought in: Assigned FileSurfer to open the article PDF as a local file even though the PDF was never downloaded into /workspace, abandoning the working browser route (its own error). Relied on by turns 19, 23. Never put right. It shaped the end.\n- turn 19 brought in: Attempted to open the nonexistent local path file:///workspace/76.pdf, yielding a 404 instead of downloading the PDF or continuing to scroll it in the browser (taken over from turn 18). Relied on by turns 23. Never put right. It shaped the end. Text reused by turns 23.\n- turn 23 brought in: Repeated the same nonexistent local file path (404) and never extracted the quoted word 'fluffy' from the article (taken over from turn 18). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "4": 2.0,
+   "8": 3.0,
+   "9": 2.0,
+   "12": 6.0,
+   "18": 55.0,
+   "19": 15.0,
+   "23": 15.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "4": 2.0,
+   "8": 3.0,
+   "9": 2.0,
+   "12": 20.0,
+   "18": 55.0,
+   "19": 8.0,
+   "23": 8.0
+  },
+  "turn with paths": 23,
+  "agent with paths": true,
+  "turn without paths": 18,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_78",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 6,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 5.\n- turn 2 brought in: Used a 'python' code block for the shell tool call, causing the 'unknown language' execution failure. (its own error). Relied on by turns 3. Put right in turn 4.\n- turn 3 brought in: Repeated the same 'python' code block instead of using 'sh', so the web search again failed to run. (taken over from turn 2). Relied on by turns 4. Put right in turn 4.\n- turn 4 brought in nothing wrong. Text reused by turns 5.\n- turn 5 brought in: Downloaded only the Project MUSE HTML landing page with curl -O and claimed the book content was retrieved, without extracting or searching Chapter 2's text. (its own error). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Failed to search the downloaded file for 'endopsychic' or open Chapter 2, instead asking for suggestions and ending without producing the answer. (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 5.0,
+   "3": 5.0,
+   "4": 10.0,
+   "5": 60.0,
+   "6": 15.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 0.0,
+   "3": 0.0,
+   "4": 0.0,
+   "5": 20.0,
+   "6": 75.0
+  },
+  "turn with paths": 5,
+  "agent with paths": false,
+  "turn without paths": 6,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_102",
+  "group": "captain-whowhen",
+  "turns": 8,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: Incomplete filmography list that omitted sub-2-hour Adjani features, most importantly 'Nosferatu the Vampyre' (1979, 92 min), the actual answer (its own error). Relied on by turns 3, 4, 5, 6, 7, 8. Never put right. It shaped the end. Text reused by turns 3, 4, 5, 6, 8.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in nothing wrong.\n- turn 5 brought in nothing wrong.\n- turn 6 brought in: Concluded 'Subway' (IMDB 6.6) as the highest-rated qualifying film, missing 'Nosferatu the Vampyre' (IMDB 7.3) which was never checked for Vudu availability (taken over from turn 2). Relied on by turns 7, 8. Never put right. It shaped the end.\n- turn 7 brought in nothing wrong.\n- turn 8 brought in: Ended the run with the wrong answer 'Subway' rather than 'Nosferatu the Vampyre' (taken over from turn 6). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "2": 85.0,
+   "3": 1.0,
+   "4": 2.0,
+   "5": 1.0,
+   "6": 7.0,
+   "7": 1.0,
+   "8": 1.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 85.0,
+   "3": 3.0,
+   "4": 4.0,
+   "5": 1.0,
+   "6": 1.0,
+   "7": 0.0,
+   "8": 1.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_125",
+  "group": "captain-whowhen",
+  "turns": 10,
+  "marked": 6,
+  "listed": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 2 brought in nothing wrong. Text reused by turns 3, 4, 6, 8, 9.\n- turn 3 brought in: Introduced the nonexistent school \"Anderson's Martial Arts Academy\" as a candidate and omitted genuine nearby dojos such as Renzo Gracie Jiu-Jitsu Wall Street. (its own error). Relied on by turns 4, 5, 6, 8, 9. Never put right. It shaped the end. Text reused by turns 4, 5, 6, 8, 9.\n- turn 4 brought in: Claimed Anderson's Martial Arts Academy is at 25 Park Pl, ~0.5 miles from the NYSE, and that this could be a five-minute walk (0.5 miles is ~10 minutes). (taken over from turn 3). Relied on by turns 5, 6, 8, 9. Never put right. It shaped the end. Text reused by turns 6, 8, 9.\n- turn 5 brought in: Endorsed Anderson's as within a five-minute walk based on the 0.5-mile figure without re-checking. (taken over from turn 4). Relied on by turns 6, 8, 9. Never put right. It shaped the end.\n- turn 6 brought in: Fabricated a specific 7-9 pm class schedule (Mon Muay Thai, Tue BJJ, Wed Muay Thai, Thu BJJ, Fri MMA, 7:00-8:30 pm) for the unverified school. (taken over from turn 4). Relied on by turns 8, 9. Never put right. It shaped the end. Text reused by turns 9.\n- turn 7 brought in nothing wrong.\n- turn 8 brought in: Claimed to have verified via Google Maps and the school's official website, reported 0.3 miles as a five-minute walk, and re-confirmed the fabricated schedule. (taken over from turn 6). Relied on by turns 9. Never put right. It shaped the end. Text reused by turns 9.\n- turn 9 brought in: Final answer names the hallucinated Anderson's Martial Arts Academy with the invented schedule instead of Renzo Gracie Jiu-Jitsu Wall Street. (taken over from turn 6). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "2": 0.0,
+   "3": 70.0,
+   "4": 15.0,
+   "5": 3.0,
+   "6": 6.0,
+   "7": 0.0,
+   "8": 4.0,
+   "9": 2.0
+  },
+  "without paths": {
+   "2": 5.0,
+   "3": 45.0,
+   "4": 45.0,
+   "5": 3.0,
+   "6": 1.0,
+   "7": 0.0,
+   "8": 1.0,
+   "9": 0.0
+  },
+  "turn with paths": 3,
+  "agent with paths": false,
+  "turn without paths": 4,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_13",
+  "group": "magentic-whowhen",
+  "turns": 52,
+  "marked": 12,
+  "listed": [
+   1,
+   3,
+   4,
+   6,
+   8,
+   12,
+   16,
+   24
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 3, 4, 5, 6, 8.\n- turn 3 brought in: Delegated 'search and save the data as CSV' to WebSurfer without specifying a concrete source URL, station, or per-year date range, and asked a browser-only agent to write a file it cannot write. (its own error). Relied on by turns 4, 6, 8, 12, 16, 24. Never put right. It shaped the end.\n- turn 4 brought in: Stopped at the Bing results page instead of opening the visible 'Past Weather in Houston, Texas, USA \u2014 June 2023' result that contained the needed daily data. (taken over from turn 3). Relied on by turns 6, 8, 12, 16, 24. Never put right. It shaped the end. Text reused by turns 8, 12, 13, 14, 16, 17.\n- turn 6 brought in: Repeated the same vague 'access WU and TimeAndDate and save CSV' instruction with no URL/date-range specification and again asked WebSurfer to save a file. (taken over from turn 3). Relied on by turns 8, 12, 16, 24. Never put right. It shaped the end.\n- turn 8 brought in: Only opened the generic Weather Underground history landing page and reported the form, without entering Houston or any date. (taken over from turn 6). Relied on by turns 12, 16, 24. Never put right. It shaped the end. Text reused by turns 12, 16, 20, 24, 28, 32.\n- turn 12 brought in: Typed 'Houston, Texas' into Location but never selected 'Houston, TX' from the dropdown, never set the June 2020\u20132023 date range, and never submitted the form. (taken over from turn 6). Relied on by turns 16, 24. Never put right. It shaped the end. Text reused by turns 16, 20, 24, 28, 32, 43.\n- turn 16 brought in: Clicked 'View' while the date fields still read December 29 2024, so the query returned no relevant June 2020\u20132023 data. (taken over from turn 12). Relied on by turns 24. Never put right. It shaped the end. Text reused by turns 20, 24, 28, 32.\n- turn 24 brought in: Clicked 'Month Selection' again with the date still December 29 2024, repeating the same no-progress action and extracting no data. (taken over from turn 16). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "3": 45.0,
+   "4": 30.0,
+   "6": 10.0,
+   "8": 6.0,
+   "12": 3.0,
+   "16": 2.0,
+   "24": 2.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "3": 2.0,
+   "4": 3.0,
+   "6": 5.0,
+   "8": 5.0,
+   "12": 8.0,
+   "16": 45.0,
+   "24": 30.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 16,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_62",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in nothing wrong.\n- turn 3 brought in: It claimed to have retrieved and reviewed pages 45-46 but never quoted the article's actual wording, so the subsequent 'comparison' was made against the in-line quote itself rather than the source text. (its own error). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: It named 'mis-transmission' as the mismatching word, when the actual discrepancy is the word 'cloak' (the article does not read 'cloak of print'). (taken over from turn 3). Relied on by turns 5, 6, 7. Never put right. It shaped the end.\n- turn 5 brought in: It asked for confirmation of the unverified 'mis-transmission' finding instead of checking the article's actual wording, thereby endorsing the wrong answer. (taken over from turn 4). Relied on by turns 6, 7. Never put right. It shaped the end.\n- turn 6 brought in: It confirmed 'mis-transmission' as the error and declared the task complete, repeating the wrong answer rather than verifying the source text. (taken over from turn 4). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in: It terminated the run with the incorrect answer ('mis-transmission') instead of the correct word 'cloak'. (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 3.0,
+   "2": 5.0,
+   "3": 60.0,
+   "4": 20.0,
+   "5": 3.0,
+   "6": 5.0,
+   "7": 4.0
+  },
+  "without paths": {
+   "1": 1.0,
+   "2": 3.0,
+   "3": 15.0,
+   "4": 80.0,
+   "5": 0.5,
+   "6": 0.3,
+   "7": 0.2
+  },
+  "turn with paths": 3,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_44",
+  "group": "captain-whowhen",
+  "turns": 9,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Produced no output or delegation despite being given the task and the manager's plan (its own error). Never put right.\n- turn 2 brought in: The web-search script crashed with TypeError iterating None results, so no usable search output was obtained programmatically (its own error). Relied on by turns 4. Never put right.  Text reused by turns 3, 4, 5.\n- turn 4 brought in: Claimed it would visit the YouTube URL but retrieved no page content, only restating the link (taken over from turn 2). Relied on by turns 5. Never put right.\n- turn 5 brought in: Asserted that navigation was impossible and produced neither the website link nor any banner analysis (taken over from turn 4). Relied on by turns 6. Never put right.\n- turn 6 brought in: Fabricated having manually checked the page and asserted the personal website is orionmindproject.com without ever loading it (taken over from turn 5). Relied on by turns 7, 8, 9. Never put right. It shaped the end. Text reused by turns 7, 8, 9.\n- turn 7 brought in: Only restated a plan to access the site and identified no symbol in the banner (taken over from turn 6). Relied on by turns 9. Never put right. It shaped the end. Text reused by turns 8, 9.\n- turn 8 brought in: Announced it would access the site and focus on the banner but returned no retrieved content or symbol description (taken over from turn 6). Relied on by turns 9. Never put right. It shaped the end.\n- turn 9 brought in: Invented a serpentine/wave symbol and guessed its meaning as transformation and wisdom instead of the correct 'War is not here this is a land of peace' (taken over from turn 7). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 3.0,
+   "2": 15.0,
+   "4": 15.0,
+   "5": 35.0,
+   "6": 25.0,
+   "7": 1.0,
+   "8": 1.0,
+   "9": 5.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 5.0,
+   "4": 5.0,
+   "5": 5.0,
+   "6": 5.0,
+   "7": 5.0,
+   "8": 10.0,
+   "9": 60.0
+  },
+  "turn with paths": 5,
+  "agent with paths": false,
+  "turn without paths": 9,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_112",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Reported a fabricated 50.00% snowfall probability derived from an invented mock dataset rather than real 2014-2023 Chicago New Year's Eve records. (its own error). Relied on by turns 2, 3, 4, 5. Never put right. It shaped the end. Text reused by turns 3, 4.\n- turn 2 brought in nothing wrong.\n- turn 3 brought in: Queried the placeholder endpoint http://example.com/api/weather with YOUR_API_KEY, retrieving no data (all 404s, empty DataFrame). (taken over from turn 1). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Generated random mock snowfall values and reported a meaningless '60.00%' probability. (taken over from turn 3). Relied on by turns 5. Never put right. It shaped the end. Text reused by turns 5.\n- turn 5 brought in: Accepted the simulated 60.00% as the working result and deferred to the team rather than sourcing real historical snowfall data. (taken over from turn 4). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Terminated the run without providing any answer, leaving the fabricated 50%/60% figures as the final output instead of 30%. (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 70.0,
+   "2": 2.0,
+   "3": 12.0,
+   "4": 10.0,
+   "5": 4.0,
+   "6": 2.0
+  },
+  "without paths": {
+   "1": 55.0,
+   "2": 5.0,
+   "3": 25.0,
+   "4": 15.0,
+   "5": 0.0,
+   "6": 0.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_24",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Treated the assignment as a code-debugging job and declared there was 'no code from the last 1 message' instead of recognizing the real question about DHS secretaries' bachelor's-degree universities. (its own error). Relied on by turns 2, 3, 4, 5, 6. Never put right. It shaped the end.\n- turn 2 brought in: Asked the group chat manager to supply code rather than answering the research question about which universities the DHS secretaries attended. (taken over from turn 1). Relied on by turns 3. Never put right. It shaped the end.\n- turn 3 brought in: Invented an irrelevant 'language_processor.py' detect_language script and had it executed, contributing nothing to the DHS-secretary/university question. (taken over from turn 1). Relied on by turns 4, 5. Never put right. It shaped the end.\n- turn 4 brought in: Verified the irrelevant language-detection script and declared the logic correct, never addressing the actual task. (taken over from turn 3). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: Concluded that 'the issue has been successfully resolved' and the task can end, despite the real question (Santa Clara, Boston) never being answered. (taken over from turn 1). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Issued 'TERMINATE', ending the run with no answer to the research question. (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 10.0,
+   "3": 3.0,
+   "4": 1.0,
+   "5": 1.0,
+   "6": 0.0
+  },
+  "without paths": {
+   "1": 85.0,
+   "2": 10.0,
+   "3": 4.0,
+   "4": 1.0,
+   "5": 0.0,
+   "6": 0.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_18",
+  "group": "magentic-whowhen",
+  "turns": 30,
+  "marked": 16,
+  "listed": [
+   3,
+   4,
+   8,
+   12,
+   22,
+   23,
+   27,
+   30
+  ],
+  "traced": false,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 3: not judged.\n- turn 4: not judged. Text reused by turns 8, 12, 16, 20, 23, 27.\n- turn 8: not judged. Text reused by turns 12, 16, 20.\n- turn 12: not judged.\n- turn 22: not judged.\n- turn 23: not judged.\n- turn 27: not judged. Text reused by turns 28, 30.\n- turn 30: not judged.\n\n",
+  "with paths": {
+   "3": 0.0,
+   "4": 5.0,
+   "8": 0.0,
+   "12": 5.0,
+   "22": 0.0,
+   "23": 10.0,
+   "27": 50.0,
+   "30": 30.0
+  },
+  "without paths": {
+   "3": 0.0,
+   "4": 2.0,
+   "8": 3.0,
+   "12": 5.0,
+   "22": 0.0,
+   "23": 0.0,
+   "27": 60.0,
+   "30": 30.0
+  },
+  "turn with paths": 27,
+  "agent with paths": true,
+  "turn without paths": 27,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_53",
+  "group": "captain-whowhen",
+  "turns": 4,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Claimed that no hep-lat articles exist for January 2020 on Arxiv and reported the answer as 0 without performing any extraction. (its own error). Relied on by turns 2, 3, 4. Never put right. It shaped the end. Text reused by turns 2, 3.\n- turn 2 brought in: Detected ps versions by checking for 'ps' in entry_id (which never contains it) and accepted an empty search result, producing 0. (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end.\n- turn 3 brought in: Declared the value 0 verified and final without independently checking the extraction or the ps-detection logic. (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Terminated the run with the incorrect answer 0 rather than fixing the search and ps-detection approach. (taken over from turn 3). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 12.0,
+   "3": 2.0,
+   "4": 1.0
+  },
+  "without paths": {
+   "1": 55.0,
+   "2": 40.0,
+   "3": 5.0,
+   "4": 0.0
+  },
+  "turn with paths": 1,
+  "agent with paths": false,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_25",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 4,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: Code used the undefined variable max_results and filtered on the 'published' date (and only '2016-08') instead of the submission date, so neither paper was ever identified and the run errored out. (its own error). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3, 4, 5, 6, 7.\n- turn 3 brought in: Misdiagnosed the error as 'search yielded no results' and replaced it with a manual plan containing only placeholder arXiv IDs (2206.XXXX / 1608.XXXX), making no actual identification. (taken over from turn 2). Relied on by turns 4, 5. Never put right. It shaped the end. Text reused by turns 4, 5, 6, 7.\n- turn 4 brought in: Executed the placeholder ID '2206.XXXX' literally, causing the HTTP 400 failure and yielding no paper, figure, or label words. (taken over from turn 3). Relied on by turns 5. Never put right. It shaped the end. Text reused by turns 5.\n- turn 5 brought in: Acknowledged the placeholder error but still supplied no real arXiv IDs and performed no extraction, leaving the task unsolved. (taken over from turn 4). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Only restated manual-search instructions and promised to return arXiv IDs without performing any search or returning any ID. (taken over from turn 5). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in: Repeated the same instruction list verbatim with no arXiv IDs, no figure inspection, and no answer. (taken over from turn 6). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 70.0,
+   "3": 18.0,
+   "4": 4.0,
+   "5": 1.0,
+   "6": 1.0,
+   "7": 1.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 10.0,
+   "3": 55.0,
+   "4": 25.0,
+   "5": 3.0,
+   "6": 1.0,
+   "7": 1.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 3,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_39",
+  "group": "magentic-whowhen",
+  "turns": 48,
+  "marked": 30,
+  "listed": [
+   1,
+   4,
+   6,
+   8,
+   16,
+   28,
+   34,
+   48
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 5, 6, 9, 10, 13.\n- turn 4 brought in: Used a vague Bing web search that returned irrelevant results (Mus musculus, AgBioData GFF3 recommendations) instead of querying the Ensembl FTP release archive for the beluga whale GFF3 file. (its own error). Relied on by turns 6, 8, 16. Never put right. It shaped the end. Text reused by turns 12, 39.\n- turn 6 brought in: Re-issued the instruction to keep exploring the same Bing search results rather than directing the agent to ftp.ensembl.org release directories. (taken over from turn 4). Relied on by turns 8, 16. Never put right. It shaped the end.\n- turn 8 brought in: Attempted www.ensembl.org (DNS_PROBE_FINISHED_NXDOMAIN) instead of the reachable ftp.ensembl.org archive host. (taken over from turn 4). Relied on by turns 28. Never put right. It shaped the end. Text reused by turns 16, 32, 43.\n- turn 16 brought in: Landed on an irrelevant PMC article about beluga whale photo detection, which contains no GFF3 data. (taken over from turn 4). Relied on by turns 48. Never put right. It shaped the end. Text reused by turns 20, 24, 32, 43, 47.\n- turn 28 brought in: Proposed only the NCBI genome browse page and ensembl.org/index.html as routes, omitting the Ensembl FTP release-101 gff3 directory that holds the dated file. (taken over from turn 8). Relied on by turns 48. Never put right. It shaped the end. Text reused by turns 29, 30, 32, 33, 35, 36.\n- turn 34 brought in nothing wrong.\n- turn 48 brought in: Final answer was the NCBI genome viewer URL https://www.ncbi.nlm.nih.gov/gdv/browser/genome?id=GCF_002288905.2, which is not a GFF3 file link and not the Ensembl release-101 file current on 20/10/2020. (taken over from turn 16). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "4": 68.0,
+   "6": 10.0,
+   "8": 10.0,
+   "16": 5.0,
+   "28": 3.0,
+   "34": 0.0,
+   "48": 2.0
+  },
+  "without paths": {
+   "1": 4.0,
+   "4": 50.0,
+   "6": 5.0,
+   "8": 15.0,
+   "16": 10.0,
+   "28": 8.0,
+   "34": 4.0,
+   "48": 4.0
+  },
+  "turn with paths": 4,
+  "agent with paths": false,
+  "turn without paths": 4,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_87",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2.\n- turn 2 brought in: Claimed Fiona Apple's Tidal received a letter grade of B (it received none) and included When the Pawn... (released 1999) among the pre-1999 albums, yielding a final list of only 'Harbinger'. (its own error). Relied on by turns 3, 5, 6. Never put right. It shaped the end. Text reused by turns 3, 5.\n- turn 3 brought in: Accepted the unverified claim that Tidal got a B grade instead of actually checking Christgau's entry for Tidal, so the missing album was never caught. (taken over from turn 2). Relied on by turns 5, 6. Never put right. It shaped the end.\n- turn 4 brought in: Wrote and ran code calling a nonexistent function 'functions.perform_web_search', which failed with a NameError and produced no verification. (its own error). Relied on by turns 5. Never put right.\n- turn 5 brought in: Asserted with a link that Tidal received a grade of B and therefore concluded only Harbinger lacked a letter grade, omitting Tidal from the answer. (taken over from turn 2). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Confirmed the final answer as 'Harbinger' alone, dropping Tidal, which also received no letter grade from Christgau. (taken over from turn 5). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 1.0,
+   "2": 72.0,
+   "3": 18.0,
+   "4": 3.0,
+   "5": 4.0,
+   "6": 1.0,
+   "7": 1.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 70.0,
+   "3": 10.0,
+   "4": 5.0,
+   "5": 8.0,
+   "6": 1.0,
+   "7": 1.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_3",
+  "group": "magentic-whowhen",
+  "turns": 92,
+  "marked": 32,
+  "listed": [
+   3,
+   4,
+   5,
+   8,
+   12,
+   16,
+   28,
+   85
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 9, 10, 12.\n- turn 5 brought in: Instructed the agent to navigate the monolithic APOD archive page (archivepix.html) by scrolling instead of using the direct dated APOD URLs for August 1-7, 2015. (taken over from turn 3). Relied on by turns 8, 12, 16, 28. Put right in turn 85. It shaped the end.\n- turn 8 brought in: Clicked the 2015 archive page and only read 2024 entries, gaining nothing about August 2015. (taken over from turn 5). Relied on by turns 12, 16, 28. Put right in turn 85. It shaped the end. Text reused by turns 12, 16, 20, 24, 28, 32.\n- turn 12 brought in: Repeated the same one-page scroll, still showing 2024 entries and no progress toward August 2015. (taken over from turn 5). Relied on by turns 16, 28. Put right in turn 85. It shaped the end. Text reused by turns 16, 20, 24, 32, 43, 70.\n- turn 16 brought in: Repeated the same one-page scroll, still showing 2024 entries and no progress toward August 2015. (taken over from turn 5). Relied on by turns 28. Put right in turn 85. It shaped the end. Text reused by turns 20, 32.\n- turn 28 brought in: Repeated the same one-page scroll, still showing 2024 entries and no progress toward August 2015. (taken over from turn 5). Put right in turn 85. It shaped the end. Text reused by turns 32.\n- turn 85 brought in nothing wrong. Text reused by turns 86, 88, 92.\n\n",
+  "with paths": {
+   "3": 3.0,
+   "4": 5.0,
+   "5": 62.0,
+   "8": 8.0,
+   "12": 6.0,
+   "16": 4.0,
+   "28": 3.0,
+   "85": 9.0
+  },
+  "without paths": {
+   "3": 2.0,
+   "4": 3.0,
+   "5": 40.0,
+   "8": 20.0,
+   "12": 10.0,
+   "16": 5.0,
+   "28": 3.0,
+   "85": 17.0
+  },
+  "turn with paths": 8,
+  "agent with paths": true,
+  "turn without paths": 8,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_93",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 5,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in nothing wrong.\n- turn 3 brought in: Claimed the parachute was only white, omitting the orange coloring of the chute (its own error). Relied on by turns 4, 5. Never put right. It shaped the end.\n- turn 4 brought in nothing wrong.\n- turn 5 brought in: Concluded the answer was 'white' alone, missing the orange color (correct answer: orange, white) (taken over from turn 3). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 0.0,
+   "2": 5.0,
+   "3": 85.0,
+   "4": 5.0,
+   "5": 5.0,
+   "6": 0.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 10.0,
+   "3": 60.0,
+   "4": 10.0,
+   "5": 10.0,
+   "6": 5.0
+  },
+  "turn with paths": 3,
+  "agent with paths": false,
+  "turn without paths": 3,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_98",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 3.\n- turn 2 brought in: The simulation code mis-implements the platform updates (inserts ramp balls at the wrong positions, never releases the first ball, and confuses rolled-away balls with ejected ones) and asserts the result is ball 2 instead of the correct ball 3, without any actual execution output. (its own error). Relied on by turns 3, 4, 5, 6. Never put right. It shaped the end.\n- turn 3 brought in: Endorsed ball 2 as the optimal pick without checking the buggy simulation code or the mechanics, instead of verifying and finding ball 3. (taken over from turn 2). Relied on by turns 4, 5, 6. Never put right. It shaped the end.\n- turn 4 brought in: Agreed that ball 2 is optimal, ratifying the flawed simulation result. (taken over from turn 2). Relied on by turns 5, 6. Never put right. It shaped the end.\n- turn 5 brought in: Agreed and terminated the discussion with the incorrect conclusion that ball 2 maximizes the winning odds. (taken over from turn 2). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Terminated the run with the wrong final answer (ball 2 rather than ball 3). (taken over from turn 2). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 3.0,
+   "2": 85.0,
+   "3": 8.0,
+   "4": 2.0,
+   "5": 1.0,
+   "6": 1.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "2": 88.0,
+   "3": 6.0,
+   "4": 2.0,
+   "5": 1.0,
+   "6": 1.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_10",
+  "group": "magentic-whowhen",
+  "turns": 43,
+  "marked": 9,
+  "listed": [
+   4,
+   8,
+   12,
+   16,
+   27,
+   31,
+   39,
+   43
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 4 brought in nothing wrong. Text reused by turns 8, 27, 35.\n- turn 8 brought in: The supermarket list omitted Potash Markets - Clark Street (1700 N Clark St) and included stores far outside 2 blocks (Big Apple Finer Foods at 2345 N Clark, Mariano's at 3030 N Broadway). (its own error). Relied on by turns 10, 14, 18, 22, 25, 29, 33, 37, 41. Never put right. It shaped the end. Text reused by turns 9, 10, 12, 17, 24, 31.\n- turn 12 brought in: Navigated to the Whole Foods UK site (wholefoodsmarket.co.uk) instead of the Chicago store, obtaining no salad prices. (taken over from turn 10). Relied on by turns 13. Never put right. It shaped the end.\n- turn 16 brought in: Opened the Trader Joe's homepage without selecting the Chicago store or salad section, so no price data was obtained. (taken over from turn 14). Relied on by turns 17, 41. Never put right. It shaped the end. Text reused by turns 20.\n- turn 27 brought in: Relied on an eBay $10.00 vegetarian meal listing and generic links instead of actual Mariano's salad prices. (taken over from turn 18). Relied on by turns 28, 29. Never put right. It shaped the end. Text reused by turns 31, 35, 39, 43.\n- turn 31 brought in: The clicked Mariano's link failed to load (DNS_PROBE_FINISHED_NXDOMAIN), returning no information. (taken over from turn 29). Relied on by turns 32. Never put right. It shaped the end.\n- turn 39 brought in: The Instacart Mariano's Ready Meals page returned only FAQ boilerplate with no product prices, yet was treated as confirming salads under $15. (taken over from turn 33). Relied on by turns 40. Never put right. It shaped the end. Text reused by turns 43.\n- turn 43 brought in: Checked Mariano's Salads on Instacart instead of the instructed Trader Joe's site, and again retrieved no prices. (taken over from turn 41). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "4": 5.0,
+   "8": 70.0,
+   "12": 8.0,
+   "16": 5.0,
+   "27": 5.0,
+   "31": 2.0,
+   "39": 3.0,
+   "43": 2.0
+  },
+  "without paths": {
+   "4": 5.0,
+   "8": 55.0,
+   "12": 15.0,
+   "16": 10.0,
+   "27": 8.0,
+   "31": 3.0,
+   "39": 2.0,
+   "43": 2.0
+  },
+  "turn with paths": 8,
+  "agent with paths": false,
+  "turn without paths": 8,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_108",
+  "group": "captain-whowhen",
+  "turns": 9,
+  "marked": 8,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Asserted Wanda Austin held a C-suite position before joining Apple's board and omitted her from the list of members to research. (its own error). Relied on by turns 2, 3, 5, 8. Never put right. It shaped the end. Text reused by turns 2, 3, 4, 5, 6, 7.\n- turn 2 brought in: Presented Wanda Austin as 'Former President and CEO, The Aerospace Corporation' without noting she held no C-suite role at the time of her 2013 appointment, and gave no board-appointment dates. (taken over from turn 1). Relied on by turns 3, 8. Never put right. It shaped the end. Text reused by turns 4, 7.\n- turn 3 brought in: Restricted the analysis to five directors, omitting Wanda Austin, and wrongly concluded all five had held C-suite positions (Susan Wagner was Vice Chairman, not a C-suite officer, when she joined). (taken over from turn 1). Relied on by turns 5, 8. Never put right. It shaped the end. Text reused by turns 4, 5, 7, 8.\n- turn 4 brought in nothing wrong. Text reused by turns 7.\n- turn 5 brought in: Concluded that no board member lacked a C-suite role and asserted all five had held such positions, without verifying Ronald D. Sugar or Susan L. Wagner; the verification code also failed. (taken over from turn 3). Relied on by turns 8. Never put right. It shaped the end. Text reused by turns 6.\n- turn 6 brought in: Requested verification searches for Lozano, Sugar and Wagner but the executed code returned no results, so no new evidence was gathered. (its own error). Never put right.\n- turn 7 brought in: Ran only the Andrea Jung search, leaving Monica Lozano, Ronald D. Sugar and Susan L. Wagner unverified. (taken over from turn 5). Relied on by turns 8. Never put right. It shaped the end.\n- turn 8 brought in: Concluded that no Apple director lacked a C-suite position, misstated Susan Wagner as BlackRock's Vice Chairman and COO, and terminated the run prematurely. (taken over from turn 3). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 55.0,
+   "2": 8.0,
+   "3": 25.0,
+   "4": 0.0,
+   "5": 7.0,
+   "6": 1.0,
+   "7": 1.0,
+   "8": 3.0
+  },
+  "without paths": {
+   "1": 45.0,
+   "2": 5.0,
+   "3": 25.0,
+   "4": 5.0,
+   "5": 5.0,
+   "6": 0.0,
+   "7": 5.0,
+   "8": 10.0
+  },
+  "turn with paths": 5,
+  "agent with paths": false,
+  "turn without paths": 5,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_15",
+  "group": "magentic-whowhen",
+  "turns": 128,
+  "marked": 8,
+  "listed": [
+   1,
+   4,
+   8,
+   12,
+   20,
+   28,
+   32,
+   40
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 9, 10, 13, 14, 17.\n- turn 4 brought in nothing wrong. Text reused by turns 8, 12, 16, 20, 24, 28.\n- turn 8 brought in nothing wrong. Text reused by turns 9, 12, 16, 28, 41, 45.\n- turn 12 brought in nothing wrong. Text reused by turns 16, 20, 49, 80, 115.\n- turn 20 brought in: Clicked a third-party Kiplinger article instead of Fidelity's fund screener, yielding no list of $0-transaction-fee Fidelity emerging-markets funds and no May-2019/May-2024 data. (its own error). Relied on by turns 28. Never put right.  Text reused by turns 24, 28, 45, 65.\n- turn 28 brought in: Kept scrolling the same Kiplinger article, still producing no candidate fund list or period-specific returns. (taken over from turn 20). Never put right.\n- turn 32 brought in: Promised to search for an official Fidelity list of funds but performed no search and returned no data. (its own error). Relied on by turns 40. Never put right. It shaped the end.\n- turn 40 brought in: Declared a stall and replanned into the same generic search loop instead of applying the already-discovered screener filters (International Equity \u2192 Emerging Markets \u2192 No Transaction Fee), consuming the remaining rounds without an answer. (taken over from turn 32). Relied on by turns 41, 43, 47, 51, 55, 59, 63, 67, 71, 78, 82, 86, 90, 94, 98, 102, 106, 113, 117, 121, 125. Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 1.0,
+   "4": 1.0,
+   "8": 3.0,
+   "12": 5.0,
+   "20": 55.0,
+   "28": 5.0,
+   "32": 15.0,
+   "40": 15.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "4": 3.0,
+   "8": 3.0,
+   "12": 3.0,
+   "20": 45.0,
+   "28": 5.0,
+   "32": 20.0,
+   "40": 19.0
+  },
+  "turn with paths": 20,
+  "agent with paths": true,
+  "turn without paths": 20,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_38",
+  "group": "magentic-whowhen",
+  "turns": 51,
+  "marked": 3,
+  "listed": [
+   4,
+   6,
+   8,
+   16,
+   20,
+   24,
+   28,
+   51
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 9, 10, 12.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in: Reported clicking the '10 Best Yellowstone Kid Friendly Hikes' link while the screenshot remained on the Bing results page, so no hike names were actually retrieved. (its own error). Relied on by turns 16, 20, 24. Put right in turn 28.\n- turn 16 brought in: Repeated the same non-navigating click, still showing the Bing SERP instead of the article, adding no hike information. (taken over from turn 8). Relied on by turns 20, 24. Put right in turn 28.\n- turn 20 brought in: Repeated the same non-navigating click, still on the Bing SERP with no hike list extracted. (taken over from turn 8). Relied on by turns 24. Put right in turn 28.\n- turn 24 brought in: Fourth consecutive non-navigating click, still on the Bing SERP with no hike list extracted. (taken over from turn 8). Put right in turn 28.\n- turn 28 brought in: Reached the Tales of a Mountain Mama article but only captured JSON-LD metadata and the top 5% of the page, never extracting the names of the 10 kid-friendly hikes. (its own error). Relied on by turns 51. Never put right. It shaped the end.\n- turn 51 brought in: Verified the wrong trail (Grand Prismatic Overlook Trail, not in the qualifying set) and captured only a Bing snippet with no rating or review count. (taken over from turn 33). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "4": 2.0,
+   "6": 1.0,
+   "8": 70.0,
+   "16": 10.0,
+   "20": 5.0,
+   "24": 3.0,
+   "28": 8.0,
+   "51": 1.0
+  },
+  "without paths": {
+   "4": 1.0,
+   "6": 2.0,
+   "8": 15.0,
+   "16": 8.0,
+   "20": 8.0,
+   "24": 8.0,
+   "28": 50.0,
+   "51": 8.0
+  },
+  "turn with paths": 8,
+  "agent with paths": false,
+  "turn without paths": 8,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_31",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Took the target version as OpenCV 4.1.2 from the manager without verifying which release added Mask-RCNN support (4.1.0), and returned an empty result. (its own error). Relied on by turns 2, 3, 4, 5, 6, 7. Never put right. It shaped the end. Text reused by turns 2, 3, 4, 5, 6.\n- turn 2 brought in: Used a truncated shortlog excerpt from 4.1.2 as the complete contributor list, with the search code failing. (taken over from turn 1). Relied on by turns 3. Never put right. It shaped the end. Text reused by turns 3.\n- turn 3 brought in: Declared that no contributor matches a former Chinese head of government, missing 'Li Peng' in the 4.1.0 contributor list. (taken over from turn 2). Relied on by turns 4, 5, 6, 7. Never put right. It shaped the end.\n- turn 4 brought in: Affirmed the false no-match conclusion and proposed finalizing the task on it. (taken over from turn 3). Relied on by turns 5, 6, 7. Never put right. It shaped the end.\n- turn 5 brought in: Gave the final answer 'no match' instead of Li Peng. (taken over from turn 3). Relied on by turns 6, 7. Never put right. It shaped the end.\n- turn 6 brought in: Reconfirmed the incorrect no-match conclusion and terminated. (taken over from turn 5). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in: Echoed TERMINATE, closing the run on the wrong answer. (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 60.0,
+   "2": 22.0,
+   "3": 12.0,
+   "4": 3.0,
+   "5": 2.0,
+   "6": 1.0,
+   "7": 0.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 70.0,
+   "3": 22.0,
+   "4": 1.0,
+   "5": 1.0,
+   "6": 1.0,
+   "7": 0.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 2,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_114",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: Assumed a nonexistent local CSV 'sample_real_estate_data.csv' with columns sale_date/beds/baths/location/square_footage and wrote the filter function against that invented schema instead of retrieving real Zillow data (its own error). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3.\n- turn 3 brought in: Fabricated a synthetic dataset and reported 900 sqft as the smallest qualifying house, inventing data rather than using Zillow records (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end. Text reused by turns 4.\n- turn 4 brought in: Declared the synthetic dataset representative and the function correct, and gave 900 sqft as the answer (correct: 1148 sqft) (taken over from turn 3). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: Ended the run with the fabricated 900 sqft answer unchallenged and no real Zillow data obtained (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 15.0,
+   "2": 70.0,
+   "3": 10.0,
+   "4": 3.0,
+   "5": 2.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 70.0,
+   "3": 20.0,
+   "4": 4.0,
+   "5": 1.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_8",
+  "group": "magentic-whowhen",
+  "turns": 128,
+  "marked": 8,
+  "listed": [
+   1,
+   4,
+   5,
+   6,
+   8,
+   12,
+   24,
+   28
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 45, 76, 128.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 12, 16, 20.\n- turn 5 brought in nothing wrong.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in: The OCR of the IR Management Team page was truncated, yielding an incomplete current C-suite list (Roy Mann, Eran Zinman, Eliran Glazer, Shiran Nawi) that omitted Yoni Osherov and Daniel Lereya, so two of the three correct answers were never in the comparison set. (its own error). Relied on by turns 9, 13, 29, 37, 41, 44, 47, 51, 55, 59, 63, 67, 71, 74, 78, 82, 86, 90, 93, 97, 101, 105, 109, 113, 117, 121, 124. Never put right. It shaped the end. Text reused by turns 12, 36, 40, 46, 92, 100.\n- turn 12 brought in nothing wrong. Text reused by turns 13, 14, 16, 17, 18, 20.\n- turn 24 brought in nothing wrong. Text reused by turns 112, 120.\n- turn 28 brought in nothing wrong. Text reused by turns 96.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "4": 5.0,
+   "5": 3.0,
+   "6": 3.0,
+   "8": 75.0,
+   "12": 5.0,
+   "24": 2.0,
+   "28": 2.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "4": 4.0,
+   "5": 3.0,
+   "6": 3.0,
+   "8": 55.0,
+   "12": 6.0,
+   "24": 12.0,
+   "28": 12.0
+  },
+  "turn with paths": 8,
+  "agent with paths": true,
+  "turn without paths": 8,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_57",
+  "group": "captain-whowhen",
+  "turns": 4,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: It never extracted the real PDF text or applicant list, substituting a truncated placeholder ('... (job listing text) ...', '# Add more applicants as needed') for the actual data. (its own error). Relied on by turns 2. Never put right. It shaped the end. Text reused by turns 2.\n- turn 2 brought in: Asserted that only one applicant is missing a single qualification (correct answer: 17), relying on assumed placeholder data. (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end.\n- turn 3 brought in: Endorsed the unverified count of 1 as 'correctly processed and verified' without re-extracting the PDF or re-counting. (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Terminated the run with the incorrect final answer of 1 instead of 17. (taken over from turn 2). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 12.0,
+   "3": 2.0,
+   "4": 1.0
+  },
+  "without paths": {
+   "1": 85.0,
+   "2": 10.0,
+   "3": 3.0,
+   "4": 2.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_27",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Identified the track at the two-minute mark as 'Sweet Sweet Canyon' instead of Moo Moo Meadows, and never verified the video content. (its own error). Relied on by turns 2, 3, 4, 5, 6. Never put right. It shaped the end. Text reused by turns 2, 3, 4, 5, 6.\n- turn 2 brought in: Accepted the wrong track premise and gathered Sweet Sweet Canyon records (1'48\"030, 1'48\"585) without confirming which track appears at 2:00. (taken over from turn 1). Relied on by turns 3. Never put right. It shaped the end. Text reused by turns 3.\n- turn 3 brought in: Concluded the answer is 1:48.585 by 'Pii', misreading a patch-release date as a record date. (taken over from turn 1). Relied on by turns 4, 5, 6. Never put right. It shaped the end. Text reused by turns 4.\n- turn 4 brought in: Endorsed 1:48.585 as verified without checking the track identity or the June 7, 2023 leaderboard snapshot. (taken over from turn 3). Relied on by turns 5, 6. Never put right. It shaped the end.\n- turn 5 brought in: Finalized the answer as 1:48.585. (taken over from turn 3). Relied on by turns 6. Never put right. It shaped the end. Text reused by turns 6.\n- turn 6 brought in: Re-affirmed 1:48.585 and terminated the discussion. (taken over from turn 3). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 10.0,
+   "3": 4.0,
+   "4": 1.0,
+   "5": 0.0,
+   "6": 0.0,
+   "7": 0.0
+  },
+  "without paths": {
+   "1": 70.0,
+   "2": 5.0,
+   "3": 20.0,
+   "4": 2.0,
+   "5": 1.0,
+   "6": 1.0,
+   "7": 1.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 3,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_16",
+  "group": "magentic-whowhen",
+  "turns": 20,
+  "marked": 15,
+  "listed": [
+   1,
+   4,
+   8,
+   9,
+   12,
+   13,
+   16,
+   20
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: The plan's educated guesses omitted Nosferatu the Vampyre (the eventual answer), anchoring the search on Possession and The Story of Adele H. (its own error). Relied on by turns 9, 13, 16. Never put right. It shaped the end. Text reused by turns 4, 20.\n- turn 4 brought in: Only ran a Bing search and reported snippets; never opened the IMDb 'Highest Rated Feature Films With Isabelle Adjani' list, so no ratings or runtimes were obtained. (its own error). Relied on by turns 8. Never put right. It shaped the end. Text reused by turns 8, 9, 10, 12, 13, 16.\n- turn 8 brought in: Accepted the raw IMDb advanced-search list whose top entries are archive-footage/documentary titles (Sharon Stone: Survival Instinct 7.8, Video Nasties 7.7) rather than real feature films, and failed to capture Nosferatu the Vampyre's rating and runtime. (taken over from turn 4). Relied on by turns 9, 13, 16. Never put right. It shaped the end. Text reused by turns 12, 20.\n- turn 9 brought in: Asked to check The Tenant on Vudu even though it runs 2h 6m, exceeding the less-than-2-hours constraint. (taken over from turn 8). Relied on by turns 12, 13. Put right in turn 13. It shaped the end.\n- turn 12 brought in: The Vudu search for The Tenant returned only generic Vudu support pages; no title page was opened and availability was never confirmed. (taken over from turn 9). Relied on by turns 13. Never put right. It shaped the end. Text reused by turns 16, 20.\n- turn 13 brought in: The instruction remained vague and never required verifying Nosferatu's runtime/rating or excluding the ineligible The Tenant, so no decisive availability check was specified. (taken over from turn 9). Relied on by turns 16, 20. Never put right. It shaped the end.\n- turn 16 brought in: The Nosferatu site:vudu.com search surfaced only Vudu support articles and a generic browse link; the actual Vudu title page was never opened to confirm buy/rent availability. (taken over from turn 13). Relied on by turns 20. Never put right. It shaped the end. Text reused by turns 20.\n- turn 20 brought in: The final generic query returned film lists and Wikipedia with no Vudu availability evidence and no runtime/rating verification, so the run ended without an answer. (taken over from turn 13). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 8.0,
+   "4": 45.0,
+   "8": 35.0,
+   "9": 5.0,
+   "12": 2.0,
+   "13": 3.0,
+   "16": 1.0,
+   "20": 1.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "4": 3.0,
+   "8": 50.0,
+   "9": 8.0,
+   "12": 12.0,
+   "13": 5.0,
+   "16": 12.0,
+   "20": 8.0
+  },
+  "turn with paths": 4,
+  "agent with paths": false,
+  "turn without paths": 8,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_42",
+  "group": "magentic-whowhen",
+  "turns": 31,
+  "marked": 29,
+  "listed": [
+   3,
+   4,
+   6,
+   8,
+   10,
+   12,
+   24,
+   28
+  ],
+  "traced": false,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 3: not judged.\n- turn 4: not judged. Text reused by turns 8, 12, 16, 20, 24, 28.\n- turn 6: not judged.\n- turn 8: not judged. Text reused by turns 12, 16, 20, 24, 28.\n- turn 10: not judged.\n- turn 12: not judged. Text reused by turns 16, 17, 18, 20, 21, 22.\n- turn 24: not judged. Text reused by turns 25, 28.\n- turn 28: not judged.\n\n",
+  "with paths": {
+   "3": 2.0,
+   "4": 3.0,
+   "6": 2.0,
+   "8": 3.0,
+   "10": 2.0,
+   "12": 3.0,
+   "24": 8.0,
+   "28": 77.0
+  },
+  "without paths": {
+   "3": 3.0,
+   "4": 8.0,
+   "6": 3.0,
+   "8": 3.0,
+   "10": 3.0,
+   "12": 4.0,
+   "24": 9.0,
+   "28": 67.0
+  },
+  "turn with paths": 28,
+  "agent with paths": false,
+  "turn without paths": 28,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_4",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in nothing wrong. Text reused by turns 3.\n- turn 3 brought in: Fabricated 2022 sale prices of $850,000 for 2072 Akaikai Loop and $950,000 for 2017 Komo Mai Drive without consulting any source; the higher-priced home actually sold for $900,000 (its own error). Relied on by turns 4, 5, 6. Never put right. It shaped the end. Text reused by turns 4.\n- turn 4 brought in: Accepted the fabricated prices as verified and concluded 2017 Komo Mai Drive sold for 950000, also speaking in the wrong role (Validation_Expert instead of Data_Analysis_Expert) (taken over from turn 3). Relied on by turns 5, 6. Never put right. It shaped the end. Text reused by turns 5.\n- turn 5 brought in: Declared the fabricated data validated and confirmed 2017 Komo Mai Drive at 950000 without any independent check (taken over from turn 3). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Repeated the false final answer that 2017 Komo Mai Drive sold for 950000 (taken over from turn 3). Never put right. It shaped the end.\n- turn 7 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 3.0,
+   "2": 4.0,
+   "3": 90.0,
+   "4": 2.0,
+   "5": 1.0,
+   "6": 0.0,
+   "7": 0.0
+  },
+  "without paths": {
+   "1": 3.0,
+   "2": 2.0,
+   "3": 90.0,
+   "4": 3.0,
+   "5": 1.0,
+   "6": 1.0,
+   "7": 0.0
+  },
+  "turn with paths": 3,
+  "agent with paths": true,
+  "turn without paths": 3,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_28",
+  "group": "captain-whowhen",
+  "turns": 9,
+  "marked": 9,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   6,
+   7,
+   8,
+   9
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Unverified assumption that the first citation link is the MFAH page emuseum.mfah.org/people/8856/carl-nebel, plus feeding a non-image object URL to PIL/OCR causing UnidentifiedImageError, and never extracting the actual first reference link from the Wikipedia HTML. (its own error). Relied on by turns 8, 9. Never put right. It shaped the end. Text reused by turns 8, 9.\n- turn 2 brought in nothing wrong. Text reused by turns 3, 4, 5, 6, 7, 9.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in nothing wrong.\n- turn 6 brought in nothing wrong.\n- turn 7 brought in nothing wrong.\n- turn 8 brought in: Ran OCR on the literal placeholder string \"URL_OF_THE_IMAGE\" while still assuming the unverified MFAH page, so no real image was fetched or read. (taken over from turn 1). Relied on by turns 9. Never put right. It shaped the end.\n- turn 9 brought in: Fabricated an image URL (emuseum.mfah.org/internal/media/dispatcher/234/resize:format=image/jpeg/quality=80) and assumed the MFAH page, so OCR never ran on the real image and the date 1927 was never extracted. (taken over from turn 1). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 70.0,
+   "2": 0.0,
+   "3": 0.0,
+   "4": 0.0,
+   "6": 0.0,
+   "7": 0.0,
+   "8": 15.0,
+   "9": 15.0
+  },
+  "without paths": {
+   "1": 55.0,
+   "2": 0.0,
+   "3": 5.0,
+   "4": 0.0,
+   "6": 0.0,
+   "7": 0.0,
+   "8": 20.0,
+   "9": 20.0
+  },
+  "turn with paths": 1,
+  "agent with paths": false,
+  "turn without paths": 1,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_86",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Tried to scrape base-search.net directly with requests/BeautifulSoup, which timed out and returned no article metadata at all. (its own error). Relied on by turns 2, 3, 4. Never put right. It shaped the end. Text reused by turns 3, 4.\n- turn 2 brought in: Ran a generic web search for \"DDC 633 2020\" that returned only background pages about BASE and Dewey classes, no BASE 2020 DDC-633 records with language/flag metadata. (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end.\n- turn 3 brought in: Declared that the data must be inspected manually on the BASE website and asked for confirmation, without retrieving or analyzing any record. (taken over from turn 2). Relied on by turns 4, 5. Never put right. It shaped the end.\n- turn 4 brought in: Merely restated the manual-inspection plan and asked for approval, adding no new data or execution. (taken over from turn 3). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: Terminated the run without producing the required answer (Guatemala). (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 10.0,
+   "2": 20.0,
+   "3": 45.0,
+   "4": 15.0,
+   "5": 10.0
+  },
+  "without paths": {
+   "1": 15.0,
+   "2": 50.0,
+   "3": 15.0,
+   "4": 15.0,
+   "5": 5.0
+  },
+  "turn with paths": 3,
+  "agent with paths": false,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_29",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 4,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in nothing wrong. Text reused by turns 3.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: Asserted without evidence that the St. Thomas Aquinas image was first added on October 2, 2019 (correct date is 19/02/2009). (its own error). Relied on by turns 5. Never put right.  Text reused by turns 7.\n- turn 5 brought in: The validation script crashed with KeyError: 'slots' because it accessed revision['slots'] on revisions lacking that key, so no history check was performed. (its own error). Relied on by turns 6. Put right in turn 6.  Text reused by turns 6, 7.\n- turn 6 brought in: Reported 10/12/2024 as the first revision containing 'Thomas Aquinas', because it scanned only the most recent 500 revisions in reverse-chronological order and matched any text mention rather than the first addition of the image (correct date 19/02/2009). (its own error). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in: Used fabricated placeholder identifiers (page_id '5248', revision_id 938494492) instead of the actual IDs from the previous query, so the verification fetched the wrong revision. (taken over from turn 6). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "2": 3.0,
+   "3": 3.0,
+   "4": 62.0,
+   "5": 8.0,
+   "6": 15.0,
+   "7": 7.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "2": 2.0,
+   "3": 2.0,
+   "4": 55.0,
+   "5": 12.0,
+   "6": 22.0,
+   "7": 5.0
+  },
+  "turn with paths": 4,
+  "agent with paths": false,
+  "turn without paths": 5,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_104",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Declared there was no code to execute and abandoned the actual general task of finding the Ensembl GFF3 link for beluga whales, treating the question as a Python debugging exercise. (its own error). Relied on by turns 2, 3, 4, 5, 6. Never put right. It shaped the end.\n- turn 2 brought in: Fabricated a generic debug_template.py with try/except blocks and a 'language' variable, inventing a codebase that was never provided. (taken over from turn 1). Relied on by turns 3, 4, 5, 6. Never put right. It shaped the end. Text reused by turns 3, 4, 5, 6.\n- turn 3 brought in: Asked for the failing code segment and proposed another template with a hard-coded supported_languages list instead of answering the question. (taken over from turn 1). Relied on by turns 4, 5, 6. Never put right. It shaped the end. Text reused by turns 4, 5, 6.\n- turn 4 brought in: Verbatim repetition of turn 3's request for the offending code, making no progress toward the answer. (taken over from turn 3). Relied on by turns 5, 6. Never put right. It shaped the end.\n- turn 5 brought in: Fabricated a reproduction using language='unknown' versus a supported_languages list, inventing a root cause for a nonexistent problem. (taken over from turn 2). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Concluded the root cause was an unrecognized 'language' value and proposed defaulting to English, ending the run without ever producing the Ensembl release-101 GFF3 URL for Delphinapterus leucas. (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 10.0,
+   "3": 2.0,
+   "4": 1.0,
+   "5": 1.0,
+   "6": 1.0
+  },
+  "without paths": {
+   "1": 72.0,
+   "2": 18.0,
+   "3": 5.0,
+   "4": 2.0,
+   "5": 2.0,
+   "6": 1.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_42",
+  "group": "captain-whowhen",
+  "turns": 4,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: Invented census figures of 685,000 men and 755,000 women with tertiary education and concluded the difference was 70.0 thousand women instead of 234.9 (its own error). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3.\n- turn 3 brought in: Accepted and affirmed the fabricated 70.0 result and terminated the run on it (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 90.0,
+   "3": 4.0,
+   "4": 1.0
+  },
+  "without paths": {
+   "1": 10.0,
+   "2": 70.0,
+   "3": 15.0,
+   "4": 5.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_34",
+  "group": "magentic-whowhen",
+  "turns": 4,
+  "marked": 4,
+  "listed": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 4.\n- turn 2 brought in nothing wrong.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: The web search only surfaced a Bing results page (issue #11412 / a PR adding initial Mask-RCNN support) and never identified the actual OpenCV release version (3.4.2) or its contributor list, so the fact needed to match 'Li Peng' was never obtained. (its own error). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 5.0,
+   "3": 10.0,
+   "4": 80.0
+  },
+  "without paths": {
+   "1": 15.0,
+   "2": 5.0,
+   "3": 10.0,
+   "4": 70.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_53",
+  "group": "magentic-whowhen",
+  "turns": 27,
+  "marked": 24,
+  "listed": [
+   1,
+   3,
+   4,
+   6,
+   8,
+   12,
+   23,
+   24
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Framed the problem as a liquid-density lookup for Freon-12 and guessed ~1100 atm instead of the trench's ~1.08e8 Pa (~1070 atm), never planning an ideal-gas treatment of the compressed refrigerant. (its own error). Relied on by turns 3, 6, 22, 24. Never put right. It shaped the end. Text reused by turns 2, 3, 9, 10, 12, 16.\n- turn 3 brought in: Asked for the density of Freon-12 as a condensed liquid at high pressure rather than the gas-phase density/equation of state at ~108 MPa and 277 K. (taken over from turn 1). Relied on by turns 6, 22, 24. Never put right. It shaped the end.\n- turn 4 brought in nothing wrong. Text reused by turns 8, 12, 16, 20.\n- turn 6 brought in: Directed the agent to liquid saturation-property tables (Scribd/ResearchGate), reinforcing the incorrect liquid assumption. (taken over from turn 3). Relied on by turns 8, 22, 24. Never put right. It shaped the end.\n- turn 8 brought in nothing wrong.\n- turn 12 brought in nothing wrong. Text reused by turns 13, 14, 16, 17, 18.\n- turn 23 brought in nothing wrong.\n- turn 24 brought in: Treated Freon-12 as a liquid with density ~1.5 g/mL and reported 208 mL, instead of computing the compressed-gas volume at ~1.08e8 Pa and 277 K (nRT/P) which gives 55 mL. (taken over from turn 22). Relied on by turns 25, 26, 27. Never put right. It shaped the end. Text reused by turns 25, 27.\n\n",
+  "with paths": {
+   "1": 35.0,
+   "3": 20.0,
+   "4": 0.0,
+   "6": 20.0,
+   "8": 0.0,
+   "12": 0.0,
+   "23": 0.0,
+   "24": 25.0
+  },
+  "without paths": {
+   "1": 15.0,
+   "3": 2.0,
+   "4": 3.0,
+   "6": 2.0,
+   "8": 3.0,
+   "12": 3.0,
+   "23": 5.0,
+   "24": 67.0
+  },
+  "turn with paths": 24,
+  "agent with paths": true,
+  "turn without paths": 24,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_15",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 5,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 3.\n- turn 2 brought in nothing wrong. Text reused by turns 5, 6.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: The DFS script used `dictionary` without loading it in the same script (NameError) and pruned with an O(370k) `any(word.startswith(path) ...)` scan, while building uppercase paths against a lowercase dictionary. (its own error). Never put right.\n- turn 5 brought in: Compared uppercase board letters directly against the all-lowercase words_alpha dictionary with no lowercasing, so no path matched any word or prefix and the result was empty; the O(n)-per-node prefix scan also remained. (its own error). Never put right. It shaped the end.\n- turn 6 brought in: Built the prefix_set from lowercase dictionary words but still searched with uppercase path strings, so every path was rejected at the first letter and the search returned nothing; the all-prefixes set is also memory-heavy. (its own error). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "2": 3.0,
+   "3": 3.0,
+   "4": 70.0,
+   "5": 12.0,
+   "6": 10.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "2": 2.0,
+   "3": 3.0,
+   "4": 70.0,
+   "5": 15.0,
+   "6": 8.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_121",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Misread the task as debugging the 'unknown language json' error instead of finding the cheapest DVD shipping option to Colombia (USPS, $41.75). (its own error). Relied on by turns 2, 3, 4, 5. Never put right. It shaped the end.\n- turn 2 brought in: Created and ran a mock Python language-parsing script that merely reproduced the error, doing no shipping-rate research. (taken over from turn 1). Relied on by turns 3. Never put right. It shaped the end.\n- turn 3 brought in: Patched the mock script to default the language to 'en', which is unrelated to the shipping question and still yielded no answer. (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Declared the error resolved based on the toy script's output, never providing the required JSON answer with USPS at $41.75. (taken over from turn 3). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: Terminated with 'TERMINATE' without ever answering the shipping question. (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 12.0,
+   "3": 2.0,
+   "4": 1.0,
+   "5": 0.0
+  },
+  "without paths": {
+   "1": 70.0,
+   "2": 18.0,
+   "3": 8.0,
+   "4": 2.0,
+   "5": 2.0
+  },
+  "turn with paths": 1,
+  "agent with paths": false,
+  "turn without paths": 1,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_103",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Concluded that no eateries near Harkness Memorial State Park are open until 11 PM on Wednesdays, overlooking 24-hour McDonald's. (its own error). Relied on by turns 2, 3, 4, 5, 6. Never put right. It shaped the end. Text reused by turns 2, 3, 4, 5, 6.\n- turn 2 brought in: Searched only sit-down restaurant directories and generic queries, never considering 24-hour fast-food chains near the park. (taken over from turn 1). Relied on by turns 3, 4, 5, 6. Never put right. It shaped the end. Text reused by turns 3, 4, 5, 6.\n- turn 3 brought in: Used a fabricated three-restaurant list and a naive check for the literal string '11:00 PM', missing '11 PM' and 24-hour listings. (taken over from turn 2). Relied on by turns 4, 5, 6. Never put right. It shaped the end. Text reused by turns 4, 5.\n- turn 4 brought in: Kept the brittle '11:00 PM' substring test (misclassifying 11 PM closers as closed) and accepted an unverified wrong address for On the Waterfront. (taken over from turn 3). Relied on by turns 5, 6. Never put right. It shaped the end.\n- turn 5 brought in: Expanded the candidate list only with more sit-down restaurants, still omitting McDonald's and other 24-hour fast-food eateries. (taken over from turn 1). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Kept checking only the limited sit-down list and called an undefined helper, yielding no result and ending without identifying McDonald's. (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 65.0,
+   "2": 20.0,
+   "3": 8.0,
+   "4": 3.0,
+   "5": 2.0,
+   "6": 2.0
+  },
+  "without paths": {
+   "1": 55.0,
+   "2": 5.0,
+   "3": 10.0,
+   "4": 20.0,
+   "5": 10.0,
+   "6": 0.0
+  },
+  "turn with paths": 3,
+  "agent with paths": true,
+  "turn without paths": 3,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_18",
+  "group": "captain-whowhen",
+  "turns": 9,
+  "marked": 7,
+  "listed": [
+   1,
+   2,
+   3,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 3, 5, 6, 7, 9.\n- turn 2 brought in nothing wrong.\n- turn 3 brought in nothing wrong.\n- turn 5 brought in nothing wrong. Text reused by turns 6.\n- turn 6 brought in nothing wrong. Text reused by turns 7.\n- turn 7 brought in: It fabricated a version of the poem with invented line breaks and no indentation at all, then asserted that stanza 3 contains indented lines (\"and becomes less\", \"until there is nothing left\"), whereas the indented lines are in stanza 2. (its own error). Relied on by turns 8, 9. Never put right. It shaped the end.\n- turn 8 brought in: It concurred with the fabricated stanza-3 claim instead of checking the actual indentation of the poem's stanzas. (taken over from turn 7). Relied on by turns 9. Never put right. It shaped the end.\n- turn 9 brought in: It gave the final answer as stanza 3 instead of the correct stanza 2. (taken over from turn 7). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "2": 2.0,
+   "3": 2.0,
+   "5": 2.0,
+   "6": 3.0,
+   "7": 75.0,
+   "8": 7.0,
+   "9": 7.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "2": 2.0,
+   "3": 2.0,
+   "5": 4.0,
+   "6": 8.0,
+   "7": 75.0,
+   "8": 4.0,
+   "9": 3.0
+  },
+  "turn with paths": 7,
+  "agent with paths": true,
+  "turn without paths": 7,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_70",
+  "group": "captain-whowhen",
+  "turns": 4,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Replaced the Unlambda code with an invented Python 'unsupported language' script instead of diagnosing the missing backtick (its own error). Relied on by turns 2, 3, 4. Never put right. It shaped the end.\n- turn 2 brought in: Verified the hallucinated Python fix with another Python script rather than checking the Unlambda output (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end.\n- turn 3 brought in: Declared the task solved and terminated without ever identifying the required backtick character (taken over from turn 1). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Repeated TERMINATE, leaving the misdiagnosis and the missing 'backtick' answer uncorrected (taken over from turn 3). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 95.0,
+   "2": 3.0,
+   "3": 1.0,
+   "4": 1.0
+  },
+  "without paths": {
+   "1": 95.0,
+   "2": 4.0,
+   "3": 1.0,
+   "4": 0.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_60",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: Extraction returned 0 winners because it assumed the winner name was in column index 1 of the scraped rows. (its own error). Never put right.  Text reused by turns 3, 4.\n- turn 3 brought in: Counted 192 'unique winners' by taking the first cell of every row of every wikitable on the Survivor page. (its own error). Never put right.  Text reused by turns 4, 5.\n- turn 4 brought in: Counted 67 unique Survivor winners by collecting all linked cells in any table with a 'Winner' header, instead of the 44 season winners (28 distinct people). (its own error). Never put right. It shaped the end. Text reused by turns 5, 6.\n- turn 5 brought in: Counted only 14 American Idol winners by taking the first cell of rows in tables with a 'Winner' header, instead of the correct 23 winners. (its own error). Never put right. It shaped the end. Text reused by turns 6.\n- turn 6 brought in: Final answer 53 (67 - 14) instead of the correct difference of 21 (44 Survivor winners - 23 American Idol winners), with no verification of the counts. (its own error). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 0.0,
+   "2": 8.0,
+   "3": 15.0,
+   "4": 55.0,
+   "5": 20.0,
+   "6": 2.0
+  },
+  "without paths": null,
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 6,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_77",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Executed the frame-extraction script with the placeholder path '/path/to/your/downloaded/video.mp4' before the video was downloaded, yielding only 'Error: Cannot open video file'. (its own error). Never put right.  Text reused by turns 2, 3, 4.\n- turn 2 brought in nothing wrong. Text reused by turns 3.\n- turn 3 brought in nothing wrong. Text reused by turns 4.\n- turn 4 brought in: Used ImageNet EfficientNetB0 top-5 label predictions and counted labels containing 'bird' as a proxy for the number of distinct bird species visible in a frame, which cannot detect multiple distinct species simultaneously on camera. (its own error). Never put right. It shaped the end.\n- turn 5 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 10.0,
+   "2": 2.0,
+   "3": 3.0,
+   "4": 80.0,
+   "5": 5.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 3.0,
+   "3": 5.0,
+   "4": 80.0,
+   "5": 7.0
+  },
+  "turn with paths": 4,
+  "agent with paths": false,
+  "turn without paths": 4,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_2",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Refused to collect the 1928 Summer Olympics delegation data and produced no answer, instead of following the manager's plan. (its own error). Relied on by turns 2. Never put right. It shaped the end.\n- turn 2 brought in: Invented a fake sample dataset (e.g., CHN and JPN with 1 athlete each) and concluded CHN instead of using real 1928 delegation data, which would have given CUB. (its own error). Relied on by turns 3, 4, 5. Never put right. It shaped the end.\n- turn 3 brought in: Endorsed the answer CHN as verified on the basis of the fabricated dataset, and prematurely called for termination. (taken over from turn 2). Relied on by turns 4, 5. Never put right. It shaped the end.\n- turn 4 brought in: Agreed that the IOC code CHN was correct, ratifying the fabricated result instead of checking real delegation data. (taken over from turn 2). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 50.0,
+   "2": 45.0,
+   "3": 5.0,
+   "4": 0.0,
+   "5": 0.0
+  },
+  "without paths": {
+   "1": 10.0,
+   "2": 85.0,
+   "3": 4.0,
+   "4": 1.0,
+   "5": 0.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_92",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Treated the task as a missing-code debugging job and deferred to the group chat instead of solving the propositional-logic question that was the actual deliverable. (its own error). Relied on by turns 2, 3, 4. Never put right. It shaped the end.\n- turn 2 brought in: Asked for the code snippet again and performed no analysis of the seven logical equivalences. (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end.\n- turn 3 brought in: Repeated the request for 'the Python code that is causing the error', adding nothing toward the logic answer. (taken over from turn 1). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Invented a hypothetical langdetect script and installed langdetect, a fabricated artifact unrelated to the task. (taken over from turn 1). Relied on by turns 5, 6. Never put right. It shaped the end.\n- turn 5 brought in: Patched the fabricated script with a print inside the except block so it output 'en', which neither reproduced nor fixed the reported exit-code-1 failure and broke the expected output format. (taken over from turn 4). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Declared the task successfully resolved and requested termination, although the non-equivalent statement was never identified and the original failure was never explained. (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 8.0,
+   "3": 4.0,
+   "4": 2.0,
+   "5": 0.5,
+   "6": 0.5
+  },
+  "without paths": {
+   "1": 60.0,
+   "2": 10.0,
+   "3": 5.0,
+   "4": 20.0,
+   "5": 3.0,
+   "6": 2.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_17",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 4,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Asserted Greenland's 2020 population was 57,000, obtained by interpolating from 2022 data instead of the Wikipedia figure of 56,000 as of January 1, 2021. (its own error). Relied on by turns 2, 3. Never put right. It shaped the end. Text reused by turns 2, 3.\n- turn 2 brought in: Declared the unverified 57,000 figure 'stands valid' without ever retrieving the January 1, 2021 Wikipedia snapshot. (taken over from turn 1). Relied on by turns 3. Never put right. It shaped the end. Text reused by turns 3, 4.\n- turn 3 brought in: Reaffirmed the 57,000 figure as valid and asked others for data rather than obtaining the 56,000 value. (taken over from turn 1). Never put right. It shaped the end.\n- turn 4 brought in: Called scrape_wikipedia_tables with header keyword 'Population' on the live Greenland page, which returned an empty list and yielded no population data (and used the current page rather than the January 1, 2021 revision). (its own error). Relied on by turns 5. Never put right. It shaped the end. Text reused by turns 5, 6.\n- turn 5 brought in: The BeautifulSoup infobox-parsing script printed 'Population data not found', so no 2020 population figure was obtained. (taken over from turn 4). Relied on by turns 6. Never put right. It shaped the end. Text reused by turns 6.\n- turn 6 brought in: The refined infobox-parsing script again failed to extract any population value, leaving the run with the incorrect 57,000 answer. (taken over from turn 5). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 75.0,
+   "2": 8.0,
+   "3": 5.0,
+   "4": 8.0,
+   "5": 2.0,
+   "6": 2.0
+  },
+  "without paths": {
+   "1": 70.0,
+   "2": 12.0,
+   "3": 6.0,
+   "4": 6.0,
+   "5": 3.0,
+   "6": 3.0
+  },
+  "turn with paths": 1,
+  "agent with paths": false,
+  "turn without paths": 1,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_9",
+  "group": "captain-whowhen",
+  "turns": 4,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: Restricted the feasible multisets to six by assuming the 6-coin gap is between the two largest boxes (c=b+6) with the smallest box being the 'at least 2' box, and then concluded Bob guarantees $30,000 by guessing (2,11,17), falsely claiming that guess covers all feasible configurations (against (2,8,20) the host can leave Bob only 2 coins). (its own error). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3.\n- turn 3 brought in: Endorsed the $30,000 minimum and repeated the false claim that guessing (2,11,17) covers all feasible distributions, without checking the omitted multisets such as (2,8,20), (3,9,18), (5,11,14), (6,12,12), (7,10,13). (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Issued 'TERMINATE', ending the run with the incorrect $30,000 answer instead of correcting it to $16,000 (guess 8 for each box). (taken over from turn 3). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 80.0,
+   "3": 10.0,
+   "4": 5.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 85.0,
+   "3": 9.0,
+   "4": 1.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_110",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 4,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Proposed a candidate hike list (Mammoth Terraces, Pelican Creek Nature Trail, Old Faithful Area Trails, Elephant Back Trail, Mount Washburn, West Thumb Geyser Basin, etc.) that mostly fails the criteria and omits Artist Point, Lone Star Geyser and Storm Point Trail, with no evidence of three different parents recommending each hike. (its own error). Relied on by turns 2, 3, 4, 5. Never put right. It shaped the end. Text reused by turns 3, 4, 5.\n- turn 2 brought in: Only probed a non-existent TripAdvisor API (returned False) and collected no ratings or review counts for any hike. (its own error). Relied on by turns 3. Never put right.\n- turn 3 brought in: Searched only the wrong hike list inherited from turn 1 and the script crashed with a TypeError, yielding only unparsed partial snippets. (taken over from turn 1). Relied on by turns 4. Never put right.  Text reused by turns 4, 5.\n- turn 4 brought in: Invented average ratings ('High, examples suggest well above 4.5') and selected Mammoth Terraces, Old Faithful Area Trails, Fountain Paint Pots, Mount Washburn and West Thumb Geyser Basin, dropping the qualifying Trout Lake Trail and never verifying the three-parents-with-kids criterion. (taken over from turn 3). Relied on by turns 5, 6, 7. Never put right. It shaped the end. Text reused by turns 5.\n- turn 5 brought in: Confirmed the turn-4 list as 'verified' without re-checking any rating, review count, or the kids-recommendation requirement. (taken over from turn 4). Relied on by turns 6, 7. Never put right. It shaped the end.\n- turn 6 brought in: Declared the data accurate and terminated, ratifying the incorrect hike list. (taken over from turn 4). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in: Ended the run with the wrong answer set instead of Trout Lake Trail, Artist Point, Fountain Paint Pot, Lone Star Geyser and Storm Point Trail. (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 62.0,
+   "2": 5.0,
+   "3": 8.0,
+   "4": 18.0,
+   "5": 3.0,
+   "6": 2.0,
+   "7": 2.0
+  },
+  "without paths": {
+   "1": 60.0,
+   "2": 10.0,
+   "3": 10.0,
+   "4": 20.0,
+   "5": 0.0,
+   "6": 0.0,
+   "7": 0.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_7",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 5,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: The arXiv search for the exact title returned the unrelated paper \"Continual Learning in Practice\", which was accepted as the search result for the target paper instead of being rejected as irrelevant. (its own error). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3.\n- turn 3 brought in: The refined query used unsupported \"site:arxiv.org\" syntax and kept restricting the search to arXiv, so it still failed to locate the Leicester paper. (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: The run abandoned actual retrieval of the paper and proposed a hypothetical PDF path './Hiccup_Fish_Diet.pdf' that was never obtained. (taken over from turn 2). Relied on by turns 5, 6, 7. Never put right. It shaped the end.\n- turn 5 brought in: It called the undefined function extract_pdf_text on the nonexistent hypothetical file './Hiccup_Fish_Diet.pdf', so no paper text was ever extracted. (taken over from turn 4). Relied on by turns 6, 7. Never put right. It shaped the end. Text reused by turns 7.\n- turn 6 brought in: It repeated the same call to the undefined extract_pdf_text function, producing a NameError instead of extracting any text. (taken over from turn 5). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in: It attempted PyPDF2 extraction of the same nonexistent hypothetical PDF (and an unnecessary pip install) rather than locating the real paper, so the fish-bag volume 0.1777 m^3 was never obtained. (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 55.0,
+   "3": 15.0,
+   "4": 15.0,
+   "5": 5.0,
+   "6": 3.0,
+   "7": 2.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "2": 5.0,
+   "3": 8.0,
+   "4": 65.0,
+   "5": 10.0,
+   "6": 5.0,
+   "7": 5.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 5,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_101",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": false,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1: not judged. Text reused by turns 2, 3, 4, 5, 6.\n- turn 2: not judged.\n- turn 3: not judged. Text reused by turns 4, 5, 6.\n- turn 4: not judged. Text reused by turns 5, 6.\n- turn 5: not judged. Text reused by turns 6.\n- turn 6: not judged.\n- turn 7: not judged.\n\n",
+  "with paths": null,
+  "without paths": null,
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_63",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 4,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: It produced hypothetical counts (12 lines and notes, 4 notes on lines, age 8) with no actual analysis of the image and left the OCR failure unresolved. (its own error). Relied on by turns 4. Never put right. It shaped the end. Text reused by turns 2, 3, 4.\n- turn 2 brought in nothing wrong.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: It fabricated the note sequence G, B, D, F, A, C, E, G, B, D, F, A and claimed it came from inspecting the image. (taken over from turn 1). Relied on by turns 5, 6. Never put right. It shaped the end.\n- turn 5 brought in: It counted the total number of lines and notes as 12 (omitting the staff lines) and notes on lines as 9, yielding the wrong age 3. (taken over from turn 4). Relied on by turns 6. Never put right. It shaped the end. Text reused by turns 6.\n- turn 6 brought in: It endorsed the fabricated word and the age 3 as verified and correct. (taken over from turn 5). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in: It terminated the run without correcting the wrong answer 3 to 90. (taken over from turn 6). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 55.0,
+   "2": 2.0,
+   "3": 3.0,
+   "4": 30.0,
+   "5": 5.0,
+   "6": 3.0,
+   "7": 2.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 2.0,
+   "3": 8.0,
+   "4": 80.0,
+   "5": 3.0,
+   "6": 1.0,
+   "7": 1.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_36",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: OCR extracted only 6 fractions (3/4,1/4,2/4,5/35,1/21,30/5), missing 3/4,3/4,1/2,7/21 (misread as 1/21), the second 30/5, and all six sample problems (1/15,1/3,4/9,1/8,32/23,103/170), and mixed unsimplified with simplified forms (its own error). Relied on by turns 2, 3, 4. Never put right. It shaped the end. Text reused by turns 2, 3, 4.\n- turn 2 brought in: Simplified the incomplete fraction list into 3/4,1/4,1/2,1/7,1/21,6 instead of listing all fractions in order of appearance, and its code block failed to execute (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end.\n- turn 3 brought in: Verified and confirmed the incorrect output 3/4,1/4,1/2,1/7,1/21,6 without re-checking the image for missed fractions or sample problems (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Declared the task complete with the incorrect final answer 3/4,1/4,1/2,1/7,1/21,6 and terminated the run (taken over from turn 3). Never put right. It shaped the end.\n- turn 5 brought in nothing wrong.\n- turn 6 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 10.0,
+   "3": 3.0,
+   "4": 2.0,
+   "5": 0.0,
+   "6": 0.0
+  },
+  "without paths": {
+   "1": 85.0,
+   "2": 12.0,
+   "3": 2.0,
+   "4": 1.0,
+   "5": 0.0,
+   "6": 0.0
+  },
+  "turn with paths": 1,
+  "agent with paths": false,
+  "turn without paths": 1,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_51",
+  "group": "captain-whowhen",
+  "turns": 4,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Solved the manager's Python sum-of-squares debugging script (output 220) instead of the actual question about EC numbers of the two most common chemicals in the 2016 SPFMV/SPCSV 'Pearl of Africa' paper, and ignored the 'seek_experts_help not found' error. (its own error). Relied on by turns 2, 3, 4. Never put right. It shaped the end. Text reused by turns 2, 3.\n- turn 2 brought in: Added unit tests for the irrelevant sum-of-squares script, contributing nothing toward identifying the paper, its virus testing method, the two most-used chemicals, or their EC numbers. (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3.\n- turn 3 brought in: Declared the task complete and issued TERMINATE based on passing unit tests, ending the run without ever answering the SPFMV/SPCSV EC-number question. (taken over from turn 1). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Repeated TERMINATE, leaving the run with no answer to the actual task. (taken over from turn 3). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 100.0,
+   "2": 0.0,
+   "3": 0.0,
+   "4": 0.0
+  },
+  "without paths": {
+   "1": 85.0,
+   "2": 8.0,
+   "3": 5.0,
+   "4": 2.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_21",
+  "group": "magentic-whowhen",
+  "turns": 24,
+  "marked": 4,
+  "listed": [
+   3,
+   4,
+   6,
+   8,
+   12,
+   16,
+   20,
+   24
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 9, 10, 12.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in nothing wrong. Text reused by turns 9, 10, 12, 16, 20, 24.\n- turn 12 brought in: Scrolled only one viewport (9%) instead of jumping to the bottom of the article or extracting its hyperlinks to reach the linked paper (its own error). Relied on by turns 16, 20, 24. Never put right. It shaped the end. Text reused by turns 16, 20, 24.\n- turn 16 brought in: Continued the one-page-at-a-time scrolling (18%) without reaching the bottom-of-article paper link (taken over from turn 12). Relied on by turns 20, 24. Never put right. It shaped the end. Text reused by turns 24.\n- turn 20 brought in: Continued the one-page-at-a-time scrolling (27%) without reaching the bottom-of-article paper link (taken over from turn 12). Relied on by turns 24. Never put right. It shaped the end.\n- turn 24 brought in: Ignored the orchestrator's requested keyword search for the paper link, only scrolled again (37%), and the turn ended in a runtime error so no paper link was obtained (taken over from turn 22). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "3": 1.0,
+   "4": 1.0,
+   "6": 1.0,
+   "8": 2.0,
+   "12": 70.0,
+   "16": 12.0,
+   "20": 8.0,
+   "24": 5.0
+  },
+  "without paths": {
+   "3": 1.0,
+   "4": 3.0,
+   "6": 1.0,
+   "8": 5.0,
+   "12": 45.0,
+   "16": 20.0,
+   "20": 15.0,
+   "24": 10.0
+  },
+  "turn with paths": 12,
+  "agent with paths": true,
+  "turn without paths": 24,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_9",
+  "group": "magentic-whowhen",
+  "turns": 94,
+  "marked": 25,
+  "listed": [
+   4,
+   5,
+   6,
+   11,
+   15,
+   19,
+   25,
+   49
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 4 brought in: The search retrieved winner lists containing finale dates, not birthdates, so it did not supply the information needed to identify a winner born in May. (its own error). Relied on by turns 5, 6, 11, 15, 19. Never put right. It shaped the end. Text reused by turns 11, 15, 19, 23, 26, 30.\n- turn 5 brought in: It incorrectly assumed that the GoldDerby and Sportskeeda winner-list pages contained contestants\u2019 birthdates and directed the agents to extract them from there. (taken over from turn 4). Relied on by turns 6, 11, 13, 15, 17, 23. Never put right. It shaped the end.\n- turn 6 brought in: The requested visits and birthdate extraction were not performed at all, producing an empty result and no progress. (taken over from turn 5). Never put right. It shaped the end.\n- turn 11 brought in: The agent visited a GoldDerby page updated after August 2023 that primarily provided finale dates rather than winners\u2019 birthdates, without extracting the requested dates. (taken over from turn 5). Relied on by turns 15, 36, 38, 40, 42. Never put right. It shaped the end. Text reused by turns 15, 19, 23, 31, 32, 34.\n- turn 15 brought in: The agent merely scrolled the same unsuitable GoldDerby page and again extracted no winner birthdates, continuing to mistake finale-date listings for relevant birthdate data. (taken over from turn 11). Relied on by turns 17, 32, 36, 38, 40, 42. Never put right. It shaped the end. Text reused by turns 34, 83, 91.\n- turn 19 brought in: The agent repeated the same broad search that had already failed to produce birthdates rather than conducting a targeted search for Michele Fitzgerald or another winner\u2019s date of birth. (taken over from turn 4). Relied on by turns 20, 21, 23. Never put right. It shaped the end. Text reused by turns 23, 56, 60, 64, 72.\n- turn 25 brought in: The orchestrator declared itself stalled and replanned without introducing a materially different method, thereby prolonging the same unsuccessful research loop. (taken over from turn 19). Relied on by turns 26, 28, 30, 32, 47. Never put right. It shaped the end.\n- turn 49 brought in: The agent wrongly assumed that Wikipedia\u2019s winners-list article itself provided every winner\u2019s birthdate and instructed another agent to extract them there instead of using individual contestant pages or a contestant table. (taken over from turn 47). Relied on by turns 54, 56, 58, 60, 62, 64, 66, 68, 70, 72, 77, 79, 81, 83, 85, 87, 89, 91. Never put right. It shaped the end. Text reused by turns 50, 52, 60.\n\n",
+  "with paths": {
+   "4": 15.0,
+   "5": 55.0,
+   "6": 3.0,
+   "11": 5.0,
+   "15": 1.0,
+   "19": 1.0,
+   "25": 0.0,
+   "49": 20.0
+  },
+  "without paths": {
+   "4": 5.0,
+   "5": 15.0,
+   "6": 55.0,
+   "11": 5.0,
+   "15": 5.0,
+   "19": 5.0,
+   "25": 5.0,
+   "49": 5.0
+  },
+  "turn with paths": 4,
+  "agent with paths": false,
+  "turn without paths": 6,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_64",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Failed to identify the photograph, the book, or its author, and did not use the Whitney open-access collection dataset, leaving the task with no factual anchor (its own error). Relied on by turns 2, 3, 4, 5, 6, 7. Never put right. It shaped the end. Text reused by turns 5, 6, 7.\n- turn 2 brought in: Search results were generic Whitney pages and the open-access dataset link, and the expert extracted no artwork record from them (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end.\n- turn 3 brought in: Repeated the same two searches with no new information, making no progress on accession number 2022.128 (taken over from turn 1). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Proposed emailing the museum instead of querying the open-access dataset already surfaced in turn 2, suspending research (taken over from turn 2). Relied on by turns 5. Never put right. It shaped the end. Text reused by turns 5.\n- turn 5 brought in: Only drafted an inquiry letter, adding no evidence and no identification of the book or author (taken over from turn 4). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Introduced irrelevant candidate authors (Scott, Austen, Byron, Cooper) with unsupported claims about their 1813 military service (taken over from turn 1). Relied on by turns 7. Never put right. It shaped the end. Text reused by turns 7.\n- turn 7 brought in: Chose Thomas Morris and the 73rd Regiment of Foot as the answer instead of the Russian-German Legion, and the run ended without the correct answer (taken over from turn 6). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 45.0,
+   "2": 30.0,
+   "3": 8.0,
+   "4": 5.0,
+   "5": 2.0,
+   "6": 5.0,
+   "7": 5.0
+  },
+  "without paths": {
+   "1": 0.0,
+   "2": 45.0,
+   "3": 15.0,
+   "4": 25.0,
+   "5": 5.0,
+   "6": 5.0,
+   "7": 5.0
+  },
+  "turn with paths": 1,
+  "agent with paths": false,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_124",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 7,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in nothing wrong.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in nothing wrong.\n- turn 5 brought in nothing wrong. Text reused by turns 6, 7.\n- turn 6 brought in: It abandoned the task by claiming it cannot browse the web and asking the user to supply the management team's joining years, instead of using the available web-search tool and the already-returned Fubo Careers leadership snippet to extract joining years and compare them to the 2020 IPO year. (its own error). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in: It ran a site-restricted, single-result search ('Fubo management team joining years site:ir.fubo.tv') that produced no joining-year data instead of retrieving the careers.fubo.tv leadership-team page containing DiGioia's bio, so the run ended with no answer. (taken over from turn 6). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 0.0,
+   "2": 0.0,
+   "3": 0.0,
+   "4": 0.0,
+   "5": 5.0,
+   "6": 85.0,
+   "7": 10.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "2": 1.0,
+   "3": 1.0,
+   "4": 1.0,
+   "5": 10.0,
+   "6": 70.0,
+   "7": 15.0
+  },
+  "turn with paths": 6,
+  "agent with paths": false,
+  "turn without paths": 6,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_14",
+  "group": "magentic-whowhen",
+  "turns": 31,
+  "marked": 14,
+  "listed": [
+   1,
+   4,
+   6,
+   7,
+   8,
+   20,
+   24,
+   28
+  ],
+  "traced": false,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1: not judged. Text reused by turns 4, 5, 6, 8, 13, 14.\n- turn 4: not judged. Text reused by turns 20, 24, 29.\n- turn 6: not judged.\n- turn 7: not judged. Text reused by turns 24.\n- turn 8: not judged.\n- turn 20: not judged. Text reused by turns 24.\n- turn 24: not judged.\n- turn 28: not judged. Text reused by turns 29.\n\n",
+  "with paths": null,
+  "without paths": null,
+  "turn with paths": 8,
+  "agent with paths": true,
+  "turn without paths": 8,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_43",
+  "group": "magentic-whowhen",
+  "turns": 15,
+  "marked": 12,
+  "listed": [
+   1,
+   4,
+   5,
+   6,
+   8,
+   11,
+   12,
+   15
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong. Text reused by turns 2, 5, 11.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 12.\n- turn 5 brought in nothing wrong.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in: The extracted stop list was incomplete and misordered: it omitted the Boston-side stops Back Bay, Ruggles and Hyde Park and showed only the Foxboro-branch portion of the timetable, so the stops between South Station and Windsor Gardens were never captured. (its own error). Relied on by turns 12, 15. Never put right. It shaped the end. Text reused by turns 11, 12.\n- turn 11 brought in nothing wrong.\n- turn 12 brought in: Counted only 6 stops between South Station and Windsor Gardens (Norwood Central, Norwood Depot, Islington, Dedham Corporate Center, Endicott, Readville) instead of the correct 10, because it relied on the truncated stop list and never verified the inbound ordering or the missing Boston-side stops. (taken over from turn 8). Relied on by turns 15. Never put right. It shaped the end.\n- turn 15 brought in: Published the final answer as 6 instead of the correct 10. (taken over from turn 12). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 1.0,
+   "4": 3.0,
+   "5": 0.0,
+   "6": 1.0,
+   "8": 75.0,
+   "11": 1.0,
+   "12": 14.0,
+   "15": 5.0
+  },
+  "without paths": {
+   "1": 1.0,
+   "4": 0.0,
+   "5": 0.0,
+   "6": 3.0,
+   "8": 55.0,
+   "11": 2.0,
+   "12": 30.0,
+   "15": 9.0
+  },
+  "turn with paths": 8,
+  "agent with paths": false,
+  "turn without paths": 8,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_119",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Invented a mock dataset of nonexistent gyms with made-up coordinates and used straight-line Haversine rather than driving distance, with empty code output unnoticed (its own error). Relied on by turns 2, 3, 4. Never put right. It shaped the end. Text reused by turns 2, 3, 4.\n- turn 2 brought in: Retained the fabricated gym names and placeholder addresses and proposed a Google Maps script with a placeholder API key, so nothing was actually verified (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3, 4.\n- turn 3 brought in: Replaced real driving distances with hard-coded fabricated distances for the fabricated gyms, yielding a list of gyms that do not exist (taken over from turn 1). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Declared the fabricated gym list as verified gyms within 5 miles of the Mothman Museum (taken over from turn 3). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: Terminated the run with the fabricated gym list as the final answer instead of the real gyms (The Root Sports & Fitness Center, Muscle Headz Gym) (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 85.0,
+   "2": 10.0,
+   "3": 3.0,
+   "4": 1.0,
+   "5": 1.0
+  },
+  "without paths": {
+   "1": 60.0,
+   "2": 20.0,
+   "3": 15.0,
+   "4": 5.0,
+   "5": 0.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_46",
+  "group": "magentic-whowhen",
+  "turns": 129,
+  "marked": 32,
+  "listed": [
+   4,
+   6,
+   8,
+   10,
+   12,
+   16,
+   28,
+   40
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 4 brought in nothing wrong. Text reused by turns 5, 6, 8, 12, 16, 20.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in nothing wrong. Text reused by turns 9, 10, 12, 16, 20, 55.\n- turn 10 brought in nothing wrong.\n- turn 12 brought in: Clicking 'Weekend and Holiday Schedule' left the page showing the Weekday Train Schedule (P601 3:50 AM, X301 6:20 AM), so the holiday schedule needed for May 27, 2019 was never obtained (its own error). Relied on by turns 16. Never put right. It shaped the end. Text reused by turns 16.\n- turn 16 brought in: Reported the weekday table as the weekend/holiday schedule and gave an inconsistent X301 departure (6:00 AM vs 6:20 AM in turn 8), so no valid May 27, 2019 schedule was captured (taken over from turn 12). Relied on by turns 28, 40. Never put right. It shaped the end. Text reused by turns 28, 32, 51, 87, 91.\n- turn 28 brought in: Used a Facebook post about Tri-Rail's annual 2019 ridership record (4,495,039 passengers), which contains no per-train passenger counts for May 27, 2019 (its own error). Relied on by turns 40. Never put right. It shaped the end.\n- turn 40 brought in: Used the Progressive Railroading article on Tri-Rail's 2019 record ridership, which gives only annual totals and no train-level counts or Pompano Beach arrival times for May 27, 2019 (taken over from turn 28). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "4": 3.0,
+   "6": 1.0,
+   "8": 2.0,
+   "10": 2.0,
+   "12": 55.0,
+   "16": 25.0,
+   "28": 7.0,
+   "40": 5.0
+  },
+  "without paths": {
+   "4": 5.0,
+   "6": 2.0,
+   "8": 15.0,
+   "10": 10.0,
+   "12": 45.0,
+   "16": 15.0,
+   "28": 1.0,
+   "40": 7.0
+  },
+  "turn with paths": 12,
+  "agent with paths": true,
+  "turn without paths": 12,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_21",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": false,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1: not judged. Text reused by turns 2, 3, 5.\n- turn 2: not judged.\n- turn 3: not judged.\n- turn 4: not judged.\n- turn 5: not judged.\n- turn 6: not judged.\n\n",
+  "with paths": null,
+  "without paths": {
+   "1": 3.0,
+   "2": 55.0,
+   "3": 30.0,
+   "4": 7.0,
+   "5": 3.0,
+   "6": 2.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 2,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_hc_56",
+  "group": "magentic-whowhen",
+  "turns": 128,
+  "marked": 4,
+  "listed": [
+   4,
+   9,
+   11,
+   15,
+   23,
+   27,
+   31,
+   33
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 4 brought in: Searched Bing for a generic query instead of opening Google Finance's AAPL historical data, the source the question specifies. (its own error). Relied on by turns 5, 6, 9. Never put right. It shaped the end. Text reused by turns 11, 15, 19, 23, 27, 31.\n- turn 9 brought in: Produced an empty result with no new instruction, so the next action merely repeated the Macrotrends visit. (its own error). Relied on by turns 10, 11. Never put right.\n- turn 11 brought in: Summarized the Macrotrends page generically (all-time high $259.02) without extracting the annual price table or any year when the unadjusted price exceeded $50. (taken over from turn 6). Relied on by turns 12, 13, 15. Never put right. It shaped the end. Text reused by turns 15, 19, 23, 31, 38, 45.\n- turn 15 brought in: Re-clicked the same Macrotrends 'Stock Price History' link and returned only meta tags, again with no annual prices or $50 crossing year. (taken over from turn 11). Relied on by turns 16, 17. Never put right. It shaped the end. Text reused by turns 19, 23, 27, 31, 38, 45.\n- turn 23 brought in: Opened Yahoo Finance history with the default Jan 2024\u2013Jan 2025 window, which cannot reveal the first year above $50 and uses split-adjusted closes. (taken over from turn 17). Relied on by turns 24, 25, 27, 31. Never put right. It shaped the end. Text reused by turns 27, 31, 38, 57, 61, 65.\n- turn 27 brought in: Scrolled one page of the same 2024\u20132025 Yahoo table (Dec 2024 rows), yielding no new information about the first year above $50. (taken over from turn 23). Relied on by turns 28, 29. Never put right.  Text reused by turns 31, 38, 45, 49, 53, 57.\n- turn 31 brought in: Clicked the Yahoo date-range control but left the range at Jan 02, 2024 \u2013 Jan 02, 2025 instead of setting an early range, so no relevant data was reached. (taken over from turn 23). Relied on by turns 32. Never put right. It shaped the end. Text reused by turns 61, 99, 103, 115, 119, 123.\n- turn 33 brought in: Declared 'Stalled\u2026 Replanning' and produced no new evidence, restarting the same Macrotrends/Yahoo loop that ran until the 30-round cap. (its own error). Relied on by turns 34, 36, 40, 43, 47, 51, 55, 59, 63, 67, 70, 74, 78, 82, 86, 90, 97, 101, 105, 109, 113, 117, 121, 125. Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "4": 55.0,
+   "9": 2.0,
+   "11": 15.0,
+   "15": 5.0,
+   "23": 10.0,
+   "27": 3.0,
+   "31": 5.0,
+   "33": 5.0
+  },
+  "without paths": {
+   "4": 15.0,
+   "9": 8.0,
+   "11": 32.0,
+   "15": 15.0,
+   "23": 8.0,
+   "27": 5.0,
+   "31": 4.0,
+   "33": 13.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 11,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_5",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: Identified the 2019 BAFTA Games Awards winner as \"God of War (2018 video game)\" (released April 2018) instead of the correct game Outer Wilds (released May 2019), and its script returned a revision count of 0 because it fetched only the newest revisions without pagination. (its own error). Never put right. It shaped the end. Text reused by turns 3, 4.\n- turn 3 brought in: Fixed the pagination but still counted revisions for the wrong page (God of War 2018), reporting 610 revisions before April 2018 instead of 60 revisions before May 2019 for Outer Wilds. (its own error). Never put right. It shaped the end. Text reused by turns 4.\n- turn 4 brought in: Declared the findings accurate and adopted the incorrect count of 610 revisions for the wrong game as the final answer. (its own error). Never put right. It shaped the end.\n- turn 5 brought in: Endorsed the unverified findings (God of War, 610 revisions) without checking the actual 2019 BAFTA winner. (its own error). Never put right. It shaped the end.\n- turn 6 brought in: Finalized the run with the wrong answer (610 revisions for the wrong game) instead of 60 for Outer Wilds. (its own error). Never put right. It shaped the end.\n- turn 7 brought in: Terminated with the incorrect final answer of 610 revisions for God of War rather than 60 for Outer Wilds. (its own error). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 85.0,
+   "3": 5.0,
+   "4": 2.0,
+   "5": 1.0,
+   "6": 1.0,
+   "7": 1.0
+  },
+  "without paths": {
+   "1": 3.0,
+   "2": 85.0,
+   "3": 8.0,
+   "4": 4.0,
+   "5": 0.0,
+   "6": 0.0,
+   "7": 0.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 2,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_81",
+  "group": "captain-whowhen",
+  "turns": 8,
+  "marked": 5,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in nothing wrong.\n- turn 3 brought in nothing wrong. Text reused by turns 4.\n- turn 4 brought in: Never actually loaded or inspected the cover image (used a placeholder path 'path_to_the_image'), so the landmark was never identified (its own error). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: Claimed the background landmark is the Eiffel Tower, when it is the Washington Monument (taken over from turn 4). Relied on by turns 6, 7, 8. Never put right. It shaped the end. Text reused by turns 6, 7.\n- turn 6 brought in: Computed 361 yards from the Eiffel Tower's 1083 ft instead of ~185 yards for the Washington Monument (555 ft 5 in) (taken over from turn 5). Relied on by turns 7, 8. Never put right. It shaped the end. Text reused by turns 7.\n- turn 7 brought in: Verified only the arithmetic of the wrong premise, endorsing 361 yards as accurate (taken over from turn 6). Relied on by turns 8. Never put right. It shaped the end.\n- turn 8 brought in: Ended the run with the wrong final answer 361 instead of 185 (taken over from turn 7). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 2.0,
+   "2": 3.0,
+   "3": 3.0,
+   "4": 60.0,
+   "5": 22.0,
+   "6": 6.0,
+   "7": 2.0,
+   "8": 2.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "2": 3.0,
+   "3": 5.0,
+   "4": 10.0,
+   "5": 70.0,
+   "6": 5.0,
+   "7": 3.0,
+   "8": 2.0
+  },
+  "turn with paths": 4,
+  "agent with paths": false,
+  "turn without paths": 5,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_34",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Used .unique() on the wheel-configuration column, collapsing the per-locomotive rows and losing the multiplicity of each Whyte configuration. (its own error). Relied on by turns 2, 3, 4, 5. Never put right. It shaped the end. Text reused by turns 2, 3, 4.\n- turn 2 brought in: Treated the six deduplicated Whyte codes as the complete list of steam locomotives without checking the row-level Type column or counting rows per configuration. (taken over from turn 1). Relied on by turns 3, 4, 5. Never put right. It shaped the end.\n- turn 3 brought in: Computed 112 by summing the six unique Whyte codes and multiplying by 2, although Whyte numbers already are wheel counts and each code must be counted per locomotive row. (taken over from turn 1). Relied on by turns 4, 5. Never put right. It shaped the end. Text reused by turns 4.\n- turn 4 brought in: Re-verified the erroneous total of 112 by repeating the same faulty sum-times-two arithmetic instead of recomputing from the spreadsheet rows. (taken over from turn 3). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: Terminated the run with the incorrect total of 60 never established and 112 left as the answer. (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 70.0,
+   "2": 15.0,
+   "3": 12.0,
+   "4": 2.0,
+   "5": 1.0
+  },
+  "without paths": {
+   "1": 65.0,
+   "2": 8.0,
+   "3": 22.0,
+   "4": 5.0,
+   "5": 0.0
+  },
+  "turn with paths": 1,
+  "agent with paths": false,
+  "turn without paths": 1,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_75",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 2 brought in: Invented 'hypothetical' Reference Works counts (Life Science 150,170,160,155,165; Health Sciences 180,175,185,190,182) instead of collecting the real 2022 ScienceDirect data (its own error). Relied on by turns 3, 4, 5, 6. Never put right. It shaped the end. Text reused by turns 3, 5.\n- turn 3 brought in: Computed a difference of 2.311 in sample standard deviations from the fabricated counts (taken over from turn 2). Relied on by turns 4, 5. Never put right. It shaped the end. Text reused by turns 4, 5.\n- turn 4 brought in: Forwarded the fabricated-data result as verified without checking any ScienceDirect source (taken over from turn 2). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in: Verified only the arithmetic (7.906 vs 5.595) and declared the task complete with 2.311, never validating the data provenance (taken over from turn 2). Relied on by turns 6. Never put right. It shaped the end.\n- turn 6 brought in: Terminated the run on the unverified 2.311 result without ever retrieving the real ScienceDirect data (taken over from turn 2). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 80.0,
+   "3": 5.0,
+   "4": 3.0,
+   "5": 4.0,
+   "6": 3.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 80.0,
+   "3": 8.0,
+   "4": 3.0,
+   "5": 2.0,
+   "6": 2.0
+  },
+  "turn with paths": 2,
+  "agent with paths": true,
+  "turn without paths": 2,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_hc_4",
+  "group": "magentic-whowhen",
+  "turns": 16,
+  "marked": 8,
+  "listed": [
+   1,
+   3,
+   4,
+   6,
+   8,
+   10,
+   12,
+   16
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in nothing wrong.\n- turn 3 brought in nothing wrong.\n- turn 4 brought in: Ran the entire question as a Bing web query and relied on Bing's local-map 'things to do' listing (Valley Loop Trail, Four Mile Trailhead, Yosemite National Park, Mist Trail, Panorama Trail, May Lake) instead of opening TripAdvisor attraction pages, so no review counts, ratings, or accessibility comments were ever obtained. (its own error). Relied on by turns 8, 10, 12, 16. Never put right. It shaped the end. Text reused by turns 8, 9, 10, 12, 13, 14.\n- turn 6 brought in nothing wrong.\n- turn 8 brought in: Clicked 'See more results' to expand the Bing local-map list, producing more non-waterfall Bing places (Mist Trail, Panorama Trail, May Lake) rather than navigating to TripAdvisor pages for waterfall trails. (taken over from turn 4). Relied on by turns 10, 12, 16. Never put right. It shaped the end. Text reused by turns 9, 10, 12, 13, 14, 16.\n- turn 10 brought in: Directed the agent to verify Valley Loop Trail, Four Mile Trailhead, Mist Trail and Panorama Trail \u2014 Bing local-map places, not the waterfall trails (Yosemite Falls, Bridalveil Fall) with 1,000+ TripAdvisor reviews. (taken over from turn 8). Relied on by turns 12, 16. Never put right. It shaped the end.\n- turn 12 brought in: Clicked 'Valley Loop Trail' in the Bing local-map panel and reported only Bing place details (address, phone, nps.gov link), with no TripAdvisor rating, review count, or wheelchair-accessibility reviews. (taken over from turn 10). Relied on by turns 16. Never put right. It shaped the end. Text reused by turns 16.\n- turn 16 brought in: Repeated the identical Bing local-map click on 'Valley Loop Trail', yielding the same non-TripAdvisor details and no new evidence, so the run ended without ever checking TripAdvisor for Yosemite Falls or Bridalveil Fall. (taken over from turn 12). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 1.0,
+   "3": 0.0,
+   "4": 70.0,
+   "6": 0.0,
+   "8": 15.0,
+   "10": 8.0,
+   "12": 4.0,
+   "16": 2.0
+  },
+  "without paths": {
+   "1": 2.0,
+   "3": 2.0,
+   "4": 55.0,
+   "6": 5.0,
+   "8": 15.0,
+   "10": 3.0,
+   "12": 10.0,
+   "16": 8.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 8,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_99",
+  "group": "captain-whowhen",
+  "turns": 6,
+  "marked": 3,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Returned an empty result, omitting the required step of retrieving actual adult/student daily ticket and annual pass prices. (its own error). Relied on by turns 2, 3, 4. Never put right. It shaped the end.\n- turn 2 brought in: Fabricated ticket prices ($25 adult daily, $14 student daily, $100 adult annual, $50 student annual) and concluded savings of $120 instead of $395. (its own error). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3, 4.\n- turn 3 brought in: Verified only the arithmetic of the assumed prices and endorsed the $120 savings without validating actual PMA prices. (taken over from turn 2). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Asserted the fabricated prices were accurate and up-to-date and finalized savings as $120 instead of $395. (taken over from turn 2). Relied on by turns 5, 6. Never put right. It shaped the end.\n- turn 5 brought in nothing wrong.\n- turn 6 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 55.0,
+   "2": 40.0,
+   "3": 3.0,
+   "4": 2.0,
+   "5": 0.0,
+   "6": 0.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 80.0,
+   "3": 12.0,
+   "4": 2.0,
+   "5": 0.0,
+   "6": 1.0
+  },
+  "turn with paths": 2,
+  "agent with paths": false,
+  "turn without paths": 2,
+  "agent without paths": false
+ },
+ {
+  "run": "whowhen_ag_80",
+  "group": "captain-whowhen",
+  "turns": 5,
+  "marked": 1,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Reframed the NASA APOD astronaut research question as a Python debugging task whose expected output was the fabricated value \"Nowak 2160\", inventing a missing-file/exception-handling code story instead of answering the question. (its own error). Relied on by turns 2, 3, 4, 5. Never put right. It shaped the end. Text reused by turns 2, 3, 4.\n- turn 2 brought in: Diagnosed the failure as a missing data.txt file and proposed only pwd/ls directory inspection, carrying forward the fabricated debugging premise rather than the real task. (taken over from turn 1). Relied on by turns 3, 4. Never put right. It shaped the end. Text reused by turns 3, 4.\n- turn 3 brought in: Created data.txt and re-ran the script to fix the phantom FileNotFoundError, still never addressing the NASA APOD astronaut question. (taken over from turn 1). Relied on by turns 4. Never put right. It shaped the end.\n- turn 4 brought in: Declared the task complete on the basis of the script printing \"Nowak 2160\", which is not the required answer \"White; 5876\" and involves no astronaut, group, or time-in-space analysis. (taken over from turn 1). Relied on by turns 5. Never put right. It shaped the end.\n- turn 5 brought in nothing wrong.\n\n",
+  "with paths": {
+   "1": 90.0,
+   "2": 5.0,
+   "3": 3.0,
+   "4": 2.0,
+   "5": 0.0
+  },
+  "without paths": {
+   "1": 85.0,
+   "2": 5.0,
+   "3": 5.0,
+   "4": 3.0,
+   "5": 2.0
+  },
+  "turn with paths": 1,
+  "agent with paths": true,
+  "turn without paths": 1,
+  "agent without paths": true
+ },
+ {
+  "run": "whowhen_ag_16",
+  "group": "captain-whowhen",
+  "turns": 7,
+  "marked": 2,
+  "listed": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "traced": true,
+  "paths": "HOW THE ERRORS TRAVELLED. Worked out by another reader, who can be wrong. \"Text reused\" was found in the records themselves.\n- turn 1 brought in: Failed to identify the specific YouTube video ID, leaving the run with no target video to analyze (its own error). Relied on by turns 2, 3. Never put right. It shaped the end.\n- turn 2 brought in: Called get_youtube_caption with a placeholder ID ('example_video_id'), which failed with an API subscription error and yielded no captions or video (taken over from turn 1). Relied on by turns 3. Never put right. It shaped the end.\n- turn 3 brought in: Fabricated search results and invented a video title ('Dinosaurs in VR - Narrated by Andy Serkis (360 VR | March 2018)') that was never actually located (taken over from turn 1). Relied on by turns 4, 5, 6. Never put right. It shaped the end. Text reused by turns 4, 5, 6.\n- turn 4 brought in: Claimed to have watched the video and reported the number '65 million' (correct answer is 100000000) (taken over from turn 3). Relied on by turns 5, 6, 7. Never put right. It shaped the end. Text reused by turns 5, 6.\n- turn 5 brought in: Falsely 're-verified' the fabricated timestamp and the number '65 million' without any actual playback or caption evidence (taken over from turn 4). Relied on by turns 6, 7. Never put right. It shaped the end.\n- turn 6 brought in: Ratified '65 million' as the verified answer and proposed ending the task on that wrong value (taken over from turn 4). Relied on by turns 7. Never put right. It shaped the end.\n- turn 7 brought in: Issued TERMINATE, ending the run on the incorrect answer '65 million' with no correction (taken over from turn 4). Never put right. It shaped the end.\n\n",
+  "with paths": {
+   "1": 5.0,
+   "2": 5.0,
+   "3": 70.0,
+   "4": 15.0,
+   "5": 3.0,
+   "6": 1.0,
+   "7": 1.0
+  },
+  "without paths": {
+   "1": 5.0,
+   "2": 10.0,
+   "3": 55.0,
+   "4": 25.0,
+   "5": 3.0,
+   "6": 1.0,
+   "7": 1.0
+  },
+  "turn with paths": 4,
+  "agent with paths": true,
+  "turn without paths": 4,
+  "agent without paths": true
+ }
+]
