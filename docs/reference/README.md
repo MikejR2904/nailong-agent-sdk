@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **338 files, 1103 classes and 4,363 functions** (methods and nested closures included).
+covers **339 files, 1110 classes and 4,375 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -657,7 +657,7 @@ the run options. Everything else is a parameter too:
 | [`agent/verification.py`](agent.md#agentverificationpy---host-registered-bounded-output-acceptance-gates) | 529 | host-registered, bounded output-acceptance gates |
 | [`agent/verifier_calibration.py`](agent.md#agentverifier_calibrationpy---a-signed-record-of-how-far-a-verifier-can-be-trusted-and-a-gate-that-refuses-one-without-it) | 596 | a signed record of how far a verifier can be trusted, and a gate that refuses one without it |
 | [`agent/wire_log.py`](agent.md#agentwire_logpy---what-an-adapter-really-sent-and-received-during-one-model-turn) | 77 | what an adapter really sent and received during one model turn |
-| [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 350 | public surface of the developer utilities |
+| [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 404 | public surface of the developer utilities |
 | [`developer_tools/agent_handoffs.py`](developer_tools.md#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 207 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](developer_tools.md#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](developer_tools.md#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -669,6 +669,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/attribute_result.py`](developer_tools.md#developer_toolsattribute_resultpy---which-tool-result-of-an-agent-run-first-failed-the-callers-check-and-which-model-turn-asked-for-it) | 207 | which tool result of an agent run first failed the caller's check, and which model turn asked for it |
 | [`developer_tools/attribute_root_cause.py`](developer_tools.md#developer_toolsattribute_root_causepy---one-ranked-answer-to-where-a-failed-run-began) | 1312 | one ranked answer to where a failed run began |
 | [`developer_tools/catalog.py`](developer_tools.md#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
+| [`developer_tools/cause_claim.py`](developer_tools.md#developer_toolscause_claimpy---an-explanation-of-a-failure-checked-against-the-run-it-explains) | 338 | an explanation of a failure, checked against the run it explains |
 | [`developer_tools/cli.py`](developer_tools.md#developer_toolsclipy---the-nailong-agent-sdk-dev-command-line) | 1135 | the `nailong-agent-sdk-dev` command line |
 | [`developer_tools/decision_links.py`](developer_tools.md#developer_toolsdecision_linkspy---which-model-turn-a-failing-finding-traces-back-to) | 355 | which model turn a failing finding traces back to |
 | [`developer_tools/decision_records.py`](developer_tools.md#developer_toolsdecision_recordspy---the-verdicts-and-approvals-a-run-recorded) | 220 | the verdicts and approvals a run recorded |
@@ -944,7 +945,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 338 files, 1103 classes and 4363 functions (including methods and nested closures), each with a written description.*
+*Coverage: 339 files, 1110 classes and 4375 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

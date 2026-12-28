@@ -1,0 +1,602 @@
+[
+ {
+  "run": "whowhen_ag_30",
+  "marked step": 3,
+  "asked again": true,
+  "first": {
+   "grade": "D",
+   "turn": 2,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "D",
+   "turn": 4,
+   "check": "supported"
+  },
+  "plain": {
+   "grade": "D",
+   "turn": 2,
+   "check": "supported"
+  }
+ },
+ {
+  "run": "gaia_task_133_gpt-4o_hy4iii19wg2y",
+  "marked step": 8,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 7,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 7,
+   "check": "supported"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 7,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "whowhen_ag_86",
+  "marked step": 1,
+  "asked again": true,
+  "first": {
+   "grade": "D",
+   "turn": 3,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 2,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "D",
+   "turn": 3,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "scikit-learn__scikit-learn-12682",
+  "marked step": 10,
+  "asked again": true,
+  "first": {
+   "grade": "P",
+   "turn": 26,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 26,
+   "check": "handed-over"
+  },
+  "plain": {
+   "grade": "P",
+   "turn": 26,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "assistantbench_task_9_gpt-4o_txdtswz9bhdt",
+  "marked step": 6,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 6,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 6,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 6,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "gaia_task_82_gpt-4o_rsu7a9vsi43f",
+  "marked step": 8,
+  "asked again": true,
+  "first": {
+   "grade": "D",
+   "turn": 10,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "D",
+   "turn": 22,
+   "check": "contradicted"
+  },
+  "plain": {
+   "grade": "D",
+   "turn": 10,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "gaia_task_158_gpt-4o_v09k8hwavwz7",
+  "marked step": 13,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 11,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 9,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "P",
+   "turn": 9,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "gaia_task_153_gpt_4o_e8732vyd8y63",
+  "marked step": 4,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 4,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 4,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 4,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "assistantbench_task_25_gpt-4o_az0e10z69rat",
+  "marked step": 8,
+  "asked again": true,
+  "first": {
+   "grade": "D",
+   "turn": 8,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "D",
+   "turn": 8,
+   "check": "supported"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 6,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "whowhen_ag_18",
+  "marked step": 7,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 7,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 6,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 7,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "whowhen_hc_20",
+  "marked step": 3,
+  "asked again": true,
+  "first": {
+   "grade": "P",
+   "turn": 20,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "D",
+   "turn": 47,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "P",
+   "turn": 20,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "gaia_task_142_gpt_4o_g62uar88ynk2",
+  "marked step": 4,
+  "asked again": true,
+  "first": {
+   "grade": "P",
+   "turn": 9,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 9,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "P",
+   "turn": 9,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "whowhen_ag_99",
+  "marked step": 3,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 2,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 2,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 2,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "gaia_task_163_gpt_4o_coyf1emzjjgy",
+  "marked step": 11,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 11,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 8,
+   "check": "contradicted"
+  },
+  "plain": {
+   "grade": "P",
+   "turn": 8,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "gaia_task_124_gpt_4o_uz6dqfin244q",
+  "marked step": 7,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 7,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 7,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 7,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "whowhen_ag_90",
+  "marked step": 5,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 2,
+   "check": "handed-over"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 1,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 2,
+   "check": "handed-over"
+  }
+ },
+ {
+  "run": "whowhen_ag_13",
+  "marked step": 4,
+  "asked again": true,
+  "first": {
+   "grade": "D",
+   "turn": 6,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "D",
+   "turn": 6,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 5,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "gaia_task_117_gpt_4o_4g54pcu5gyyj",
+  "marked step": 21,
+  "asked again": true,
+  "first": {
+   "grade": "P",
+   "turn": 24,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "D",
+   "turn": 1,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "P",
+   "turn": 24,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "whowhen_ag_36",
+  "marked step": 2,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 2,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 2,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 2,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "gaia_task_37_gpt_4o_tbzo16n97htr",
+  "marked step": 25,
+  "asked again": true,
+  "first": {
+   "grade": "D",
+   "turn": 6,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "D",
+   "turn": 6,
+   "check": "contradicted"
+  },
+  "plain": {
+   "grade": "D",
+   "turn": 6,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "whowhen_ag_21",
+  "marked step": 1,
+  "asked again": true,
+  "first": {
+   "grade": "D",
+   "turn": 3,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "D",
+   "turn": 3,
+   "check": "supported"
+  },
+  "plain": {
+   "grade": "D",
+   "turn": 3,
+   "check": "supported"
+  }
+ },
+ {
+  "run": "whowhen_ag_70",
+  "marked step": 1,
+  "asked again": false,
+  "first": {
+   "grade": "D",
+   "turn": null,
+   "check": null
+  },
+  "told": {
+   "grade": "D",
+   "turn": null,
+   "check": null
+  },
+  "plain": {
+   "grade": "D",
+   "turn": null,
+   "check": null
+  }
+ },
+ {
+  "run": "whowhen_hc_22",
+  "marked step": 4,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 17,
+   "check": "handed-over"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 16,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 17,
+   "check": "handed-over"
+  }
+ },
+ {
+  "run": "whowhen_ag_4",
+  "marked step": 3,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 3,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 4,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 3,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "whowhen_hc_46",
+  "marked step": 32,
+  "asked again": true,
+  "first": {
+   "grade": "D",
+   "turn": 53,
+   "check": "handed-over"
+  },
+  "told": {
+   "grade": "D",
+   "turn": 12,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "D",
+   "turn": 12,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "gaia_task_22_gpt_4o_ms1ouz2u61dl",
+  "marked step": 11,
+  "asked again": true,
+  "first": {
+   "grade": "P",
+   "turn": 22,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 22,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "D",
+   "turn": 20,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "whowhen_ag_39",
+  "marked step": 2,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 5,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 5,
+   "check": "contradicted"
+  },
+  "plain": {
+   "grade": "P",
+   "turn": 4,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "whowhen_hc_8",
+  "marked step": 8,
+  "asked again": true,
+  "first": {
+   "grade": "P",
+   "turn": 18,
+   "check": "contradicted"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 18,
+   "check": "handed-over"
+  },
+  "plain": {
+   "grade": "P",
+   "turn": 18,
+   "check": "contradicted"
+  }
+ },
+ {
+  "run": "assistant_bench_task_6_gpt_4o_kxg2gwp1q09n",
+  "marked step": 8,
+  "asked again": true,
+  "first": {
+   "grade": "S",
+   "turn": 8,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "S",
+   "turn": 8,
+   "check": "incomplete"
+  },
+  "plain": {
+   "grade": "S",
+   "turn": 8,
+   "check": "incomplete"
+  }
+ },
+ {
+  "run": "gaia_task_150_gpt-4o_6aov17mfviqg",
+  "marked step": 5,
+  "asked again": true,
+  "first": {
+   "grade": "P",
+   "turn": 7,
+   "check": "incomplete"
+  },
+  "told": {
+   "grade": "P",
+   "turn": 9,
+   "check": "supported"
+  },
+  "plain": {
+   "grade": "P",
+   "turn": 7,
+   "check": "incomplete"
+  }
+ }
+]

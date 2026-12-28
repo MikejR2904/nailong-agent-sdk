@@ -57,6 +57,16 @@ from .catalog import (
     build_public_api_catalog,
     write_public_api_catalog,
 )
+from .cause_claim import (
+    CauseClaim,
+    CauseEvidence,
+    CauseFinding,
+    CausePart,
+    CauseReport,
+    CauseStatus,
+    cause_feedback,
+    check_cause,
+)
 from .decision_links import DecisionRef
 from .decision_origin import DecisionOrigin, ValueBasis, ValueOrigin, decision_origin
 from .decision_sampling import DecisionSamples, sample_decision
@@ -220,7 +230,13 @@ __all__ = [
     "AuthorizationRef",
     "BlockedAttribution",
     "CauseBasis",
+    "CauseClaim",
+    "CauseEvidence",
+    "CauseFinding",
+    "CausePart",
     "CauseKind",
+    "CauseReport",
+    "CauseStatus",
     "DecisionProblem",
     "DecisionProblemKind",
     "DecisionRef",
@@ -345,6 +361,8 @@ __all__ = [
     "sample_decision",
     "ProvCheck",
     "ProvProblem",
+    "cause_feedback",
+    "check_cause",
     "check_prov",
     "export_prov",
     "estimate_families",

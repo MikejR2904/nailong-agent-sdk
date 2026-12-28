@@ -1,7 +1,9 @@
 """Send questions to one paid model, keep every answer on disk, and stop at a spending limit.
 
 The limit covers everything ever paid through one ledger file, not one run of the program. An
-answer already on disk is not asked for again. The model's private reasoning is not requested.
+answer already on disk is not asked for again. ``most_price`` (dollars per million tokens in and
+out) keeps the service from passing a question to a dearer host of the same model. The model's
+private reasoning is not requested.
 """
 
 from __future__ import annotations
@@ -32,6 +34,8 @@ class Asker:
     limit: float
     effort: str = "medium"
     most_tokens: int = 9_000
+    worst_call: float = WORST_CALL
+    most_price: tuple[float, float] | None = None
     waiting: int = 0
     spent: float = 0.0
     kept: dict[str, str] = field(default_factory=dict)
@@ -55,14 +59,14 @@ class Asker:
         with self.lock:
             if key in self.kept:
                 return self.kept[key]
-            if self.spent + (self.waiting + 1) * WORST_CALL > self.limit:
+            if self.spent + (self.waiting + 1) * self.worst_call > self.limit:
                 raise LimitReached(f"spent {self.spent:.4f} of {self.limit:.2f} dollars")
             self.waiting += 1
-        answer, cost, tokens = "", WORST_CALL, {}
+        answer, cost, tokens = "", self.worst_call, {}
         try:
             reply = self._send(question)
             usage = reply.get("usage") or {}
-            cost = float(usage.get("cost", WORST_CALL))
+            cost = float(usage.get("cost", self.worst_call))
             tokens = {name: usage.get(name) for name in ("prompt_tokens", "completion_tokens")}
             answer = reply["choices"][0]["message"].get("content") or ""
         except urllib.error.HTTPError as error:
@@ -93,6 +97,12 @@ class Asker:
             "seed": 1,
             "usage": {"include": True},
         }
+        if self.most_price:
+            prompt, completion = self.most_price
+            body["provider"] = {
+                "sort": "price",
+                "max_price": {"prompt": prompt, "completion": completion},
+            }
         request = urllib.request.Request(
             URL,
             data=json.dumps(body).encode(),

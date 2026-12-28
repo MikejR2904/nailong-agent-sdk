@@ -4,7 +4,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 | File | Lines | Role |
 |---|---:|---|
-| [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 350 | public surface of the developer utilities |
+| [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 404 | public surface of the developer utilities |
 | [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 207 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -13,6 +13,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/attribute_lineage.py`](#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 329 | trace a failing run back through what it read to the write or the retrieval that began it |
 | [`developer_tools/attribute_result.py`](#developer_toolsattribute_resultpy---which-tool-result-of-an-agent-run-first-failed-the-callers-check-and-which-model-turn-asked-for-it) | 207 | which tool result of an agent run first failed the caller's check, and which model turn asked for it |
 | [`developer_tools/catalog.py`](#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
+| [`developer_tools/cause_claim.py`](#developer_toolscause_claimpy---an-explanation-of-a-failure-checked-against-the-run-it-explains) | 338 | an explanation of a failure, checked against the run it explains |
 | [`developer_tools/cli.py`](#developer_toolsclipy---the-nailong-agent-sdk-dev-command-line) | 839 | the `nailong-agent-sdk-dev` command line |
 | [`developer_tools/decision_links.py`](#developer_toolsdecision_linkspy---which-model-turn-a-failing-finding-traces-back-to) | 355 | which model turn a failing finding traces back to |
 | [`developer_tools/reasoning_layout.py`](#developer_toolsreasoning_layoutpy---what-a-model-said-on-the-way-to-one-tool-call-turn-by-turn) | 383 | what a model said on the way to one tool call, turn by turn |
@@ -36,7 +37,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/__init__.py` - public surface of the developer utilities
 
-*386 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
+*404 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/cause_claim.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
 
 **Role in the workflow.** Re-exports the catalogue, validation, inspection, diagnosis, attribution, evidence verification and quality functions and report types.
 
@@ -411,6 +412,38 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `write_public_api_catalog(path: Path) -> PublicApiCatalog` - Writes the catalogue as indented sorted JSON through a temporary file and returns it. · *Called by:* `developer_tools/cli.py::_catalog`
 - `_describe_symbol(name: str, value: object) -> PublicApiSymbol` - Classifies a value as class, function, module or its type name. · *Called by:* `developer_tools/catalog.py::build_public_api_catalog`
 - `_package_version() -> str` - Installed version of `nailong-agent-sdk`, or `uninstalled-source-tree`. · *Called by:* `developer_tools/catalog.py::build_public_api_catalog`
+
+---
+
+### `developer_tools/cause_claim.py` - an explanation of a failure, checked against the run it explains
+
+*338 lines · depends on: `agent/model_recording.py`, `agent/model_replay.py`, `foundations/contracts.py` · used by: `developer_tools/__init__.py` · re-exported from `developer_tools`*
+
+**Role in the workflow.** A model or a person says why a run failed. This checks the parts of that explanation the records can settle and says what did not hold.
+
+**Algorithms & invariants.** Read-only, and no model is called by the check. A quote must stand in the turn the claim names. Values the wrong words brought in are followed forward to the result. A supported claim is not contradicted by the records; it is not proof of cause, which needs a replay with the turn changed (`assess_replay_repair`).
+
+**Contents**
+
+- **class `CausePart`** - `written`, `first`, `evidence`, `knowable`, `result` or `reaches`: what a claim is checked for.
+- **class `CauseStatus`** - `supported`, `incomplete` (part cannot be told), `handed-over` (an earlier turn wrote the words) or `contradicted`.
+- **class `CauseEvidence`** - A quote, the turn it stands in and what it shows.
+- **class `CauseClaim`** - The explanation: turn, mistake, wrong words, what should have been done, words of the result, quotes.
+- **class `CauseFinding`** - One checked part, whether it holds and why.
+- **class `CauseReport`** - The findings, the status, the first turn with the wrong words and the path to the result.
+- **class `_Turn`** - The text one turn was shown and the text it wrote.
+- `check_cause(run_root: Path, run_id: str, claim: CauseClaim) -> CauseReport` - Checks a claim against the recorded turns. Calls no model.
+- `cause_feedback(report: CauseReport) -> str` - What did not hold, one line each.
+- `_turns(run_root: Path, run_id: str) -> list[_Turn]` - The recorded turns as text.
+- `_strings(value: Any) -> Iterator[str]` - Every text and number in a recorded body.
+- `_flat(texts: Iterator[str] | Sequence[str]) -> str` - Texts joined with single spaces.
+- `_holds(text: str, quote: str) -> bool` - Whether a quote stands in a text as whole words, ignoring case.
+- `_written(turns: list[_Turn], named: _Turn, quote: str) -> tuple[list[CauseFinding], int | None]` - Whether the turn wrote the words and was the first to.
+- `_evidence(at: dict[int, _Turn], claim: CauseClaim) -> list[CauseFinding]` - Whether each quote is where the claim says, and whether the turn had been shown any.
+- `_result(turns: list[_Turn], claim: CauseClaim) -> tuple[CauseFinding, int | None]` - Whether the wrong result was written at or after the turn, and where last.
+- `_path(turns: list[_Turn], claim: CauseClaim, end: int) -> tuple[list[int], CauseFinding]` - Follows new values from the wrong words to the result.
+- `_status(findings: list[CauseFinding]) -> CauseStatus` - The status from the findings.
+- `_summary(claim: CauseClaim, status: CauseStatus, first_turn: int | None, findings: list[CauseFinding]) -> str` - The status in a sentence.
 
 ---
 

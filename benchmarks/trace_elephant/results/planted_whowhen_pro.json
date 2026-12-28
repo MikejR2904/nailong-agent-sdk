@@ -1,0 +1,65 @@
+{
+ "all": {
+  "runs": 6253,
+  "ranker": 0.847,
+  "any turn": 0.289,
+  "first turn": 0.144,
+  "last turn": 0.494
+ },
+ "alfagent": {
+  "runs": 311,
+  "ranker": 0.643,
+  "any turn": 0.033,
+  "first turn": 0.084,
+  "last turn": 0.0
+ },
+ "debate": {
+  "runs": 445,
+  "ranker": 0.845,
+  "any turn": 0.5,
+  "first turn": 0.542,
+  "last turn": 0.458
+ },
+ "dylan": {
+  "runs": 152,
+  "ranker": 0.875,
+  "any turn": 0.36,
+  "first turn": 0.414,
+  "last turn": 0.0
+ },
+ "macnet": {
+  "runs": 261,
+  "ranker": 0.935,
+  "any turn": 0.354,
+  "first turn": 0.582,
+  "last turn": 0.0
+ },
+ "magentic-one": {
+  "runs": 811,
+  "ranker": 0.713,
+  "any turn": 0.222,
+  "first turn": 0.11,
+  "last turn": 0.56
+ },
+ "mathchat": {
+  "runs": 920,
+  "ranker": 0.867,
+  "any turn": 0.316,
+  "first turn": 0.205,
+  "last turn": 0.788
+ },
+ "metagpt": {
+  "runs": 81,
+  "ranker": 0.79,
+  "any turn": 0.333,
+  "first turn": 0.827,
+  "last turn": 0.0
+ },
+ "smolagents": {
+  "runs": 3272,
+  "ranker": 0.888,
+  "any turn": 0.285,
+  "first turn": 0.022,
+  "last turn": 0.52
+ }
+}

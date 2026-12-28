@@ -64,16 +64,16 @@ def candidates(scores: Sequence[float]) -> list[int]:
 def question(run: list[Turn], named: Sequence[int], task: str, truth: str | None = None) -> str:
     seen = look(run)
     outline = "\n".join(
-        f"{number}. {turn.agent}: {_short(_action(turn), 170)}"
+        f"{number}. {turn.agent}: {shorten(action(turn), 170)}"
         for number, turn in enumerate(seen, 1)
     )
     full = "\n\n".join(
-        f"--- turn {number}, {seen[number - 1].agent}\n{_short(_action(seen[number - 1]), 2_200)}\n"
-        f"RESULT: {_short(' '.join(seen[number - 1].result), 1_300)}"
+        f"--- turn {number}, {seen[number - 1].agent}\n{shorten(action(seen[number - 1]), 2_200)}\n"
+        f"RESULT: {shorten(' '.join(seen[number - 1].result), 1_300)}"
         for number in named
     )
     return ASK.format(
-        task=_short(task[:3_000], 3_000),
+        task=shorten(task[:3_000], 3_000),
         truth=f"\nCORRECT ANSWER\n{truth[:500]}\n" if truth else "",
         outline=outline,
         candidates=full,
@@ -162,9 +162,10 @@ def main() -> None:
         jobs = [(source, label, records, scores[label.name]) for source, label in found]
         made = list(pool.map(prepare, jobs))
     given = ask_all([row[0] for row in made], ledger, float(sys.argv[5]), [row[1] for row in made])
-    rows = []
+    rows, final = [], {}
     for (_, label), (_, named, agents), chances in zip(found, made, given, strict=True):
-        turn, agent = verdict(together(scores[label.name], chances), agents)
+        final[label.name] = together(scores[label.name], chances)
+        turn, agent = verdict(final[label.name], agents)
         rows.append(
             {
                 "group": label.group,
@@ -181,13 +182,15 @@ def main() -> None:
         for value in sorted({row[name] for row in rows}):
             told[str(value)] = report([row for row in rows if row[name] == value])
     print(json.dumps(told, indent=1))
+    if len(sys.argv) > 6:
+        Path(sys.argv[6]).write_text(json.dumps(final), encoding="utf-8")
 
 
-def _action(turn: Seen) -> str:
+def action(turn: Seen) -> str:
     return turn.said + " " + " ".join(f"{name} {arguments}" for name, arguments in turn.calls)
 
 
-def _short(text: str, limit: int) -> str:
+def shorten(text: str, limit: int) -> str:
     text = " ".join(text.split())
     return text if len(text) <= limit else f"{text[:limit]} [...]"
 

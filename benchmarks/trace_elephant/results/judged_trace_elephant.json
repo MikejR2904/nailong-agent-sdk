@@ -1,0 +1,20 @@
+{
+ "runs": 108,
+ "every turn judged": 106,
+ "step": 17,
+ "agent": 65,
+ "named because": {
+  "no turn called wrong by itself": [
+   1,
+   0
+  ],
+  "wrong by itself, not repaired": [
+   7,
+   1
+  ],
+  "wrong by itself, not repaired, leads to the end": [
+   100,
+   16
+  ]
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "MiniMax": {
+  "runs": 108,
+  "answered": 69,
+  "step": 37,
+  "agent": 83
+ },
+ "DeepSeek": {
+  "runs": 108,
+  "answered": 99,
+  "step": 34,
+  "agent": 74
+ },
+ "MiniMax and DeepSeek": {
+  "runs": 108,
+  "answered": 101,
+  "step": 33,
+  "agent": 76
+ }
+}

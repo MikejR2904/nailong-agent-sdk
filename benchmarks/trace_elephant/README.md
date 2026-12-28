@@ -119,7 +119,7 @@ Who&When, so a run is never ranked by weights that saw its question. The task's 
 SCORES is the file `both_sets.py` writes. For each run, one question to MiniMax M3.1 Flash holds the task, its
 right answer where the dataset has one, every turn in one line and the ranker's first eight in full. The
 model gives each a chance, which is added to the ranker's own with equal weight. The agent named is the one
-whose turns add up to most. `results/answers.jsonl` holds the paid answers: copied to LEDGER, it gives the
+whose turns add up to most. `results/answers.jsonl.gz` holds the paid answers: unpacked to LEDGER, it gives the
 same results again without a paid call, except for the few questions that never got an answer.
 
 | Right step | runs | here | CHIEF | ReCast | other |
@@ -142,6 +142,10 @@ same results again without a paid call, except for the few questions that never 
 | TraceElephant | **75.7%** | 72.0% |
 | Who&When | 66.5% | **77.0%** |
 
+[Soap](https://arxiv.org/abs/2610.13105) (found on 28 December, after this table) reports, averaged over three small test splits
+and without the task's answer or step labels, up to 42.6% on Captain, 30.4% on Magentic-One, 47.6% on the Captain-style runs of
+Who&When and 34.5% on the others. It is the closest rival on TraceElephant: about 36% over the two systems, against 40.2% here.
+
 CHIEF is given with the task's answer, as here. ReCast's figure for all of Who&When is worked out from its two parts.
 
 - **TraceElephant: the highest step result among the papers read here. Who&When: not.**
@@ -156,3 +160,193 @@ CHIEF is given with the task's answer, as here. ReCast's figure for all of Who&W
   half against 40. It is not used.
 - 17 TraceElephant and 5 Who&When runs got no usable answer; the ranker's order stands there.
 - All calls, trials included, cost 1.00 dollars. One pass over the 218 runs costs about 0.34.
+
+## Why Who&When is lost, and what is wasted
+
+Worked out from the paid answers, without new calls. Both halves of both sets are looked at here, so nothing
+in this part is a test.
+
+- **Long web runs.** Of the 58 Magentic-One style runs, 12 of the 19 with at most 20 turns are right, and 5 of the 39
+  longer ones. In 19 of the 58 the marked turn was not among the eight shown.
+- **Inherited plans.** Every Captain-style run opens with a message that repeats the plan its author was handed. The
+  model blamed that first turn 28 times and was right 16 times. The annotators usually marked later work.
+- **Neighbours.** The marked turn was always among those shown in Captain-style runs. Of the 62 misses, 27 are one turn away.
+- **Agents.** The agent is wrong mostly because the turn is.
+- **Weights.** Weights learned for the two opinions, or for the model's certainty, did no better than adding them up.
+- **Waste.** 124 calls ended without an answer and took 0.37 of the 1.00 dollars. Cut off at 1,500 tokens, with no second
+  try, and asked only where the ranker gives no TraceElephant turn a chance of one half, the same answers give 85 and 81
+  right instead of 86 and 79, for 0.43 dollars at list price instead of 0.75.
+
+`lean.py` acts on this: up to 20 candidates in long runs in the same room, no candidate listed twice, and a line on inherited
+plans. The marked turn is then among those shown in 51 of the 58 Magentic-One style runs instead of 39, and in 375 of all
+400 instead of 341. The questions are a quarter shorter.
+
+## How high the score can go
+
+- The labels limit it. Before they talked it over, the annotators of TraceElephant agreed on the step with a Krippendorff's alpha of
+  0.64. In [MP-Bench](https://arxiv.org/abs/2603.25001), 56% of the steps marked as failures were marked by one annotator of three.
+- The first three steps hold the marked one in 59.2% of the TraceElephant runs and 72.5% of the Who&When runs.
+- Sorted by the chance given to the first choice, the surest 40% of Who&When runs are right in 66.7%, and the surest 40% of
+  TraceElephant runs in 50.6%. These shares were read off after the fact, over both halves.
+- [Who&When Pro](https://arxiv.org/abs/2607.09996) plants one error in a run that had succeeded, so its label is known and not judged.
+  The best model there finds the step in 73.9% of text runs.
+
+## The leaner question and two models: no gain
+
+`lean.py`, asked of all 200 development runs. `results/lean_answers.jsonl` holds the answers; everything cost 0.24 dollars.
+
+| Right step | TraceElephant, 108 | Who&When, 92 | both, 200 |
+| --- | --- | --- | --- |
+| The question of `picker.py`, MiniMax | **40** | 39 | **79** |
+| Leaner, MiniMax | 37 | 40 | 77 |
+| Leaner, DeepSeek V4.1 Flash | 34 | 39 | 73 |
+| Leaner, both models | 33 | **44** | 77 |
+
+- No difference here is larger than chance: against the first row, both models together gain 11 and lose 6 on Who&When
+  (p = 0.33), and gain 6 and lose 13 on TraceElephant (p = 0.17). `picker.py` stays the method.
+- Showing the marked turn more often (186 of 200 runs instead of 168) did not make it the one chosen.
+- Cut off at 1,500 tokens, MiniMax gave no usable answer in 63 runs, most of them long ones.
+- **The models agree with each other more than with the labels.** Where both answered (133 runs) they named the same turn 100 times,
+  and that turn was the marked one 38 times. In 60 of the other 62 the marked turn had been shown to them.
+- Some of these labels contradict their own reason. `gaia_task_6` is marked at turn 1, where the team is put together, for
+  relying on Genius.com, which happens in turn 7. How many of the 62 are like this has not been counted.
+
+## A different design: judge every turn, then follow the mistakes back
+
+`judged.py`. The model first says what the run had to achieve, then calls every turn sound, harmless, wrong by itself, or wrong
+because of an earlier one. A fixed rule names the earliest turn that is wrong by itself, was never repaired and leads through the
+links in the records to the end of the run.
+
+Written down on 28 December before any scored answer was seen: one run over the 200 development runs, with the model `picker.py`
+uses; the measure is the right step, against 79 of 200 for `picker.py`; no change to the prompts or the rule afterwards. Only the
+answer format was looked at before, on eight runs of the other half. `judged.py` began with sha256 `7e62a03e5f45cbcf` at that moment.
+
+**It lost clearly.** `judged.py` was not changed afterwards. The run cost 0.48 dollars.
+
+| Right step | TraceElephant, 108 | Who&When, 92 | both, 200 |
+| --- | --- | --- | --- |
+| `picker.py` | **40** | **39** | **79** |
+| `judged.py` | 17 | 32 | 49 |
+
+- On TraceElephant it gained 5 runs and lost 28 (exact sign test, p = 0.00007). On Who&When it gained 9 and lost 16 (p = 0.23).
+- The verdicts are the weak part, not only the rule. The marked turn was called wrong by itself in 108 of 200 runs, sound in 53,
+  inherited in 21, harmless in 14, and was not judged in 4. So no rule over these verdicts could pass 54%.
+- About four turns a run were called wrong by themselves, and nothing in the verdicts says which one people marked. Taking the one
+  the ranker likes most would have given 60, worked out after the fact and still below 79.
+- The two differ in more than their design. `picker.py` also has the ranker, a guide to how people mark, and more thinking per
+  question. A stronger model might judge turns better; that was not tried.
+
+## Can the blame be learned, and what is left to gain?
+
+Worked out on 28 December from saved answers, without a paid call, after the results above were known.
+
+- **Learning which verdicts to trust does not pass `picker.py`.** Weights fitted on other questions, given the ranker and the
+  verdicts of `judged.py`, find 66 to 72 of 200, against 61 for the ranker alone. With every answer paid for so far they find 78 to
+  81, against 79.
+- **More labelled failures help, slowly.** Fitted on about 83, 171, 255 and 347 runs, the ranker alone finds 50, 58, 63 and 67 of
+  the 218 TraceElephant runs. On Who&When it goes from 59 to 65 of 182.
+- **What is left is mostly the choice among three.** On the development half, 131 runs are unsure (first choice below 0.7). In 74 of
+  them the marked turn is among the first three, and it is the first in 40. With a perfect choice there the method would find 113 of
+  200, or 56.5%.
+
+`closest.py` is built for that choice: a stronger model compares only the first three turns of an unsure run, in full.
+
+## A stronger model on the first three turns: no clear gain
+
+One run with GLM-5.3 on the 131 unsure development runs, with the prompt fixed beforehand and tried only for its format on four
+runs of the other half. It cost 0.45 dollars; `results/closest_answers.jsonl` holds the answers.
+
+| Right step | TraceElephant, 108 | Who&When, 92 | both, 200 |
+| --- | --- | --- | --- |
+| `picker.py` | 40 | 39 | 79 |
+| with `closest.py` | 41 | 41 | 82 |
+
+- 15 runs were gained and 12 lost (exact sign test, p = 0.70). The right agent, on the unsure runs, went from 92 to 88.
+- Where the marked turn was among the three it was shown, the model chose it in 38 of 73. One in three would be chance.
+- It was no better when certain: with a chance of 80% or more on one turn it was right in 18 of 59.
+
+## Runs with a planted error: Who&When Pro
+
+[Who&When Pro](https://arxiv.org/abs/2607.09996) plants one error in a run that had succeeded, so the right step is known.
+`whowhen_pro.py` reads its 6,257 text runs from the
+[authors' copy](https://huggingface.co/datasets/Leoxx/whowhen_pro) (`data/text.jsonl`, 76 MB) and leaves out the fields that say
+which turn was planted. `planted_score.py` fits the ranker and scores it on runs about other questions; no model is called. Four
+runs have no turn with the marked number and are left out.
+
+| Right step, 6,253 runs | share |
+| --- | --- |
+| Any turn / the first / the last, nothing read | 28.9% / 14.4% / 49.4% |
+| Ranker fitted on TraceElephant and Who&When only | 45.9% |
+| Ranker fitted on Pro without the system being scored | 49.6% |
+| **Ranker fitted on Pro, other questions** | **84.7%** |
+
+- **Published:** the best model asked directly finds 73.9%. ReCast reports 91.4% on a test part of 1,251 runs, trained on the rest.
+  The runs scored are not the same as ours.
+- **Most of this is not understanding.** The heaviest weights say that the planted turn has new words, holds less code and is unlike
+  the turns beside it. Planted text looks different from the text around it. On a system it was not fitted on, the ranker does no
+  better than naming the last turn.
+- Length matters: 95% with fewer than 5 turns, 76% with 5 to 9, 58% with 10 to 19, 62% with 20 or more.
+- **It does not carry over.** Adding these runs to the training, at three weights, gives 65 to 68 of 218 on TraceElephant instead
+  of 64, and 62 to 65 of 182 on Who&When instead of 65.
+- The second and third rows, the lengths and the last point come from a faster script that is not kept here.
+- So this set does not settle whether the design or the labels limit the score on real failures.
+
+## Does it know why, and not only where?
+
+The model's explanation in 29 runs (13 TraceElephant, 16 Who&When, drawn without looking at the result) was read against the
+annotators' reason on 28 December. One reader, who saw both, so this is a rough check and not a measurement.
+
+| | same mistake named | partly | different | runs |
+| --- | --- | --- | --- | --- |
+| Right step | 15 | 2 | 1 | 18 |
+| Wrong step | 5 | 1 | 5 | 11 |
+| All | 20 | 3 | 6 | 29 |
+
+- The draw was lucky: the step was right in 62% of it, against 41% overall. Weighted to 41%, the same mistake is named in about 60%.
+- In 5 of 11 misses the mistake was the right one and only the turn differed, by one or two.
+- The explanation is the model's. The ranker, which adds much of the score, reads signs and has no reason to give.
+- The model was given the right answer to the task, which makes explaining easier than in real use.
+
+### Are the explanations true to the run?
+
+All 378 saved explanations with a usable answer were compared with the records, without a model. Of the 656 passages they put
+in quotation marks, 481 (73%) stand in the run word for word, letter case and punctuation aside. The rest are shortened,
+reworded, taken from the correct answer or made up; this count cannot tell which.
+
+Quoting the blamed turn did not make the blame right: 44% on TraceElephant and 43% on Who&When, against 41% and 44% over all
+these runs. A true quote therefore makes an explanation checkable, and does not by itself find the cause.
+
+`check_cause` in the SDK now asks for the wrong words, the quotes and the wrong result, checks each against the recorded
+turns.
+
+### A test of checked explanations with a real model
+
+`checked.py`. Written down on 28 December before the first paid call:
+
+- 15 development runs from each set, none of whose labels were read for the 29 explanations above. The model is not given the
+  task's correct answer. The ranker still picks the eight turns shown in full.
+- Three tries: the first claim; where the check does not support it, a second told what did not hold; and, from the same first
+  claim, a second only asked to look again.
+- Each reason is graded against the annotators' as the same mistake, partly the same, or different, with the try hidden and the
+  order shuffled. One grader. A claim that could not be read counts as different.
+- What counts is how many of the 30 name the same mistake: told against first, and told against only asked. The right step is
+  reported next to it. With 30 runs only a large difference can show.
+
+**Result, 28 December, $0.11.** `results/checked_reasons.json`. The check supported none of the 29 first claims that could be
+read, so all 29 were tried again.
+
+| of 30 | first claim | told what did not hold | only asked to look again |
+| --- | --- | --- | --- |
+| Same mistake | **14** | 10 | 13 |
+| Partly | 7 | 10 | 9 |
+| Different or no claim | 9 | 10 | 8 |
+| Right step | 9 | 6 | 7 |
+| Contradicted, or the words came from an earlier turn | 14 | 6 | 13 |
+
+- The feedback made the claims fit the records better and the reasons no better. Four runs lost the right reason and none
+  gained it (p = 0.13), so it may do harm and is unlikely to be a large help.
+- The check does not tell right reasons from wrong ones either: 7 of the 14 first claims it faulted named the same mistake, and
+  7 of the 15 it left open.
+- The second try was therefore taken out of the SDK. `check_cause` stays, as a check of whether an explanation is true to the
+  records.
+- One grader, who also built the check. The tries were hidden, but some of the texts were nearly the same.

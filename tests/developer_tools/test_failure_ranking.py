@@ -7,6 +7,7 @@ import math
 
 import pytest
 
+from benchmarks.trace_elephant import lean
 from benchmarks.trace_elephant.ask import Asker, LimitReached
 from benchmarks.trace_elephant.both_sets import fit, parts
 from benchmarks.trace_elephant.picker import question, read, together, verdict
@@ -115,3 +116,17 @@ def test_an_answer_is_paid_for_once_and_the_limit_holds_over_restarts(tmp_path, 
     with pytest.raises(LimitReached, match="spent 0.0200 of 0.03 dollars"):
         again.ask("two")
     assert sent == ["one"]
+
+
+def test_a_long_run_sends_more_candidates_in_the_same_room():
+    short, long = _long(10), _long(60)
+    few, many = (lean.candidates([0.0] * len(run)) for run in (short, long))
+    assert (len(few), len(many)) == (8, 20)
+    asked = [lean.question(short, few, "t"), lean.question(long, many, "t")]
+    assert asked[0].count("--- turn") == 8 and asked[1].count("--- turn") == 20
+    assert "1. A: (in full below)" in asked[1] and "60. A: word" in asked[1]
+    assert len(asked[1]) < len(asked[0]) + 60 * (lean.LINE + 20) + 20 * 60
+
+
+def _long(length: int) -> list[Turn]:
+    return [Turn(number, "A", [], "word " * 2_000, []) for number in range(1, length + 1)]
