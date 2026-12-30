@@ -86,6 +86,20 @@ def test_after_hooks_see_each_result_and_async_hooks_work(tmp_path):
     assert seen == [("add", "succeeded", 5)]
 
 
+def test_hooks_get_the_ids_that_name_the_call_in_the_signed_record(tmp_path):
+    seen = []
+    hook = {"before_tool": [lambda e: seen.append(e)], "after_tool": [lambda e: seen.append(e)]}
+    with build(tmp_path, scripted(call("add", a=2, b=3), final("5")), add, **hook) as agent:
+        run = agent.run_sync("Add.").result.task_id
+        intended = [
+            (run, event.payload["tool_call_id"])
+            for event in agent.services.telemetry.iter_events(run)
+            if event.event_type == "tool.call-intended"
+        ]
+    assert intended == [(event.run_id, event.call_id) for event in seen[:1]]
+    assert seen[0].run_id == run and seen[1].call_id == seen[0].call_id
+
+
 def test_a_hook_that_returns_something_else_fails_with_a_message_that_names_it(tmp_path):
     def sloppy(event):
         return 1

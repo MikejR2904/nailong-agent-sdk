@@ -16,10 +16,15 @@ from ..tools.tools import ToolInvocationContext
 
 @dataclass(frozen=True)
 class ToolEvent:
+    """One call. ``run_id`` and ``call_id`` name it in the signed record; both are None for an event
+    that was made without a run."""
+
     tool: str
     arguments: dict[str, Any]
     iteration: int
     result: ToolExecutionResult | None = None
+    run_id: str | None = None
+    call_id: str | None = None
 
 
 BeforeTool = Callable[[ToolEvent], bool | str | None | Awaitable[bool | str | None]]
@@ -59,6 +64,8 @@ def event_for(
         arguments=dict(context.call.arguments),
         iteration=context.iteration,
         result=result,
+        run_id=context.task.id,
+        call_id=context.call.id,
     )
 
 
