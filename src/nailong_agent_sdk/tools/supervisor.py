@@ -23,6 +23,7 @@ from pydantic import Field
 
 from ..foundations.contracts import StrictModel
 from ..foundations.logging import get_logger
+from ..foundations.text import join_ends
 from ..observability.telemetry_models import TelemetryActor, TelemetryAuthority, TelemetryContext
 from ..observability.telemetry_store import TelemetryStore
 from .process_freeze import FREEZER, FrozenCommand
@@ -283,7 +284,7 @@ class ProcessSupervisor:
         finally:
             FREEZER.unregister(process.pid)
         termination_path.extend(await _drain_output(output_task, process))
-        output, total_bytes = bytes(capture.retained), capture.total
+        output, retained, total_bytes = capture.text, capture.retained, capture.total
         return_code = process.returncode
         exit_signal = _signal_name(return_code)
         if exit_kind is ProcessExitKind.SUCCEEDED:
@@ -311,10 +312,10 @@ class ProcessSupervisor:
             timed_out=exit_kind is ProcessExitKind.TIMED_OUT,
             cancelled=exit_kind is ProcessExitKind.CANCELLED,
             resource_limited=exit_kind is ProcessExitKind.RESOURCE_LIMIT,
-            output=output.decode("utf-8", errors="replace"),
+            output=output,
             output_bytes_total=total_bytes,
-            output_bytes_retained=len(output),
-            output_truncated_bytes=max(0, total_bytes - len(output)),
+            output_bytes_retained=retained,
+            output_truncated_bytes=max(0, total_bytes - retained),
             termination_path=termination_path,
             resource_limits_enforced=enforced,
             resource_limits_unsupported=unsupported,
@@ -418,18 +419,38 @@ class _OutputCapture:
         self._limit = limit
         self._listener = command_output_listener.get()
         self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-        self.retained = bytearray()
+        self._head = bytearray()
+        self._tail = bytearray()
         self.total = 0
+
+    @property
+    def retained(self) -> int:
+        return len(self._head) + len(self._tail)
+
+    @property
+    def text(self) -> str:
+        return join_ends(bytes(self._head), bytes(self._tail), self.total - self.retained)
 
     async def run(self) -> None:
         if self._stream is None:
             return
         while chunk := await self._stream.read(_READ_CHUNK_BYTES):
             self.total += len(chunk)
-            remaining = self._limit - len(self.retained)
-            if remaining > 0:
-                self.retained.extend(chunk[:remaining])
+            self._keep(chunk)
             self._announce(chunk)
+
+    def _keep(self, chunk: bytes) -> None:
+        """Keep the first half of the limit and the last half, where commands report errors."""
+
+        head_limit = self._limit // 2
+        room = head_limit - len(self._head)
+        if room > 0:
+            self._head.extend(chunk[:room])
+            chunk = chunk[room:]
+        self._tail.extend(chunk)
+        excess = len(self._tail) - (self._limit - head_limit)
+        if excess > 0:
+            del self._tail[:excess]
 
     def _announce(self, chunk: bytes) -> None:
         if self._listener is None:

@@ -23,16 +23,19 @@ from ..tools.approvals import (
     ApprovalRegistry,
     ApprovalRequest,
     ApprovalStatus,
+    ApproverKeyCheck,
 )
 from .coordination_records import RunRecord, _hash_run
 from .elastic import MAX_ELASTIC_DEPTH_LIMIT, MAX_ELASTIC_NODES_LIMIT
 from .graph import StateGraph, resolve_parallelism
 from .graph_models import (
+    NODE_CANCELLATION,
     GraphNode,
     GraphNodeKind,
     GraphNodeResult,
     GraphNodeStatus,
     GraphSharedState,
+    NodeCancellation,
     NodeExecutor,
     ReplayPolicy,
 )
@@ -56,6 +59,12 @@ def _serialized[**P, R](
 
 
 _logger = get_logger("harness-coordinator")
+_CANCEL_POLL_SECONDS = 0.1
+_CANCEL_GRACE_SECONDS = 1.0
+_STOPPED_REASON = (
+    "The run was cancelled while this node was running, so it was stopped; it may already have "
+    "had an effect."
+)
 
 
 def _approvals_resolved(requests: list[ApprovalRequest]) -> bool:
@@ -83,8 +92,10 @@ class HarnessCoordinator:
         *,
         approval_sink: ApprovalEventSink | None = None,
         anchorer: AnchorTarget | None = None,
+        approver_keys: ApproverKeyCheck | None = None,
     ) -> None:
         self._anchorer = anchorer
+        self._approver_keys = approver_keys
         self._store = RunStateStore(run_root)
         self._approval_sink = approval_sink
         self._validator = PlanValidator()
@@ -274,8 +285,14 @@ class HarnessCoordinator:
 
         The scheduler commits terminal results in canonical node-ID order after
         each wave, and one save persists them together with the start of the
-        next wave. A persisted `RUNNING` state is therefore always recoverable
-        by ``recover_interrupted_run`` rather than being silently replayed.
+        next wave. A result that is ready while others of its wave still run is
+        written down at once beside the record, and ``recover_interrupted_run``
+        commits it after a crash; every other persisted `RUNNING` state is
+        recovered there rather than being silently replayed.
+
+        A cancel, from this process or another, is noticed within a fraction of
+        a second: running agents are told, given a moment to end their own
+        record, and then stopped.
         """
 
         record = self.get_run_state(run_id)
@@ -285,29 +302,105 @@ class HarnessCoordinator:
         limit = resolve_parallelism(max_parallelism)
         unsaved = False
         while True:
-            if run_id in self._cancelled:
-                self._cancel_runnable_nodes(graph)
-                return self._save(run_id, record.plan_id, graph, record.plan_validation, True)
-            wave = graph.start_runnable_wave(max_parallelism=limit)
-            if not wave:
-                if unsaved:
-                    return self._save(
+            with self._store.locked(run_id):
+                graph = self._adopt_cancel(run_id, graph)
+                if run_id in self._cancelled:
+                    return self._save_cancelled(run_id, record, graph)
+                wave = graph.start_runnable_wave(max_parallelism=limit)
+                if wave or unsaved:
+                    record = self._save(
                         run_id, record.plan_id, graph, record.plan_validation, record.cancelled
                     )
+                    self._store.drop_kept_results(run_id)
+            if not wave:
                 return record
-            record = self._save(
-                run_id, record.plan_id, graph, record.plan_validation, record.cancelled
-            )
-            wave_state = graph.shared_state
-            results = await asyncio.gather(
-                *(
-                    graph.execute_node(node, executors, shared_state=wave_state, run_id=run_id)
-                    for node in wave
-                )
-            )
+            results = await self._run_wave(run_id, graph, wave, executors)
+            graph = self._adopt_cancel(run_id, graph)
             for node, result in zip(wave, results, strict=True):
                 graph.mark_terminal(node.node_id, result)
             unsaved = True
+
+    async def _run_wave(
+        self,
+        run_id: str,
+        graph: StateGraph,
+        wave: list[GraphNode],
+        executors: Mapping[GraphNodeKind, NodeExecutor],
+    ) -> list[GraphNodeResult]:
+        wave_state = graph.shared_state
+        cancellation = NodeCancellation()
+        token = NODE_CANCELLATION.set(cancellation)
+        try:
+            tasks = {
+                asyncio.ensure_future(
+                    graph.execute_node(node, executors, shared_state=wave_state, run_id=run_id)
+                ): node
+                for node in wave
+            }
+        finally:
+            NODE_CANCELLATION.reset(token)
+        running = set(tasks)
+        try:
+            while running:
+                done, running = await asyncio.wait(
+                    running, timeout=_CANCEL_POLL_SECONDS, return_when=asyncio.FIRST_COMPLETED
+                )
+                for task in done if running else ():
+                    if not task.cancelled() and task.exception() is None:
+                        self._keep_result(run_id, tasks[task].node_id, task.result())
+                if running and self._cancel_requested(run_id):
+                    cancellation.cancel()
+                    _done, running = await asyncio.wait(running, timeout=_CANCEL_GRACE_SECONDS)
+                    break
+        finally:
+            for task in running:
+                task.cancel()
+            await asyncio.gather(*running, return_exceptions=True)
+        return [
+            GraphNodeResult(status=GraphNodeStatus.CANCELLED, reason=_STOPPED_REASON)
+            if task.cancelled() and cancellation.is_cancelled()
+            else task.result()
+            for task in tasks
+        ]
+
+    def _keep_result(self, run_id: str, node_id: str, result: GraphNodeResult) -> None:
+        try:
+            self._store.keep_result(run_id, node_id, result)
+        except OSError as error:
+            _logger.warning(
+                'The result of node "%s" in run "%s" could not be written down before its wave '
+                "ended: %s: %s",
+                node_id,
+                run_id,
+                type(error).__name__,
+                error,
+            )
+
+    def _cancel_requested(self, run_id: str) -> bool:
+        """Whether this run was cancelled here, or on disk by another process."""
+
+        if run_id in self._cancelled:
+            return True
+        if self._store.fingerprint(run_id) == self._fingerprints.get(run_id):
+            return False
+        try:
+            return self._store.peek_cancelled(run_id)
+        except (OSError, ValueError):
+            return False
+
+    def _adopt_cancel(self, run_id: str, graph: StateGraph) -> StateGraph:
+        """The graph to go on with: the one on disk when another process cancelled the run."""
+
+        if run_id in self._cancelled or not self._cancel_requested(run_id):
+            return graph
+        self.get_run_state(run_id)
+        return self._graphs[run_id]
+
+    def _save_cancelled(self, run_id: str, record: RunRecord, graph: StateGraph) -> RunRecord:
+        self._cancel_runnable_nodes(graph)
+        saved = self._save(run_id, record.plan_id, graph, record.plan_validation, True)
+        self._store.drop_kept_results(run_id)
+        return saved
 
     @_serialized
     def recover_interrupted_run(
@@ -321,8 +414,14 @@ class HarnessCoordinator:
 
         record = self.get_run_state(run_id)
         graph = self._graphs[run_id]
+        kept = self._store.kept_results(run_id)
+        for node_id in sorted(kept):
+            if node_id in graph.nodes and graph.status(node_id) is GraphNodeStatus.RUNNING:
+                graph.mark_terminal(node_id, kept[node_id])
         graph.recover_interrupted(replayable_node_ids, is_replayable=is_replayable)
-        return self._save(run_id, record.plan_id, graph, record.plan_validation, record.cancelled)
+        saved = self._save(run_id, record.plan_id, graph, record.plan_validation, record.cancelled)
+        self._store.drop_kept_results(run_id)
+        return saved
 
     def submit_approval(
         self,
@@ -386,7 +485,9 @@ class HarnessCoordinator:
         registry = self._approvals.get(run_id)
         if registry is None:
             registry = ApprovalRegistry(
-                self._store.approvals_path(run_id), sink=self._approval_sink
+                self._store.approvals_path(run_id),
+                sink=self._approval_sink,
+                approver_keys=self._approver_keys,
             )
             self._approvals[run_id] = registry
         return registry

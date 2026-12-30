@@ -27,6 +27,10 @@ FORBIDDEN_PARAMETERS = frozenset(
     }
 )
 
+LAST_STEP_NOTE = (
+    "This is the last step of this run: a tool call now leaves no step to answer in. Give the "
+    "answer you have and say what is unfinished."
+)
 SYSTEM_PROMPT = (
     "You are an untrusted proposal component in a governed agent runtime. "
     "Use only declared function tools when a tool is needed. If no tool is needed, "
@@ -219,6 +223,10 @@ def volatile_context(context: ModelContext) -> dict[str, Any]:
     ]
     volatile["project_state"] = context.project_state.model_dump(mode="json")
     volatile["iteration"] = context.iteration
+    if context.max_iterations is not None:
+        volatile["max_iterations"] = context.max_iterations
+        if context.iteration >= context.max_iterations:
+            volatile["last_step"] = LAST_STEP_NOTE
     return volatile
 
 

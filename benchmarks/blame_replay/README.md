@@ -196,3 +196,52 @@ comparison with the other readers was stopped as written down, and only the proo
 - The proofs hold on fresh runs with nothing changed: with the ten before, 17 of 18, on two sizes of the same kind of task.
 - In 3 of the 8 the model repeated its own mistake when it redid the step. The older guard would have thrown out or left open
   these right blames; asking which of the two findings follows kept all three.
+
+## Two mistakes in one run, 28 December 2026
+
+`two_faults.py`, `two_faults_results.json`. No real model and no cost. Scripted agents do 32 sizing tasks of 10 steps with planted
+mistakes, and a scripted reader names two of the turns. So this tests what is done with the names, not how well a model finds
+them. The cases were written together with the code, not beforehand: they show that it does what it is meant to, not how often
+real failures look like this.
+
+`settle_faults` puts one mistake right while the others stand, and puts them right together when none alone saves the run. *One at
+a time* is the test as it was: the first named turn that saves the run is blamed, with every later turn done again.
+
+| Runs with exactly the needed turns named | runs | one at a time | `settle_faults` |
+| --- | --- | --- | --- |
+| Two mistakes that each spoil the plan | 8 | 0 | 7 |
+| One such mistake and a harmless slip | 8 | 7 | 7 |
+| One mistake and its repetition | 8 | 8 | 8 |
+| The same, named as two mistakes of their own | 8 | 8 | 8 |
+| All | 32 | 23 | 30 |
+
+- **Why one at a time fails on two mistakes:** the replay does the later turns again and makes the second mistake no more. In 7 of
+  the 8 it blamed only the first one and called that proven.
+- The two misses of `settle_faults` are "not proven", not a wrong name. Both are the same task with a model that gets each step
+  wrong 3 times in 100, where chance spoilt too many replays.
+- In the nailong app `/causes ERROR` does this on a refused `/plan` task and drafts a lesson; `tests/test_causes.py` there runs the
+  whole way with scripted agents, up to trying the lesson on the failure it came from.
+- Not known yet: how often a real model names the right two or three turns, and whether a lesson helps on another task.
+
+## A design task: Tensor-V, 29 December 2026
+
+`tensor_v.py`, `tensor_v_results.json`. No real model and no cost. A scripted agent settles a small matrix unit in 10 steps. A
+model of the unit then executes the plan, so a mistake shows only at the end, as a wrong product, stale data or wrong cycles.
+The planted mistakes come from reading a real proposal: twice the true peak, only read-after-write checked, no cache step.
+The reader is scripted and names the planted turns, so this again tests what is done with the names. Five runs of each kind: one
+without other slips, four in which the agent also gets a step wrong 2 times in 100.
+
+| Planted | runs | exactly the needed turns blamed | each blamed turn alone |
+| --- | --- | --- | --- |
+| One mistake | 5 | 5 | enough |
+| One mistake and a harmless one | 5 | 5 | enough; the harmless one is rejected |
+| One mistake that a later turn repeats | 5 | 5 | enough; the later turn is recognised as a repetition |
+| Two mistakes | 5 | 5 | not enough, only both |
+| Three mistakes, guard on | 5 | 3 | not enough; 2 runs left as "not proven" |
+| Three mistakes, compared in pairs without the guard | 5 | 5 | not enough, only all three |
+
+- **The guard refuses some runs with many mistakes.** It asks whether the model repeats its recorded turns. A planted mistake is a
+  turn the model does not repeat, so three of them make a faithful model look unfaithful. The runs in pairs were added after this
+  was seen. The nailong app already works in pairs.
+- No wrong turn was blamed in any of the 30 runs.
+- Not shown: that a real model names the right turns on a design task, or that real design failures look like these.

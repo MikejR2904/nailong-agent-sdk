@@ -134,7 +134,14 @@ def test_a_crashed_controller_run_recovers_replayable_nodes_and_reports_it(tmp_p
             if event.event_type == "graph.interrupted-recovered"
         ]
         assert [(e.status, e.payload) for e in events] == [
-            ("recovered", {"replayed_node_ids": ["node:T1"], "failed_node_ids": []})
+            (
+                "recovered",
+                {
+                    "replayed_node_ids": ["node:T1"],
+                    "restored_node_ids": [],
+                    "failed_node_ids": [],
+                },
+            )
         ]
         done = arun(fresh.execute_graph(cid, {AGENT: finishing, ELASTIC: finishing}))
         assert set(done.graph["statuses"].values()) == {"completed"}

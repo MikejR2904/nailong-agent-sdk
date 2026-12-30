@@ -24,6 +24,9 @@ from .client import RecorderClient
 from .protocol import recorder_error
 
 _logger = get_logger("recorder")
+RETRY_FIRST_SECONDS = 1.0
+RETRY_LONGEST_SECONDS = 60.0
+_RETRIED = frozenset({"RECORDER_UNREACHABLE", "RECORDER_QUEUE_FULL"})
 
 
 @dataclass
@@ -35,7 +38,11 @@ class MirrorStats:
 
 
 class RecorderMirror:
-    """Copies each record to a recorder as the ledgers persist it."""
+    """Copies each record to a recorder as the ledgers persist it.
+
+    An asynchronous mirror that could not reach the recorder keeps trying: after a wait that grows
+    from ``retry_seconds`` to a minute it sends the run again from its ledgers, so an outage ends
+    in a complete copy. A recorder that refused a record is not asked again until ``backfill``."""
 
     def __init__(
         self,
@@ -47,8 +54,17 @@ class RecorderMirror:
         queue_size: int = 10_000,
         outbox: Path | None = None,
         origin: str | None = None,
+        retry_seconds: float = RETRY_FIRST_SECONDS,
     ) -> None:
+        if retry_seconds <= 0:
+            raise ValueError(f"retry_seconds must be above 0, got {retry_seconds!r}.")
         self._client = client
+        self._retry_seconds = retry_seconds
+        self._retry_wait = retry_seconds
+        self._retry_at = 0.0
+        self._behind: set[str] = set()
+        self._telemetry: TelemetryStore | None = None
+        self._audit: AuditTranscriptStore | None = None
         self._required = required
         self._include = include_records
         self._origin = {} if origin is None else {"origin": origin}
@@ -70,6 +86,8 @@ class RecorderMirror:
         self, telemetry: TelemetryStore | None = None, audit: AuditTranscriptStore | None = None
     ) -> None:
         required = self._required and not self._asynchronous
+        self._telemetry = telemetry or self._telemetry
+        self._audit = audit or self._audit
         if telemetry is not None:
             telemetry.add_append_listener(self._on_event, required=required)
         if audit is not None:
@@ -188,9 +206,14 @@ class RecorderMirror:
         self, telemetry: TelemetryStore, audit: AuditTranscriptStore, run_id: str
     ) -> dict[str, int]:
         self.flush()
+        return self._resend(telemetry, audit, run_id)
+
+    def _resend(
+        self, telemetry: TelemetryStore | None, audit: AuditTranscriptStore | None, run_id: str
+    ) -> dict[str, int]:
         sent = {"telemetry": 0, "audit": 0}
         outstanding = [ident for ident, item in self._unacknowledged() if item[0] == run_id]
-        for event in telemetry.iter_events(run_id):
+        for event in () if telemetry is None else telemetry.iter_events(run_id):
             self._client.append(
                 run_id,
                 "telemetry",
@@ -201,7 +224,7 @@ class RecorderMirror:
                 **self._origin,
             )
             sent["telemetry"] += 1
-        for entry in audit.iter_entries(run_id):
+        for entry in () if audit is None else audit.iter_entries(run_id):
             self._client.append(
                 run_id,
                 "audit",
@@ -216,6 +239,7 @@ class RecorderMirror:
             self._acknowledge(ident)
         with self._lock:
             self.stats.degraded -= {(run_id, "telemetry"), (run_id, "audit")}
+            self._behind.discard(run_id)
         return sent
 
     def is_degraded(self, run_id: str) -> bool:
@@ -323,6 +347,10 @@ class RecorderMirror:
             self.stats.failed += 1
             self.stats.last_error = f"{error.code}: {error}"
             self.stats.degraded.add((run_id, store))
+            if self._asynchronous and error.code in _RETRIED and run_id not in self._behind:
+                if not self._behind:
+                    self._retry_at = time.monotonic() + self._retry_wait
+                self._behind.add(run_id)
         _logger.warning(
             "The recorder did not accept a %s record of run %s; this run is no longer mirrored "
             "for that ledger: %s",
@@ -333,10 +361,39 @@ class RecorderMirror:
 
     def _drain(self) -> None:
         while True:
-            item = self._queue.get()
+            try:
+                item = self._queue.get(timeout=self._retry_in())
+            except queue.Empty:
+                self._catch_up()
+                continue
             try:
                 if item is None:
                     return
                 self._deliver(item[1], item[0])
             finally:
                 self._queue.task_done()
+            if self._retry_in() == 0:
+                self._catch_up()
+
+    def _retry_in(self) -> float | None:
+        with self._lock:
+            return max(self._retry_at - time.monotonic(), 0.0) if self._behind else None
+
+    def _catch_up(self) -> None:
+        """Send again every run that fell behind; one that fails again waits twice as long."""
+
+        with self._lock:
+            behind = sorted(self._behind)
+        try:
+            for run_id in behind:
+                self._resend(self._telemetry, self._audit, run_id)
+        except Exception as error:
+            with self._lock:
+                self.stats.last_error = f"{getattr(error, 'code', type(error).__name__)}: {error}"
+                self._retry_wait = min(self._retry_wait * 2, RETRY_LONGEST_SECONDS)
+                self._retry_at = time.monotonic() + self._retry_wait
+                if getattr(error, "code", None) not in _RETRIED:
+                    self._behind.clear()
+            return
+        with self._lock:
+            self._retry_wait = self._retry_seconds

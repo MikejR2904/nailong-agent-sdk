@@ -20,7 +20,7 @@ from ..foundations.contracts import (
     ToolDefinition,
     ToolExecutionResult,
 )
-from ..foundations.detached import abandoned_calls, run_detached_tracked
+from ..foundations.detached import AbandonedCall, abandoned_calls, run_detached_tracked
 from ..tools.policy import SideEffectClass
 from ..tools.tools import ToolInvocationContext
 
@@ -44,8 +44,29 @@ class FunctionTool:
     def name(self) -> str:
         return self.definition.name
 
-    async def run(self, call_arguments: dict[str, Any]) -> ToolExecutionResult:
-        blocking = abandoned_calls()
+    @property
+    def _changes_things(self) -> bool:
+        return self.side_effect is not SideEffectClass.READ_ONLY
+
+    def _in_the_way(self, scope: str) -> list[str]:
+        """The abandoned calls of the same agent this one must wait for: its own function, and,
+        when both may change something, any other."""
+
+        return [
+            item.label
+            for item in abandoned_calls(scope)
+            if item.label == self.name or (item.exclusive and self._changes_things)
+        ]
+
+    async def run(
+        self, call_arguments: dict[str, Any], on_late_end: Callable[[], None] | None = None
+    ) -> ToolExecutionResult:
+        """Run the function. ``on_late_end`` is called if the caller stops waiting for a blocking
+        function and it ends later."""
+
+        context = CURRENT_CALL.get()
+        scope = "" if context is None else context.agent_identity
+        blocking = self._in_the_way(scope)
         if blocking:
             return ToolExecutionResult(
                 status="failed",
@@ -61,7 +82,12 @@ class FunctionTool:
             if inspect.iscoroutinefunction(self.function):
                 returned = await self.function(**values)
             else:
-                returned = await run_detached_tracked(self.name, self.function, **values)
+                returned = await run_detached_tracked(
+                    AbandonedCall(self.name, scope, self._changes_things),
+                    on_late_end,
+                    self.function,
+                    **values,
+                )
             return ToolExecutionResult(status="succeeded", output=to_jsonable_python(returned))
         except Exception as error:
             message = f'Tool "{self.name}" raised {type(error).__name__}: {error}'

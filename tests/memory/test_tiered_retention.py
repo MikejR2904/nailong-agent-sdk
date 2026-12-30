@@ -248,3 +248,10 @@ def test_a_pessimistic_calibration_stops_the_planner_from_trusting_summaries():
     assert trusting.summary_ids
     assert sceptical.summary_ids == ()
     assert sceptical.token_cost <= ctx.token_budget
+
+
+def test_a_value_shorter_than_the_cut_can_be_summarized():
+    store = InMemoryEpisodeStore()
+    record = store.open_exploratory("a", content={"note": "a value of thirty characters.."})
+    summary = summarize_episode(record, {}, 1, 0.9, short_value_chars=8)
+    assert summary.episode_id == record.id

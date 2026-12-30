@@ -435,3 +435,54 @@ What the saved paths show, looked at afterwards and so not a test:
   named the earlier turn.
 - **Both often tell the same story.** In a sample of 14 of those 74, the experts mostly marked the turn that stated the wrong thing as
   fact, while the tracer went back to the turn that had failed to find it out.
+
+## Do we name the same mistake when the turn is wrong?
+
+Written down on 28 December before any of the pairs below was read.
+
+- 60 of the 121 development runs where `picker.py` names the wrong turn, and 20 of the 79 where it names the right one, drawn by
+  chance among those with a saved explanation. They are mixed, and every turn number is taken out of both texts.
+- For each, the model's explanation is compared with the experts' reason: **same** (the same wrong claim, choice, edit or omission),
+  **partly** (the same part of the work, but another fault in it, or only one of two named faults), **different**, or **vague** (the
+  experts' reason does not say enough to compare).
+- Only then are the turns uncovered, and each miss is sorted by why it missed, from the records.
+- One grader, a language model, who also built the method. A second reader should check a sample before the numbers are relied on.
+- Counted: the share graded same, with a 95% range, and how often the grades of the 20 right ones agree with their turn.
+
+**Result: in 23 of the 60 misses (38%, range 27% to 51%) we name the same mistake as the experts.** `results/graded_reasons.json`
+holds every grade and why each turn was missed.
+
+| | same | partly | different | vague |
+| --- | --- | --- | --- | --- |
+| Wrong turn, 60 | 23 | 22 | 11 | 4 |
+| Right turn, 20 | 13 | 4 | 2 | 1 |
+
+| Why the turn was missed | runs |
+| --- | --- |
+| Another fault of the same run, or only partly the same one; ours comes later | 17 |
+| Another fault of the same run, or only partly the same one; ours comes earlier | 14 |
+| Same mistake: we name where it was made, the experts mark a turn that repeats it | 7 |
+| Same mistake: the experts mark its first attempt or the plan for it, we name a later one | 7 |
+| Same mistake: we name the turn that led to it, the experts mark the turn that commits it | 3 |
+| The model had the marked turn, but the ranker overruled it (5 same, 1 partly, 1 vague) | 7 |
+| The experts' reason is too vague to compare | 3 |
+| The experts' reason does not describe the turn they marked | 2 |
+
+- **About half the misses, 31 of 60, are a choice between several faults of one run.** We name a different one from the experts. The
+  records do not show which of them decided the outcome. Only a replay could.
+- **The ranker is not the problem overall.** Over all 200 runs it took the right turn away from the model 9 times and gave it 13 times.
+- **The grades are rough.** Even with the right turn named, only 13 of 20 explanations were graded same, so 38% is to be read against
+  65%, not against 100%. The difference between the two could be chance (p = 0.07, Fisher's exact test).
+- The hiding was not perfect: a few bare turn numbers were left in the texts. The reasons for missing were sorted with the turns in
+  view, by the same grader. No second reader has checked any of it.
+
+**What follows from it.** One answer per run cannot be right for a run with several faults. Counted afterwards from the same saved
+answers, over all runs of both sets, with no new calls:
+
+| The marked turn is among our first | 1 | 2 | 3 | 5 |
+| --- | --- | --- | --- | --- |
+| TraceElephant, 218 | 39.4% | 50.0% | 59.2% | 73.4% |
+| Who&When, 182 | 43.4% | 62.1% | 72.5% | 83.0% |
+
+Three turns drawn by chance would hold it in 17.8% and 38.3% of the runs. These figures are not comparable with published ones, which
+allow a single answer. They say how many turns a replay would have to test.

@@ -1,3 +1,6 @@
+import json
+import sqlite3
+
 import pytest
 
 from nailong_agent_sdk.observability import audit_log, telemetry_store
@@ -7,6 +10,11 @@ from nailong_agent_sdk.observability.run_checkpoints import (
     checkpoint_path,
     export_run_head_checkpoint,
     verify_run_head_checkpoints,
+)
+from nailong_agent_sdk.observability.telemetry_models import (
+    TelemetryActor,
+    TelemetryAuthority,
+    TelemetryContext,
 )
 from nailong_agent_sdk.observability.telemetry_store import TelemetryStore
 from tests.observability.test_run_checkpoints import (
@@ -152,3 +160,23 @@ def test_an_incremental_export_still_refuses_a_run_cut_below_its_checkpoint(stor
     with pytest.raises(AgentSdkError) as caught:
         export_run_head_checkpoint(telemetry, audit, RUN_ID, SIGNER, elsewhere, incremental=True)
     assert caught.value.code in {"RUN_CHECKPOINT_MISMATCH", "RUN_CHECKPOINT_CHAIN_BROKEN"}
+
+
+def test_the_payload_of_an_event_is_stored_once(stores):
+    _root, telemetry, _audit, _ = stores
+    telemetry.emit(
+        "agent.measured",
+        TelemetryContext(run_id="other"),
+        actor=TelemetryActor(kind="system", identifier="test"),
+        authority=TelemetryAuthority.DETERMINISTIC,
+        status="ok",
+        payload={"size": 7},
+    )
+    connection = sqlite3.connect(telemetry.database_path)
+    rows = connection.execute(
+        "select payload_json, event_json from events where run_id = 'other'"
+    ).fetchall()
+    connection.close()
+    assert [payload for payload, _ in rows] == ["{}"]
+    assert json.loads(rows[0][1])["payload"] == {"size": 7}
+    assert telemetry.list_events("other")[0].payload == {"size": 7}

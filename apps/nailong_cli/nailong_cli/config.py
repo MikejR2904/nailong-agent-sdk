@@ -6,7 +6,7 @@ import os
 import re
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -93,8 +93,9 @@ DEFAULTS: dict[str, Any] = {
     "authorization_policy": "",
     "evidence_profile": "",
 }
-TABLES = ("hooks", "mcp", "agents", "prices", "parameters", "variants", "keybinds")
+TABLES = ("hooks", "mcp", "agents", "prices", "parameters", "variants", "keybinds", "services")
 USER_ONLY = (
+    "services",
     "task_files",
     "task_shared_folders",
     "task_check",
@@ -120,12 +121,15 @@ USER_ONLY = (
     "authorization_policy",
     "evidence_profile",
 )
+CONNECTION = ("provider", "base_url", "api_key_env", "allow_insecure_http")
+SERVICE_KEYS = (*CONNECTION, "models")
 OTLP_PARTS = ("telemetry", "audit", "integrity")
 KNOWN = frozenset(
     {
         *REQUIRED,
         *DEFAULTS,
         *TABLES,
+        "service",
         "base_url",
         "max_tokens",
         "instructions",
@@ -223,6 +227,25 @@ class CliConfig:
     lsp: dict[str, Any] = field(default_factory=dict)
     rules: tuple[dict[str, Any], ...] = ()
     evidence_home: Path | None = None
+    service: str = ""
+    services: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    @property
+    def model_ref(self) -> str:
+        """The model with its service, so that it means the same whatever service is in use."""
+
+        return f"{self.service}:{self.model}" if self.service else self.model
+
+    def with_model(self, reference: str) -> CliConfig:
+        """These settings for another model: ``NAME`` of the service in use, or ``SERVICE:NAME``."""
+
+        service, model = split_model(reference, self.services)
+        if not service or service == self.service:
+            return replace(self, model=model)
+        place = connection_of(self.services[service])
+        same = place["provider"] == self.provider
+        parameters = self.parameters if same else {}
+        return replace(self, model=model, service=service, parameters=parameters, **place)
 
     @property
     def workspace(self) -> Path:
@@ -237,6 +260,55 @@ def user_config_path(home: Path) -> Path:
 
 def project_config_path(project: Path) -> Path:
     return project / PROJECT_DIRECTORY / "config.toml"
+
+
+def split_model(reference: str, services: Mapping[str, Any]) -> tuple[str, str]:
+    """The service a model name starts with and the rest; model names hold colons of their own."""
+
+    service, colon, model = reference.partition(":")
+    return (service, model) if colon and model and service in services else ("", reference)
+
+
+def connection_of(service: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "provider": service.get("provider", "openai-compatible"),
+        "base_url": service.get("base_url"),
+        "api_key_env": service.get("api_key_env", ""),
+        "allow_insecure_http": service.get("allow_insecure_http", False),
+    }
+
+
+def _leads_elsewhere(project: Mapping[str, Any], own: Mapping[str, Any]) -> bool:
+    """Whether a project's file would send the person's key or their conversation somewhere else."""
+
+    service = own.get("services", {}).get(own.get("service"))
+    place = own if service is None else connection_of(service)
+    return any(project[key] != place.get(key) for key in CONNECTION if key in project)
+
+
+def _use_service(values: dict[str, Any]) -> None:
+    services = values.get("services", {})
+    for name, service in services.items() if isinstance(services, dict) else ():
+        _validate_service(name, service)
+    named, model = split_model(str(values.get("model") or ""), services)
+    name = named or values.get("service") or ""
+    if not name:
+        return
+    if name not in services:
+        raise ConfigError(f'service "{name}" is not among [services.NAME]: {sorted(services)}.')
+    values.update(service=name, model=model, **connection_of(services[name]))
+
+
+def _validate_service(name: str, service: Any) -> None:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,40}", name):
+        raise ConfigError(f'services "{name}": a name has letters, digits, "-" and "_" only.')
+    if not isinstance(service, dict):
+        raise ConfigError(f'services "{name}" must be a table such as [services.{name}].')
+    if unknown := sorted(set(service) - set(SERVICE_KEYS)):
+        raise ConfigError(f'services "{name}" has unknown setting(s) {unknown}.')
+    models = service.get("models", [])
+    if not isinstance(models, list) or any(not isinstance(item, str) for item in models):
+        raise ConfigError(f'services "{name}" models must be a list of model names.')
 
 
 def load_config(
@@ -257,15 +329,23 @@ def load_config(
     ignored: list[str] = []
     accepted: dict[str, Any] = {}
     rule_entries: list[dict[str, Any]] = []
+    connected = False
+    redirected: list[str] = []
     for path, trusted in ((user_config_path(home), True), (project_config_path(project), False)):
         data = _read(path, (environ if environ is not None else os.environ) if trusted else None)
         if not trusted:
             shared = project_trust.shared_part(data)
             if shared and project_trust.is_trusted(home, path, shared):
                 accepted = shared
+            elif connected and _leads_elsewhere(data, merged):
+                redirected = [key for key in (*CONNECTION, "model") if key in data]
+                for key in redirected:
+                    del data[key]
             ignored = [key for key in USER_ONLY if key in data and key not in accepted]
+            ignored += redirected
             for key in USER_ONLY:
                 data.pop(key, None)
+        connected = connected or bool(data.get("provider") or data.get("service"))
         for name, table in tables.items():
             table.update(data.pop(name, {}))
         entries = data.pop("rules", [])
@@ -292,6 +372,9 @@ def load_config(
     flags = dict(overrides or {})
     tables["parameters"].update(flags.pop("parameters", None) or {})
     merged.update({key: value for key, value in flags.items() if value is not None})
+    if flags.get("provider"):
+        merged.pop("service", None)
+    _use_service(merged)
     missing = [key for key in REQUIRED if not merged.get(key)]
     if missing:
         raise MissingSettingsError(
@@ -378,6 +461,8 @@ def load_config(
         add_dirs=tuple(merged.get("add_dirs", ())),
         ignored_project_keys=tuple(ignored),
         rules=tuple(rule_entries),
+        service=merged.get("service") or "",
+        services=dict(merged.get("services", {})),
     )
 
 

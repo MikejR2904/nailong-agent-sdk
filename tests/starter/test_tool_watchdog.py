@@ -19,9 +19,12 @@ def final():
     return {"type": "final", "output": {"status": "complete", "answer": "done"}}
 
 
-def test_a_timed_out_tool_that_cannot_be_stopped_is_named_and_blocks_the_next_tool(tmp_path):
+def test_a_timed_out_tool_is_reported_to_the_agent_and_holds_back_only_what_changes_things(
+    tmp_path,
+):
     release = threading.Event()
     ran = []
+    still_running = []
 
     @tool
     def slow() -> str:
@@ -31,31 +34,48 @@ def test_a_timed_out_tool_that_cannot_be_stopped_is_named_and_blocks_the_next_to
         return "late"
 
     @tool
-    def after() -> str:
-        """Run afterwards."""
-        ran.append("after ran")
+    def writes() -> str:
+        """Change something."""
+        ran.append("writes ran")
         return "ok"
 
-    setup = scripted(call("slow", "c1"), call("after", "c2"), final())
+    @tool(read_only=True)
+    def looks() -> str:
+        """Read something."""
+        still_running.extend(item.label for item in abandoned_calls())
+        ran.append("looks ran")
+        return "ok"
+
+    setup = scripted(
+        call("slow", "c1"), call("writes", "c2"), call("looks", "c3"), call("slow", "c4"), final()
+    )
     agent = Agent(
         model=setup,
         instructions="Help.",
-        tools=[slow, after],
+        tools=[slow, writes, looks],
         workspace=tmp_path / "w",
         tool_timeout_seconds=0.3,
     )
     try:
         answer = asyncio.run(agent.run("Go"))
-        assert not answer.ok
-        assert "slow" in answer.reason and "still running in the background" in answer.reason
-        assert abandoned_calls() == ["slow"]
+        assert answer.ok, answer.reason
+        assert still_running == ["slow"] and ran == ["looks ran"]
+        failed = [
+            entry.payload["result"]["error"]
+            for entry in agent.services.audit_logs.iter_entries(answer.result.task_id)
+            if entry.event_type.endswith("tool-result")
+            and entry.payload["result"]["status"] == "failed"
+        ]
+        assert "still running in the background" in failed[0]
+        assert 'Tool "writes" was not started' in failed[1]
+        assert 'Tool "slow" was not started' in failed[2]
     finally:
         release.set()
         agent.close()
     deadline = time.monotonic() + 5
     while abandoned_calls() and time.monotonic() < deadline:
         time.sleep(0.02)
-    assert abandoned_calls() == [] and "after ran" not in ran
+    assert abandoned_calls() == [] and ran == ["looks ran", "slow finished"]
 
 
 def test_a_tool_started_while_an_abandoned_one_runs_is_refused_with_the_reason(tmp_path):

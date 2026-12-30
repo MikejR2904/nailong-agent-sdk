@@ -29,6 +29,7 @@ from ..continuity import (
     COMPLETED_EVENT,
     HEARTBEAT_EVENT,
     INTENT_EVENT,
+    UNKNOWN_OUTCOME,
     arguments_digest,
 )
 from ..run_recording import RECORDING_FAILED_EVENT
@@ -69,6 +70,11 @@ def check_write_ahead(context: EvidenceContext) -> list[EvidenceFinding]:
                 )
             ]
         return []
+    unknown = [
+        call_id
+        for call_id, item in done.items()
+        if item.payload.get("result_status") == UNKNOWN_OUTCOME
+    ]
     problems: list[str] = []
     if unreadable is not None:
         problems.append(f"the journal cannot be read ({unreadable})")
@@ -91,6 +97,13 @@ def check_write_ahead(context: EvidenceContext) -> list[EvidenceFinding]:
         checked += 1
         if intent.payload.get("arguments_sha256") != arguments_digest(entry.arguments):
             problems.append(f'call "{entry.call_id}" has arguments other than those written ahead')
+        if entry.call_id in unknown:
+            if entry.result.get("status") == "succeeded":
+                problems.append(
+                    f'call "{entry.call_id}" is journaled as succeeded but was recorded as '
+                    "stopped before it gave a result"
+                )
+            continue
         if outcome is not None and outcome.payload.get("result_sha256") != canonical_hash(
             entry.result
         ):
@@ -102,7 +115,13 @@ def check_write_ahead(context: EvidenceContext) -> list[EvidenceFinding]:
             detail="; ".join(problems[:3])
             + (f" (and {len(problems) - 3} more)" if len(problems) > 3 else "")
             if problems
-            else f"{len(intents)} call(s) written ahead, {checked} matched to the journal",
+            else f"{len(intents)} call(s) written ahead, {checked} matched to the journal"
+            + (
+                f"; {len(unknown)} stopped before giving a result and may have had an effect: "
+                + ", ".join(sorted(str(item) for item in unknown)[:3])
+                if unknown
+                else ""
+            ),
         )
     ]
 

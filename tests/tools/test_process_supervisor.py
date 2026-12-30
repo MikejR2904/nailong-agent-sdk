@@ -98,7 +98,8 @@ def test_output_cap_with_large_output(tmp_path):
     started = time.monotonic()
     record = execute(tmp_path, template("flood", code, max_output_bytes=1000))
     elapsed = time.monotonic() - started
-    assert record.output_bytes_retained == 1000 == len(record.output.encode())
+    assert record.output_bytes_retained == 1000 == record.output.count("x")
+    assert f"[... {record.output_truncated_bytes} bytes left out here ...]" in record.output
     assert record.output_bytes_total >= 50_000_000
     assert record.output_truncated_bytes == record.output_bytes_total - 1000
     assert elapsed < 30

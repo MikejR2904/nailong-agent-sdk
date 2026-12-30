@@ -273,11 +273,14 @@ class TaskRunOptions(RuntimeOptions):
 
 class _RunToken:
     def __init__(
-        self, outer: CancellationToken | None, sink: ApprovalEventSink | None = None
+        self,
+        outer: CancellationToken | None,
+        sink: ApprovalEventSink | None = None,
+        approver_keys: ApproverKeyCheck | None = None,
     ) -> None:
         self._event = threading.Event()
         self._outer = outer
-        self.approvals = ApprovalRegistry(sink=sink)
+        self.approvals = ApprovalRegistry(sink=sink, approver_keys=approver_keys)
         self.authorizer: ToolAuthorizer | None = None
         self.artifacts: ArtifactStore | None = None
 
@@ -405,6 +408,7 @@ class AgentTaskRunner:
                     else None
                 ),
             ),
+            self._approver_keys,
         )
         with self._running_lock:
             if task.id in self._running:
@@ -700,9 +704,14 @@ class AgentTaskRunner:
             request = approvals.request(
                 task.id, task.id, capability, reason, single_use=capability in single_use
             )
-            approvals.submit(
-                request.approval_id, True, reason, source=approved_by or _RUN_OPTIONS_SOURCE
-            )
+            try:
+                approvals.submit(
+                    request.approval_id, True, reason, source=approved_by or _RUN_OPTIONS_SOURCE
+                )
+            except ValueError as error:
+                raise TaskOptionError(
+                    f'permissions.approved_capabilities lists "{capability}", but {error}'
+                ) from error
             approval_ids[capability] = request.approval_id
         locked = task.locked_interface
         plan_task = PlanTask(

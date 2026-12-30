@@ -69,6 +69,8 @@ from .shared_state import (
     SharedSubstrateSnapshot,
 )
 
+_WAITING_STATUSES = frozenset({GraphNodeStatus.PENDING.value, GraphNodeStatus.RUNNABLE.value})
+
 
 def _serialized[**P, R](
     method: Callable[Concatenate[ControllerRuntime, str, P], R],
@@ -391,9 +393,12 @@ class ControllerRuntime:
             "recovered",
             {
                 "replayed_node_ids": [
+                    node_id for node_id in interrupted if statuses[node_id] in _WAITING_STATUSES
+                ],
+                "restored_node_ids": [
                     node_id
                     for node_id in interrupted
-                    if statuses[node_id] != GraphNodeStatus.FAILED.value
+                    if statuses[node_id] not in {*_WAITING_STATUSES, GraphNodeStatus.FAILED.value}
                 ],
                 "failed_node_ids": [
                     node_id

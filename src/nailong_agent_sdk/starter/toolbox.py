@@ -48,8 +48,12 @@ REGISTRATION = "tool registration"
 
 @dataclass(frozen=True)
 class ApprovalRequest:
+    """The call to decide; ``run_id`` and ``call_id`` are part of what a decider signs."""
+
     tool: str
     arguments: dict[str, Any]
+    run_id: str = ""
+    call_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -202,15 +206,31 @@ class Toolbox:
         try:
             watch = self._effects if writes else None
             before = await run_detached(watch.snapshot) if watch is not None else None
-            if function is not None:
-                result = await function.run(arguments)
-            else:
-                assert group is not None
-                result = await group.run(tool.name, arguments)
-            if watch is not None and before is not None:
-                report = await run_detached(watch.record, before, tool.name)
+
+            def note_effects() -> None:
+                assert watch is not None and before is not None
+                report = watch.record(before, tool.name)
                 if self._on_effects is not None:
                     self._on_effects(report, context)
+
+            try:
+                if function is not None:
+                    result = await function.run(arguments, None if watch is None else note_effects)
+                else:
+                    assert group is not None
+                    result = await group.run(tool.name, arguments)
+            except BaseException as error:
+                if watch is not None:
+                    try:
+                        await run_detached(note_effects)
+                    except Exception as failure:
+                        error.add_note(
+                            f'What the stopped call to "{tool.name}" changed could not be '
+                            f"recorded: {type(failure).__name__}: {failure}"
+                        )
+                raise
+            if watch is not None:
+                await run_detached(note_effects)
             return result
         finally:
             CURRENT_CALL.reset(token)
@@ -289,7 +309,7 @@ class Toolbox:
                 ApprovalEventKind.DENIED, name, arguments, context, message, None, required
             )
             return ToolExecutionResult(status=self._refusal_status, error=message)
-        verdict = self._approve(ApprovalRequest(name, arguments))
+        verdict = self._approve(ApprovalRequest(name, arguments, context.task.id, context.call.id))
         if inspect.isawaitable(verdict):
             verdict = await verdict
         source = verdict.source if isinstance(verdict, Decision) else None
@@ -297,7 +317,10 @@ class Toolbox:
         if verdict and self._approver_keys is not None:
             who = "" if source is None or source.identifier is None else source.identifier
             unsigned = self._approver_keys.problem(
-                source, call_decision_message(name, arguments, context.call.id, True, who)
+                source,
+                call_decision_message(
+                    name, arguments, context.call.id, True, who, run_id=context.task.id
+                ),
             )
             if unsigned is not None:
                 self._record(

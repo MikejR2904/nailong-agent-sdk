@@ -36,6 +36,7 @@ from ..openai_compatible.transport import (
     JsonHttpTransport,
     StreamingJsonHttpTransport,
     UrlLibJsonTransport,
+    stated_provider_error,
 )
 from ..provider_context import (
     SYSTEM_PROMPT,
@@ -318,8 +319,15 @@ class AnthropicMessagesAgentModel(AgentModel):
         ]
 
     def _turn_response_from(self, response: Mapping[str, Any]) -> ModelTurnResponse:
-        content = _content_blocks(response)
-        turn = _turn_from_content(content)
+        try:
+            content = _content_blocks(response)
+            turn = _turn_from_content(content)
+        except AgentSdkError as error:
+            try:
+                error.usage = _usage(response)
+            except AgentSdkError as unreadable:
+                error.add_note(f"Its usage could not be read: {unreadable}")
+            raise
         continuation = None
         if turn.type in {"tool-call", "tool-batch"}:
             continuation = ProviderContinuation(
@@ -338,13 +346,15 @@ def _content_blocks(response: Mapping[str, Any]) -> list[Any]:
     if response.get("type") == "error":
         error = response.get("error")
         detail = error.get("message") if isinstance(error, Mapping) else None
-        raise AgentSdkError(
+        raise stated_provider_error(
             "ANTHROPIC_MESSAGES_PROVIDER_ERROR",
             f"Provider returned an error instead of a message: {detail or 'no message given'}",
+            error,
         )
     stop_reason = response.get("stop_reason")
     if stop_reason in _TRUNCATED_STOP_REASONS:
-        raise AgentSdkError(
+        kind = InvalidModelOutputError if stop_reason == "max_tokens" else AgentSdkError
+        raise kind(
             "ANTHROPIC_MESSAGES_RESPONSE_TRUNCATED",
             f'The provider stopped at its limit (stop_reason "{stop_reason}") before the turn '
             "was complete; raise max_tokens in the model binding parameters or ask for less "

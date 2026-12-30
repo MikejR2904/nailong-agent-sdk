@@ -1,0 +1,669 @@
+{
+ "summary": {
+  "both, slips 0": {
+   "runs": 4,
+   "exactly the needed turns": 4,
+   "nothing proven": 0,
+   "one at a time, exactly": 0
+  },
+  "one harmless, slips 0": {
+   "runs": 4,
+   "exactly the needed turns": 4,
+   "nothing proven": 0,
+   "one at a time, exactly": 4
+  },
+  "one repeated, slips 0": {
+   "runs": 4,
+   "exactly the needed turns": 4,
+   "nothing proven": 0,
+   "one at a time, exactly": 4
+  },
+  "repeated, read wrongly, slips 0": {
+   "runs": 4,
+   "exactly the needed turns": 4,
+   "nothing proven": 0,
+   "one at a time, exactly": 4
+  },
+  "both, slips 0.03": {
+   "runs": 4,
+   "exactly the needed turns": 3,
+   "nothing proven": 1,
+   "one at a time, exactly": 0
+  },
+  "one harmless, slips 0.03": {
+   "runs": 4,
+   "exactly the needed turns": 3,
+   "nothing proven": 1,
+   "one at a time, exactly": 3
+  },
+  "one repeated, slips 0.03": {
+   "runs": 4,
+   "exactly the needed turns": 4,
+   "nothing proven": 0,
+   "one at a time, exactly": 4
+  },
+  "repeated, read wrongly, slips 0.03": {
+   "runs": 4,
+   "exactly the needed turns": 4,
+   "nothing proven": 0,
+   "one at a time, exactly": 4
+  }
+ },
+ "runs": [
+  {
+   "task": "paths-41x2-01",
+   "kind": "both",
+   "slips": 0.0,
+   "needed": [
+    3,
+    7
+   ],
+   "decided by": [
+    3,
+    7
+   ],
+   "roles": {
+    "3": "started",
+    "7": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "The run failed because of turn 3 (The finding of step 3 is wrong) and turn 7 (The finding of step 7 is wrong) together; putting one right was not enough."
+  },
+  {
+   "task": "paths-41x2-02",
+   "kind": "both",
+   "slips": 0.0,
+   "needed": [
+    3,
+    7
+   ],
+   "decided by": [
+    3,
+    7
+   ],
+   "roles": {
+    "3": "started",
+    "7": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "The run failed because of turn 3 (The finding of step 3 is wrong) and turn 7 (The finding of step 7 is wrong) together; putting one right was not enough."
+  },
+  {
+   "task": "paths-41x2-03",
+   "kind": "both",
+   "slips": 0.0,
+   "needed": [
+    3,
+    7
+   ],
+   "decided by": [
+    3,
+    7
+   ],
+   "roles": {
+    "3": "started",
+    "7": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "The run failed because of turn 3 (The finding of step 3 is wrong) and turn 7 (The finding of step 7 is wrong) together; putting one right was not enough."
+  },
+  {
+   "task": "paths-41x2-04",
+   "kind": "both",
+   "slips": 0.0,
+   "needed": [
+    3,
+    7
+   ],
+   "decided by": [
+    3,
+    7
+   ],
+   "roles": {
+    "3": "started",
+    "7": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "The run failed because of turn 3 (The finding of step 3 is wrong) and turn 7 (The finding of step 7 is wrong) together; putting one right was not enough."
+  },
+  {
+   "task": "paths-41x2-01",
+   "kind": "one harmless",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "6": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong. Putting right turn(s) 6 alone changed nothing."
+  },
+  {
+   "task": "paths-41x2-02",
+   "kind": "one harmless",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "6": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong. Putting right turn(s) 6 alone changed nothing."
+  },
+  {
+   "task": "paths-41x2-03",
+   "kind": "one harmless",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "6": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong. Putting right turn(s) 6 alone changed nothing."
+  },
+  {
+   "task": "paths-41x2-04",
+   "kind": "one harmless",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "6": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong. Putting right turn(s) 6 alone changed nothing."
+  },
+  {
+   "task": "paths-41x2-01",
+   "kind": "one repeated",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-02",
+   "kind": "one repeated",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-03",
+   "kind": "one repeated",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-04",
+   "kind": "one repeated",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-01",
+   "kind": "repeated, read wrongly",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-02",
+   "kind": "repeated, read wrongly",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-03",
+   "kind": "repeated, read wrongly",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-04",
+   "kind": "repeated, read wrongly",
+   "slips": 0.0,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-01",
+   "kind": "both",
+   "slips": 0.03,
+   "needed": [
+    3,
+    7
+   ],
+   "decided by": [
+    3,
+    7
+   ],
+   "roles": {
+    "3": "started",
+    "7": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "The run failed because of turn 3 (The finding of step 3 is wrong) and turn 7 (The finding of step 7 is wrong) together; putting one right was not enough."
+  },
+  {
+   "task": "paths-41x2-02",
+   "kind": "both",
+   "slips": 0.03,
+   "needed": [
+    3,
+    7
+   ],
+   "decided by": [
+    3,
+    7
+   ],
+   "roles": {
+    "3": "started",
+    "7": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "The run failed because of turn 3 (The finding of step 3 is wrong) and turn 7 (The finding of step 7 is wrong) together; putting one right was not enough."
+  },
+  {
+   "task": "paths-41x2-03",
+   "kind": "both",
+   "slips": 0.03,
+   "needed": [
+    3,
+    7
+   ],
+   "decided by": [],
+   "roles": {
+    "3": "started",
+    "7": "started"
+   },
+   "one at a time": [],
+   "summary": "Putting right turn(s) 3, 7 did not clearly save the run, so what decided it is not proven."
+  },
+  {
+   "task": "paths-41x2-04",
+   "kind": "both",
+   "slips": 0.03,
+   "needed": [
+    3,
+    7
+   ],
+   "decided by": [
+    3,
+    7
+   ],
+   "roles": {
+    "3": "started",
+    "7": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "The run failed because of turn 3 (The finding of step 3 is wrong) and turn 7 (The finding of step 7 is wrong) together; putting one right was not enough."
+  },
+  {
+   "task": "paths-41x2-01",
+   "kind": "one harmless",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "6": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong. Putting right turn(s) 6 alone changed nothing."
+  },
+  {
+   "task": "paths-41x2-02",
+   "kind": "one harmless",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "6": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong. Putting right turn(s) 6 alone changed nothing."
+  },
+  {
+   "task": "paths-41x2-03",
+   "kind": "one harmless",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [],
+   "roles": {
+    "3": "started",
+    "6": "started"
+   },
+   "one at a time": [],
+   "summary": "Putting right turn(s) 3, 6 did not clearly save the run, so what decided it is not proven."
+  },
+  {
+   "task": "paths-41x2-04",
+   "kind": "one harmless",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "6": "started"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong. Putting right turn(s) 6 alone changed nothing."
+  },
+  {
+   "task": "paths-41x2-01",
+   "kind": "one repeated",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-02",
+   "kind": "one repeated",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-03",
+   "kind": "one repeated",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-04",
+   "kind": "one repeated",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-01",
+   "kind": "repeated, read wrongly",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-02",
+   "kind": "repeated, read wrongly",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-03",
+   "kind": "repeated, read wrongly",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  },
+  {
+   "task": "paths-41x2-04",
+   "kind": "repeated, read wrongly",
+   "slips": 0.03,
+   "needed": [
+    3
+   ],
+   "decided by": [
+    3
+   ],
+   "roles": {
+    "3": "started",
+    "4": "repeated"
+   },
+   "one at a time": [
+    3
+   ],
+   "summary": "Turn 3 decided the outcome: The finding of step 3 is wrong."
+  }
+ ]
+}

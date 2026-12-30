@@ -1,5 +1,6 @@
 import pytest
 
+from nailong_agent_sdk.agent.base_agent import AgentWatchdogPolicy
 from nailong_agent_sdk.agent.references import (
     MAX_APPROVED_INPUTS,
     MAX_LISTED_PROBLEMS,
@@ -192,7 +193,10 @@ def test_the_gate_runs_inside_an_agent_and_a_changed_input_rejects_the_output(tm
     registry = VerificationGateRegistry()
     registry.register("inputs", gate(root))
     subject, _ = agent(
-        [final()], definition_=definition(gate="inputs"), verification_gates=registry
+        [final()],
+        definition_=definition(gate="inputs"),
+        verification_gates=registry,
+        watchdog_policy=AgentWatchdogPolicy(verification_corrections=0),
     )
     result = arun(subject.run(task("approved-inputs")))
     assert result.status is AgentRunStatus.FAILED

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from nailong_agent_sdk.agent.base_agent import ToolHookDecision
+from nailong_agent_sdk.agent.base_agent import AgentWatchdogPolicy, ToolHookDecision
 from nailong_agent_sdk.agent.retention import RetentionPolicy, prune_run_root
 from nailong_agent_sdk.agent.verification import (
     CallableVerificationGate,
@@ -124,7 +124,12 @@ def test_a_gate_rejection_names_the_gate_and_the_verifier(tmp_path):
         ),
     )
     record(
-        tmp_path, "gate", [final()], definition_=definition(gate="sum"), verification_gates=registry
+        tmp_path,
+        "gate",
+        [final()],
+        definition_=definition(gate="sum"),
+        verification_gates=registry,
+        watchdog_policy=AgentWatchdogPolicy(verification_corrections=0),
     )
     diagnosis = diagnose_run(tmp_path, "gate")
     assert diagnosis.verdict == "failed"

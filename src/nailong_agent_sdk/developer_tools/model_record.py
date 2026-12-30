@@ -28,7 +28,7 @@ from ..agent.model_recording import (
 from ..agent.model_replay import recorded_envelopes, recorded_failures, recorded_prunes
 from ..foundations.contracts import StrictModel
 from ..foundations.hashing import canonical_hash, canonical_json
-from ..memory.context_projection import FileToolResultJournal
+from ..memory.context_projection import FileToolResultJournal, ToolResultChanged
 from ..observability.telemetry_store import TelemetryStore
 
 MODEL_RECORD_SCHEMA_VERSION = "agent-sdk-model-record-v2"
@@ -385,6 +385,11 @@ def _results(
         checked += 1
         try:
             payload = journal.read(identifier)
+        except ToolResultChanged as error:
+            problems.append(
+                _problem(ModelRecordProblemKind.RESULT_ALTERED, position, turn, str(error))
+            )
+            continue
         except (OSError, ValueError, KeyError):
             problems.append(
                 _problem(

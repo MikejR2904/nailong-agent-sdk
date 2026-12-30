@@ -107,6 +107,23 @@ class CheckpointStore:
                 delete.update(created)
         return {"restore": sorted(restore), "delete": sorted(delete - restore)}
 
+    def originals(self, to_turn: int) -> dict[str, bytes | None]:
+        """What each file changed since ``to_turn`` held before it, None for one that is new."""
+
+        found: dict[str, bytes | None] = {}
+        for folder in reversed(self._turns()):
+            if int(folder.name.split("-")[1]) < to_turn:
+                continue
+            if (folder / _TREE).is_file():
+                tree = json.loads((folder / _TREE).read_text(encoding="utf-8"))
+                differs, created = self._tree_difference(tree)
+                blobs = self._directory / _BLOBS
+                found |= {key: (blobs / tree["files"][key]["sha"]).read_bytes() for key in differs}
+                found |= dict.fromkeys(created)
+            for key, entry in self._read(folder).items():
+                found[key] = (folder / entry["blob"]).read_bytes() if entry["existed"] else None
+        return dict(sorted(found.items()))
+
     def _save_redo(self, to_turn: int) -> None:
         folder = self._directory / _REDO
         shutil.rmtree(folder, ignore_errors=True)

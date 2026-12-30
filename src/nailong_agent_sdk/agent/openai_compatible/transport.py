@@ -19,7 +19,7 @@ import socket
 import ssl
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Final, Protocol, runtime_checkable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -30,10 +30,27 @@ from ...foundations.errors import AgentSdkError, TransientProviderError, redact_
 from ...observability.trace_context import TRACEPARENT_HEADER
 from ..wire_log import gateway_labels
 
-# 429 (rate limited) and 5xx (server-side) are conventionally safe to retry;
+# 408 (timed out), 409 (conflict), 429 (rate limited) and 5xx (server-side) are safe to retry;
 # other 4xx codes reflect a request the server has already rejected on its
 # merits, so retrying it unchanged would only reproduce the same rejection.
-_RETRYABLE_HTTP_STATUS_CODES = frozenset({429, 500, 502, 503, 504, 529})
+_RETRYABLE_HTTP_STATUS_CODES = frozenset({408, 409, 429, 500, 502, 503, 504, 529})
+
+_RETRYABLE_ERROR_NAMES = frozenset(
+    {
+        "api_error",
+        "internal_error",
+        "internal_server_error",
+        "overloaded",
+        "overloaded_error",
+        "rate_limit_error",
+        "rate_limit_exceeded",
+        "server_error",
+        "service_unavailable",
+        "timeout",
+        "timeout_error",
+        "unavailable",
+    }
+)
 
 _REDIRECT_HINT = (
     "the endpoint redirected the request (check base_url, for example a missing path prefix or "
@@ -94,7 +111,10 @@ class AsyncJsonHttpTransport(Protocol):
 
 
 class StreamingJsonHttpTransport(Protocol):
-    """An async transport that yields one decoded JSON object per server-sent chunk."""
+    """An async transport that yields one decoded JSON object per server-sent chunk.
+
+    It yields ``STREAM_END`` when the provider sends its end marker, ``[DONE]``.
+    """
 
     def stream_json(
         self,
@@ -104,6 +124,9 @@ class StreamingJsonHttpTransport(Protocol):
         payload: Mapping[str, Any],
         timeout_seconds: float,
     ) -> AsyncIterator[dict[str, Any]]: ...
+
+
+STREAM_END: Final[dict[str, Any]] = {"object": "stream.end"}
 
 
 class _NoRedirectHandler(HTTPRedirectHandler):
@@ -284,7 +307,10 @@ class HttpxStreamingJsonTransport:
                     if not line.startswith("data:"):
                         continue
                     data = line[len("data:") :].strip()
-                    if not data or data == "[DONE]":
+                    if not data:
+                        continue
+                    if data == "[DONE]":
+                        yield STREAM_END
                         continue
                     try:
                         parsed = json.loads(data)
@@ -453,6 +479,18 @@ def provider_error_detail(body: Any, secrets: tuple[str, ...] = ()) -> str | Non
     if not isinstance(message, str) or not message.strip():
         return None
     return _scrub(" ".join(message.split()), secrets)[:500]
+
+
+def stated_provider_error(code: str, message: str, error: Any) -> AgentSdkError:
+    """The error for a failure a provider described in a body or a stream instead of by an HTTP
+    status: worth retrying when it names a status or a type that is."""
+
+    details = error if isinstance(error, Mapping) else {}
+    named = {str(details.get(key, "")).strip().lower() for key in ("code", "status", "type")}
+    retried = {str(status) for status in _RETRYABLE_HTTP_STATUS_CODES} | _RETRYABLE_ERROR_NAMES
+    if named & retried:
+        return TransientProviderError(code, message)
+    return AgentSdkError(code, message)
 
 
 def _http_status_error(

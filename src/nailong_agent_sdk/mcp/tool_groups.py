@@ -16,7 +16,9 @@ from .run_tools import register_run_tools
 from .specification_tools import register_specification_tools
 from .telemetry_tools import register_telemetry_tools
 
-TOOL_GROUPS: tuple[Callable[[Any, McpContext], None], ...] = (
+type ToolGroup = Callable[[Any, McpContext], None]
+
+TOOL_GROUPS: tuple[ToolGroup, ...] = (
     register_agent_tools,
     register_project_state_tools,
     register_orchestration_tools,

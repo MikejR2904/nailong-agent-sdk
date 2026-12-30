@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from pydantic import TypeAdapter
@@ -196,6 +196,7 @@ class ModelContext:
     compacted_episodes: Sequence[CompactedEpisodeStub] = ()
     trace_parent: str | None = None
     semantic_summaries: Sequence[SemanticSummaryView] = ()
+    max_iterations: int | None = None
 
 
 @dataclass(frozen=True)
@@ -322,6 +323,7 @@ class ModelFailoverAttempt:
     error: str
     retryable: bool = False
     retry_number: int = 0
+    usage: ProviderUsage | None = None
 
 
 class FailoverAgentModel:
@@ -425,7 +427,11 @@ class FailoverAgentModel:
                 except TransientProviderError as error:
                     self._record(
                         ModelFailoverAttempt(
-                            index=index, error=str(error), retryable=True, retry_number=retry_number
+                            index=index,
+                            error=str(error),
+                            retryable=True,
+                            retry_number=retry_number,
+                            usage=error.usage,
                         ),
                         call_attempts,
                     )
@@ -435,7 +441,10 @@ class FailoverAgentModel:
                 except Exception as error:
                     self._record(
                         ModelFailoverAttempt(
-                            index=index, error=str(error), retry_number=retry_number
+                            index=index,
+                            error=str(error),
+                            retry_number=retry_number,
+                            usage=getattr(error, "usage", None),
                         ),
                         call_attempts,
                     )
@@ -458,6 +467,7 @@ class FailoverAgentModel:
                         "error": attempt.error,
                         "retryable": attempt.retryable,
                         "retry_number": attempt.retry_number,
+                        **({} if attempt.usage is None else {"usage": asdict(attempt.usage)}),
                     }
                     for attempt in call_attempts
                 ]

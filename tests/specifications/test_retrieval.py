@@ -172,6 +172,24 @@ def test_backend_failure_modes():
     assert cached._cache.get(query().query_digest) is None
 
 
+def test_a_dead_backend_falls_back_to_word_search_over_what_was_indexed():
+    class Dying(DeterministicLexicalRetrievalIndex):
+        backend_name = "dying"
+
+        def search(self, query):
+            raise ConnectionError("index offline")
+
+    svc = GroundedRetrievalService(Dying(), cache=InMemoryRetrievalCache())
+    svc.index_snapshot("snap", trees())
+    found = svc.retrieve(query())
+    assert found.status is RetrievalStatus.FELL_BACK and found.backend == "deterministic-lexical-v1"
+    assert [item.node_id for item in found.candidates] == ["n1"]
+    assert found.failure_reason == "ConnectionError: index offline"
+    assert len(svc.resolve(found, trees()).nodes) == 1
+    assert svc._cache.get(query().query_digest) is None
+    assert svc.retrieve(query(snapshot="other")).status is RetrievalStatus.UNAVAILABLE
+
+
 def test_cache_outage_does_not_become_a_retrieval_outage():
     class DownCache:
         def get(self, key):

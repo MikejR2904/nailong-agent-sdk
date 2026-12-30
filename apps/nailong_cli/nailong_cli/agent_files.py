@@ -65,40 +65,42 @@ def load_agent_files(project: Path, home: Path) -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
     for source, root in agent_roots(project, home):
         for path in sorted(root.glob("*.md")) if root.is_dir() else []:
-            label = f"Agent file {path}"
-            meta, body = parse_frontmatter(path.read_text(encoding="utf-8"), label)
-            name = str(meta.get("name") or path.stem)
-            description = str(meta.get("description") or "").strip()
-            if not description or not body.strip():
-                raise ValueError(
-                    f'{label} needs a "description:" line in its --- header and instructions '
-                    "after it."
-                )
-            if not name.replace("-", "_").replace("_", "").isalnum():
-                raise ValueError(f'{label}: name "{name}" must be letters, digits, "-" or "_".')
-            spec: dict[str, Any] = {
-                "description": description,
-                "instructions": body.strip(),
-                "tools": tool_level(meta.get("tools"), label),
-                "source": f"{source}: {path}",
-            }
-            if meta.get("model"):
-                spec["model"] = str(meta["model"])
-            for key in ("temperature", "steps"):
-                if meta.get(key) not in (None, ""):
-                    try:
-                        spec[key] = float(meta[key]) if key == "temperature" else int(meta[key])
-                    except (TypeError, ValueError):
-                        raise ValueError(
-                            f"{label}: {key} must be a number, not {meta[key]!r}."
-                        ) from None
-            for key in ("deny", "allow"):
-                if not meta.get(key) or (key == "allow" and not source.startswith("user")):
-                    continue
-                words = meta[key] if isinstance(meta[key], list) else str(meta[key]).split(",")
-                spec[key] = [word.strip() for word in words if word.strip()]
-            found[name.replace("-", "_")] = spec
+            name, spec = read_agent_file(path, source)
+            found[name] = spec
     return found
+
+
+def read_agent_file(path: Path, source: str) -> tuple[str, dict[str, Any]]:
+    label = f"Agent file {path}"
+    meta, body = parse_frontmatter(path.read_text(encoding="utf-8"), label)
+    name = str(meta.get("name") or path.stem)
+    description = str(meta.get("description") or "").strip()
+    if not description or not body.strip():
+        raise ValueError(
+            f'{label} needs a "description:" line in its --- header and instructions after it.'
+        )
+    if not name.replace("-", "_").replace("_", "").isalnum():
+        raise ValueError(f'{label}: name "{name}" must be letters, digits, "-" or "_".')
+    spec: dict[str, Any] = {
+        "description": description,
+        "instructions": body.strip(),
+        "tools": tool_level(meta.get("tools"), label),
+        "source": f"{source}: {path}",
+    }
+    if meta.get("model"):
+        spec["model"] = str(meta["model"])
+    for key in ("temperature", "steps"):
+        if meta.get(key) not in (None, ""):
+            try:
+                spec[key] = float(meta[key]) if key == "temperature" else int(meta[key])
+            except (TypeError, ValueError):
+                raise ValueError(f"{label}: {key} must be a number, not {meta[key]!r}.") from None
+    for key in ("deny", "allow"):
+        if not meta.get(key) or (key == "allow" and not source.startswith("user")):
+            continue
+        words = meta[key] if isinstance(meta[key], list) else str(meta[key]).split(",")
+        spec[key] = [word.strip() for word in words if word.strip()]
+    return name.replace("-", "_"), spec
 
 
 class ScopedApprover:

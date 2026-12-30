@@ -1,5 +1,9 @@
 import asyncio
+import threading
+import time
 from pathlib import Path
+
+import pytest
 
 from nailong_agent_sdk.starter import EffectRecorder, Toolbox, dev_tools, tool
 from nailong_agent_sdk.starter.effects import EFFECT_KIND
@@ -113,3 +117,56 @@ def test_ignored_directories_and_the_record_directory_are_not_watched(tmp_path):
     toolbox = box(project, workspace, reports=reports)
     call(toolbox, "run", "c1", command="make .git/index")
     assert reports[0].recorded == ()
+
+
+def test_files_a_failing_tool_left_behind_are_recorded(tmp_path):
+    project, workspace = tmp_path / "project", tmp_path / "ws"
+    project.mkdir()
+
+    async def half(name: str) -> str:
+        """Write half of the work and break."""
+        (project / name).write_text("half\n", encoding="utf-8")
+        await asyncio.sleep(5)
+        return "ok"
+
+    reports = []
+    toolbox = box(project, workspace, tool(half), reports=reports)
+    definition = next(item for item in toolbox.definitions if item.name == "half")
+
+    async def stopped():
+        request = invocation("half", {"name": "half.txt"}, "c1")
+        await asyncio.wait_for(toolbox.execute(definition, request), 0.3)
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(stopped())
+    [version] = ArtifactStore(workspace, read_only=True).history("half.txt")
+    assert version.manifest["tool_call_id"] == "c1" and reports[0].recorded == ("half.txt",)
+
+
+def test_files_a_thread_writes_after_its_call_was_given_up_are_recorded(tmp_path):
+    project, workspace = tmp_path / "project", tmp_path / "ws"
+    project.mkdir()
+    release = threading.Event()
+
+    def late(name: str) -> str:
+        """Write only once released."""
+        release.wait(10)
+        (project / name).write_text("late\n", encoding="utf-8")
+        return "ok"
+
+    toolbox = box(project, workspace, tool(late))
+    definition = next(item for item in toolbox.definitions if item.name == "late")
+
+    async def stopped():
+        request = invocation("late", {"name": "late.txt"}, "c1")
+        await asyncio.wait_for(toolbox.execute(definition, request), 0.2)
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(stopped())
+    release.set()
+    end = time.monotonic() + 10
+    found = []
+    while not found and time.monotonic() < end:
+        time.sleep(0.02)
+        found = ArtifactStore(workspace).history("late.txt")
+    assert found[0].manifest["tool_call_id"] == "c1"

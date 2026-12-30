@@ -146,12 +146,15 @@ def test_skills_new_creates_a_working_skill_and_install_copies_a_folder(project,
     assert "Usage: /skills new <name>" in out
 
 
-def test_a_bad_skill_file_stops_startup_naming_the_file(project, home):
+def test_a_bad_skill_file_is_named_at_startup_and_the_other_skills_work(project, home):
     folder = skills_dir(project) / "broken"
     folder.mkdir()
     (folder / "SKILL.md").write_text("---\nname: broken\n---\nbody", encoding="utf-8")
-    code, _, err, _ = run_cli(project, home, [], lines="/exit\n", interactive=True)
-    assert code != 0 and "SKILL.md" in err and 'needs a "description:" line' in err
+    make_skill(skills_dir(project), "works", "description: Fine\n", "Do it.")
+    code, out, err, _ = run_cli(project, home, [], lines="/skills\n/exit\n", interactive=True)
+    shown = " ".join((out + err).split())
+    assert code == 0 and "SKILL.md" in shown and 'needs a "description:" line' in shown
+    assert "works" in shown
 
 
 def test_a_skill_the_model_loads_does_not_lock_its_other_tools(project, home):

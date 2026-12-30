@@ -1,5 +1,6 @@
 import pytest
 
+from nailong_agent_sdk.agent.base_agent import AgentWatchdogPolicy
 from nailong_agent_sdk.agent.verification import (
     AllOfVerificationGate,
     CallableVerificationGate,
@@ -14,7 +15,12 @@ from tests.support.agents import agent, arun, definition, final, task
 
 
 def run_gate(registry, gate_id):
-    subject, _ = agent([final()], definition_=definition(gate=gate_id), verification_gates=registry)
+    subject, _ = agent(
+        [final()],
+        definition_=definition(gate=gate_id),
+        verification_gates=registry,
+        watchdog_policy=AgentWatchdogPolicy(verification_corrections=0),
+    )
     return arun(subject.run(task("status-run")))
 
 

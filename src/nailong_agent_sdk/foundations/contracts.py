@@ -386,6 +386,7 @@ class ContextProjectionMetadata(StrictModel):
     episode_token_budget: int = Field(ge=0)
     compacted_episode_ids: list[str] = Field(default_factory=list)
     omitted_observation_count: int = Field(default=0, ge=0)
+    shortened_observation_count: int = Field(default=0, ge=0)
     omitted_compacted_count: int = Field(default=0, ge=0)
     semantic_summary_ids: list[str] = Field(default_factory=list)
     omitted_summary_count: int = Field(default=0, ge=0)
@@ -408,6 +409,7 @@ class AgentLifecycleEvent(StrictModel):
         "tool-completed",
         "provider-tool-results-forwarded",
         "model-turn-retrying",
+        "post-tool-hook-failed",
         "model-output-rejected",
         "user-message-received",
         "run-paused",

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 TRUST_FILE = "trusted-project-settings.json"
-SHARED_KEYS = ("hooks", "mcp")
+SHARED_KEYS = ("hooks", "mcp", "provider", "base_url", "api_key_env")
 
 
 def trust_path(home: Path) -> Path:
@@ -61,4 +61,8 @@ def describe(shared: dict[str, Any]) -> list[str]:
             lines.append(f"MCP server {name} starts: {command}")
         else:
             lines.append(f"MCP server {name} connects to: {spec.get('url', '?')}")
+    if shared.get("provider") or shared.get("base_url"):
+        place = shared.get("base_url") or shared["provider"]
+        key = shared.get("api_key_env")
+        lines.append(f"model calls go to: {place}" + (f", with your key {key}" if key else ""))
     return lines

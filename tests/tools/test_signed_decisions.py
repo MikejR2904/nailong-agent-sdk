@@ -99,7 +99,7 @@ def toolbox_call(answer, sink):
 
 def test_the_toolbox_accepts_a_signed_answer_and_records_the_signature():
     sink = Sink()
-    message = call_decision_message("save", {"path": "a.sdc"}, "call-3", True, "lead")
+    message = call_decision_message("save", {"path": "a.sdc"}, "call-3", True, "lead", run_id="T1")
     source = signed_source(message, LEAD)
     assert toolbox_call(Decision(True, source), sink).status == "succeeded"
     assert sink.events[0].kind is ApprovalEventKind.GRANTED

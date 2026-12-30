@@ -37,6 +37,7 @@ from ..observability.keyring import KeyRing
 from ..observability.signed_records import check_signature
 from ..observability.signers import CheckpointSigner
 from .authorization_policy import DeciderClass, Requirement
+from .policy import side_effect_key
 
 DELEGATION_SCHEMA_VERSION = "agent-sdk-delegation-receipt-v1"
 DELEGATION_ACCEPTED_EVENT = "delegation.chain-accepted"
@@ -366,7 +367,7 @@ class DelegationGuard:
     def raised(self, required: Requirement | None, side_effect: str) -> Requirement | None:
         """The requirement with the receipt's floor applied; never lower than it was."""
 
-        if side_effect == "read_only":
+        if side_effect_key(side_effect) == "read_only":
             return required
         floor = DeciderClass(self._leaf.floor)
         if required is not None and required.cls.rank >= floor.rank:
@@ -398,6 +399,7 @@ def scope_problem(
 ) -> str | None:
     """Why a call is outside a scope, or None; the rule the guard and the offline check share."""
 
+    side_effect = side_effect_key(side_effect)
     if scope.tools is not None and tool not in scope.tools:
         return f'tool "{tool}" is not one of {sorted(scope.tools)}'
     if scope.capabilities is not None and capability not in scope.capabilities:

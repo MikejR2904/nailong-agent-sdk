@@ -361,3 +361,12 @@ def test_the_decision_model_round_trips_and_names_its_source():
     assert PlanDecision.model_validate_json(decision.model_dump_json()) == decision
     assert decision.source().identifier == "lead" and decision.source().signature is None
     assert ApprovalEventKind.GRANTED.value == "granted"
+
+
+def test_a_star_in_a_plan_target_does_not_reach_below_its_folder():
+    one = PlanStep(id="src", tool="write_draft", targets=["src/*"], max_calls=5)
+    deep = PlanStep(id="src", tool="write_draft", targets=["src/**"], max_calls=5)
+    for chosen, below in ((one, False), (deep, True)):
+        held = enforcer(plan(chosen))._match
+        assert held("write_draft", {}, ["src/a.v"], True) is not None
+        assert (held("write_draft", {}, ["src/deep/x.v"], True) is not None) is below

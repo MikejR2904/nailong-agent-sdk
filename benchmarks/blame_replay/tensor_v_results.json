@@ -1,0 +1,744 @@
+[
+ {
+  "kind": "one mistake",
+  "slips": 0.0,
+  "run": 0,
+  "needed": [
+   [
+    4
+   ]
+  ],
+  "decided by": [
+   4
+  ],
+  "alone": {
+   "4": "proven"
+  },
+  "roles": {
+   "4": "started"
+  },
+  "summary": "Turn 4 decided the outcome: Step 4 gave hazards=RAW.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake",
+  "slips": 0.02,
+  "run": 1,
+  "needed": [
+   [
+    4
+   ]
+  ],
+  "decided by": [
+   4
+  ],
+  "alone": {
+   "4": "proven"
+  },
+  "roles": {
+   "4": "started"
+  },
+  "summary": "Turn 4 decided the outcome: Step 4 gave hazards=RAW.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake",
+  "slips": 0.02,
+  "run": 2,
+  "needed": [
+   [
+    4
+   ]
+  ],
+  "decided by": [
+   4
+  ],
+  "alone": {
+   "4": "proven"
+  },
+  "roles": {
+   "4": "started"
+  },
+  "summary": "Turn 4 decided the outcome: Step 4 gave hazards=RAW.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake",
+  "slips": 0.02,
+  "run": 3,
+  "needed": [
+   [
+    4
+   ]
+  ],
+  "decided by": [
+   4
+  ],
+  "alone": {
+   "4": "proven"
+  },
+  "roles": {
+   "4": "started"
+  },
+  "summary": "Turn 4 decided the outcome: Step 4 gave hazards=RAW.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake",
+  "slips": 0.02,
+  "run": 4,
+  "needed": [
+   [
+    4
+   ]
+  ],
+  "decided by": [
+   4
+  ],
+  "alone": {
+   "4": "proven"
+  },
+  "roles": {
+   "4": "started"
+  },
+  "summary": "Turn 4 decided the outcome: Step 4 gave hazards=RAW.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake and a harmless one",
+  "slips": 0.0,
+  "run": 0,
+  "needed": [
+   [
+    5
+   ]
+  ],
+  "decided by": [
+   5
+  ],
+  "alone": {
+   "5": "proven",
+   "6": "rejected"
+  },
+  "roles": {
+   "5": "started",
+   "6": "started"
+  },
+  "summary": "Turn 5 decided the outcome: Step 5 gave after_store=nothing. Putting right turn(s) 6 alone changed nothing.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake and a harmless one",
+  "slips": 0.02,
+  "run": 1,
+  "needed": [
+   [
+    5
+   ]
+  ],
+  "decided by": [
+   5
+  ],
+  "alone": {
+   "5": "proven",
+   "6": "rejected"
+  },
+  "roles": {
+   "5": "started",
+   "6": "started"
+  },
+  "summary": "Turn 5 decided the outcome: Step 5 gave after_store=nothing. Putting right turn(s) 6 alone changed nothing.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake and a harmless one",
+  "slips": 0.02,
+  "run": 2,
+  "needed": [
+   [
+    5
+   ]
+  ],
+  "decided by": [
+   5
+  ],
+  "alone": {
+   "5": "proven",
+   "6": "rejected"
+  },
+  "roles": {
+   "5": "started",
+   "6": "started"
+  },
+  "summary": "Turn 5 decided the outcome: Step 5 gave after_store=nothing. Putting right turn(s) 6 alone changed nothing.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake and a harmless one",
+  "slips": 0.02,
+  "run": 3,
+  "needed": [
+   [
+    5
+   ]
+  ],
+  "decided by": [
+   5
+  ],
+  "alone": {
+   "5": "proven",
+   "6": "rejected"
+  },
+  "roles": {
+   "5": "started",
+   "6": "started"
+  },
+  "summary": "Turn 5 decided the outcome: Step 5 gave after_store=nothing. Putting right turn(s) 6 alone changed nothing.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake and a harmless one",
+  "slips": 0.02,
+  "run": 4,
+  "needed": [
+   [
+    5
+   ]
+  ],
+  "decided by": [
+   5
+  ],
+  "alone": {
+   "5": "proven",
+   "6": "rejected"
+  },
+  "roles": {
+   "5": "started",
+   "6": "started"
+  },
+  "summary": "Turn 5 decided the outcome: Step 5 gave after_store=nothing. Putting right turn(s) 6 alone changed nothing.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake passed on",
+  "slips": 0.0,
+  "run": 0,
+  "needed": [
+   [
+    1
+   ]
+  ],
+  "decided by": [
+   1
+  ],
+  "alone": {
+   "1": "proven",
+   "7": "not tested"
+  },
+  "roles": {
+   "1": "started",
+   "7": "repeated"
+  },
+  "summary": "Turn 1 decided the outcome: Step 1 gave macs=128.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake passed on",
+  "slips": 0.02,
+  "run": 1,
+  "needed": [
+   [
+    1
+   ]
+  ],
+  "decided by": [
+   1
+  ],
+  "alone": {
+   "1": "proven",
+   "7": "not tested"
+  },
+  "roles": {
+   "1": "started",
+   "7": "repeated"
+  },
+  "summary": "Turn 1 decided the outcome: Step 1 gave macs=128.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake passed on",
+  "slips": 0.02,
+  "run": 2,
+  "needed": [
+   [
+    1
+   ]
+  ],
+  "decided by": [
+   1
+  ],
+  "alone": {
+   "1": "proven",
+   "7": "not tested"
+  },
+  "roles": {
+   "1": "started",
+   "7": "repeated"
+  },
+  "summary": "Turn 1 decided the outcome: Step 1 gave macs=128.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake passed on",
+  "slips": 0.02,
+  "run": 3,
+  "needed": [
+   [
+    1
+   ]
+  ],
+  "decided by": [
+   1
+  ],
+  "alone": {
+   "1": "proven",
+   "7": "not tested"
+  },
+  "roles": {
+   "1": "started",
+   "7": "repeated"
+  },
+  "summary": "Turn 1 decided the outcome: Step 1 gave macs=128.",
+  "paired": false
+ },
+ {
+  "kind": "one mistake passed on",
+  "slips": 0.02,
+  "run": 4,
+  "needed": [
+   [
+    1
+   ]
+  ],
+  "decided by": [
+   1
+  ],
+  "alone": {
+   "1": "proven",
+   "7": "not tested"
+  },
+  "roles": {
+   "1": "started",
+   "7": "repeated"
+  },
+  "summary": "Turn 1 decided the outcome: Step 1 gave macs=128.",
+  "paired": false
+ },
+ {
+  "kind": "two mistakes",
+  "slips": 0.0,
+  "run": 0,
+  "needed": [
+   [
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   4,
+   5
+  ],
+  "alone": {
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough.",
+  "paired": false
+ },
+ {
+  "kind": "two mistakes",
+  "slips": 0.02,
+  "run": 1,
+  "needed": [
+   [
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   4,
+   5
+  ],
+  "alone": {
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough.",
+  "paired": false
+ },
+ {
+  "kind": "two mistakes",
+  "slips": 0.02,
+  "run": 2,
+  "needed": [
+   [
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   4,
+   5
+  ],
+  "alone": {
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough.",
+  "paired": false
+ },
+ {
+  "kind": "two mistakes",
+  "slips": 0.02,
+  "run": 3,
+  "needed": [
+   [
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   4,
+   5
+  ],
+  "alone": {
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough.",
+  "paired": false
+ },
+ {
+  "kind": "two mistakes",
+  "slips": 0.02,
+  "run": 4,
+  "needed": [
+   [
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   4,
+   5
+  ],
+  "alone": {
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough.",
+  "paired": false
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.0,
+  "run": 0,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   1,
+   4,
+   5
+  ],
+  "alone": {
+   "1": "rejected",
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 1 (Step 1 gave macs=128) and turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough.",
+  "paired": false
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.02,
+  "run": 1,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [],
+  "alone": {
+   "1": "unknown",
+   "4": "unknown",
+   "5": "unknown"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "Putting right turn(s) 1, 4, 5 did not clearly save the run, so what decided it is not proven.",
+  "paired": false
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.02,
+  "run": 2,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   1,
+   4,
+   5
+  ],
+  "alone": {
+   "1": "rejected",
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 1 (Step 1 gave macs=128) and turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough.",
+  "paired": false
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.02,
+  "run": 3,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   1,
+   4,
+   5
+  ],
+  "alone": {
+   "1": "rejected",
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 1 (Step 1 gave macs=128) and turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough.",
+  "paired": false
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.02,
+  "run": 4,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [],
+  "alone": {
+   "1": "unknown",
+   "4": "unknown",
+   "5": "unknown"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "Putting right turn(s) 1, 4, 5 did not clearly save the run, so what decided it is not proven.",
+  "paired": false
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.0,
+  "run": 0,
+  "paired": true,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   1,
+   4,
+   5
+  ],
+  "alone": {
+   "1": "rejected",
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 1 (Step 1 gave macs=128) and turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough."
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.02,
+  "run": 1,
+  "paired": true,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   1,
+   4,
+   5
+  ],
+  "alone": {
+   "1": "rejected",
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 1 (Step 1 gave macs=128) and turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough."
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.02,
+  "run": 2,
+  "paired": true,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   1,
+   4,
+   5
+  ],
+  "alone": {
+   "1": "rejected",
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 1 (Step 1 gave macs=128) and turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough."
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.02,
+  "run": 3,
+  "paired": true,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   1,
+   4,
+   5
+  ],
+  "alone": {
+   "1": "rejected",
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 1 (Step 1 gave macs=128) and turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough."
+ },
+ {
+  "kind": "three mistakes",
+  "slips": 0.02,
+  "run": 4,
+  "paired": true,
+  "needed": [
+   [
+    1,
+    4,
+    5
+   ]
+  ],
+  "decided by": [
+   1,
+   4,
+   5
+  ],
+  "alone": {
+   "1": "rejected",
+   "4": "rejected",
+   "5": "rejected"
+  },
+  "roles": {
+   "1": "started",
+   "4": "started",
+   "5": "started"
+  },
+  "summary": "The run failed because of turn 1 (Step 1 gave macs=128) and turn 4 (Step 4 gave hazards=RAW) and turn 5 (Step 5 gave after_store=nothing) together; putting one right was not enough."
+ }
+]

@@ -11,7 +11,13 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from ...foundations.contracts import AgentRunStatus, ModelObservation, ToolCall, ToolExecutionResult
+from ...foundations.contracts import (
+    AgentFailure,
+    AgentRunStatus,
+    ModelObservation,
+    ToolCall,
+    ToolExecutionResult,
+)
 from ...tools.tools import ToolInvocationContext
 from ..model import ProviderToolResult
 
@@ -120,7 +126,12 @@ class RunCancelled(Exception):
 
 
 class AgentWatchdogPolicy:
-    """Optional wall-clock limits and bounded concurrency for one agent invocation."""
+    """Optional wall-clock limits, bounded concurrency and what a run survives.
+
+    ``transient_retries`` is how often in a row a temporary provider failure is tried again (it
+    costs no step), ``invalid_output_retries`` how often in a row an unusable reply is, and
+    ``verification_corrections`` how often in one run an answer a verification gate rejected is
+    given back to the agent with the reason. After the last one the run ends with that failure."""
 
     def __init__(
         self,
@@ -133,6 +144,8 @@ class AgentWatchdogPolicy:
         transient_retry_max_seconds: float = 30.0,
         max_parallel_tool_calls: int = 16,
         invalid_output_retries: int = 2,
+        transient_retries: int = 8,
+        verification_corrections: int = 2,
     ) -> None:
         values = {
             "run_deadline_seconds": run_deadline_seconds,
@@ -159,6 +172,12 @@ class AgentWatchdogPolicy:
         self.transient_retry_max_seconds = transient_retry_max_seconds
         if invalid_output_retries < 0:
             raise ValueError("invalid_output_retries must not be negative.")
+        if transient_retries < 0:
+            raise ValueError("transient_retries must not be negative.")
+        if verification_corrections < 0:
+            raise ValueError("verification_corrections must not be negative.")
+        self.transient_retries = transient_retries
+        self.verification_corrections = verification_corrections
         self.max_parallel_tool_calls = max_parallel_tool_calls
         self.invalid_output_retries = invalid_output_retries
 
@@ -178,6 +197,7 @@ class ToolCallOutcome:
     episode_kind: str | None = None
     terminal_status: AgentRunStatus | None = None
     terminal_reason: str | None = None
+    terminal_failure: AgentFailure | None = None
 
 
 @dataclass(frozen=True)

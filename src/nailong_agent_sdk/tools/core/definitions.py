@@ -43,7 +43,7 @@ def core_tool_definitions() -> list[ToolDefinition]:
     return [
         definition(
             "read_file",
-            "Read a bounded UTF-8 file below the governed run root.",
+            "Read lines of a UTF-8 file below the governed run root; offset and limit choose them.",
             {
                 **text_path,
                 "properties": {
@@ -55,7 +55,7 @@ def core_tool_definitions() -> list[ToolDefinition]:
         ),
         definition(
             "glob",
-            "List bounded run-root paths matched by a relative glob.",
+            "List run-root paths matched by a relative glob; truncated says if there are more.",
             {
                 "type": "object",
                 "properties": {
@@ -68,7 +68,8 @@ def core_tool_definitions() -> list[ToolDefinition]:
         ),
         definition(
             "grep",
-            "Search bounded UTF-8 files below the run root using a regex.",
+            "Search UTF-8 files below the run root using a regex; scan_truncated says that some "
+            "files were not searched.",
             {
                 "type": "object",
                 "properties": {

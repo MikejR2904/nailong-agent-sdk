@@ -63,7 +63,7 @@ def register_agent_tools(server: MCPServer, ctx: McpContext) -> None:
         context = assemble_initial_context(parsed_definition, parsed_task)
         return {"ok": True, "context": context.model_dump(mode="json")}
 
-    @ctx.tool(server, "run_agent_task", exclusive=False)
+    @ctx.tool(server, "run_agent_task", exclusive=False, waits=True)
     async def run_agent_task(
         definition: dict[str, Any],
         task: dict[str, Any],

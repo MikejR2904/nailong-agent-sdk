@@ -30,6 +30,7 @@ from pydantic import Field, model_validator
 from ..foundations.contracts import StrictModel
 from ..foundations.hashing import canonical_hash
 from .authorization_policy import Advice, CallFeatures, DeciderClass
+from .policy import side_effect_key
 
 ESCALATION_SCHEMA_VERSION = "agent-sdk-escalation-policy-v1"
 ID_PATTERN = r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
@@ -137,14 +138,15 @@ class EscalationScorer:
     def read(self, call: CallFeatures) -> EscalationReading | None:
         """Score one call; None for a read-only call, which needs no approval."""
 
-        if call.side_effect == "read_only":
+        side_effect = side_effect_key(call.side_effect)
+        if side_effect == "read_only":
             return None
         policy = self._policy
         reasons: list[str] = []
         key = novelty_key(call)
         novel = key not in self._known
         score = policy.side_effect_weights.get(
-            call.side_effect, max(policy.side_effect_weights.values())
+            side_effect, max(policy.side_effect_weights.values())
         )
         if not call.paths_known:
             score += policy.unknown_path_weight

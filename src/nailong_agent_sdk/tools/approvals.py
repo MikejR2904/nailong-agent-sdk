@@ -299,14 +299,42 @@ class ApprovalRegistry:
         return updated
 
     def _require_signature(self, request: ApprovalRequest, source: DecisionSource | None) -> None:
+        problem = self._signature_problem(request, source)
+        if problem is not None:
+            raise ValueError(f'Approval request "{request.approval_id}" was refused: {problem}.')
+
+    def unproven(self, request: ApprovalRequest) -> str | None:
+        """Why an approved request cannot be trusted now, or None.
+
+        Approvals kept in a file can be edited there, so with approver keys the signature is
+        checked again when the approval is used, not only when it was given.
+        """
+
+        if self._approver_keys is None or request.status is not ApprovalStatus.APPROVED:
+            return None
+        if request.plan_sha256 is not None and request.plan_sha256 in self._verified_plans:
+            return None
+        source = (
+            None
+            if request.decision_authority is None
+            else DecisionSource(
+                authority=request.decision_authority,
+                identifier=request.decided_by,
+                rule=request.rule_id,
+                signature=request.decision_signature,
+            )
+        )
+        return self._signature_problem(request, source)
+
+    def _signature_problem(
+        self, request: ApprovalRequest, source: DecisionSource | None
+    ) -> str | None:
         if self._approver_keys is None:
-            return
+            return None
         from .decision_signatures import request_decision_message
 
         who = "" if source is None or source.identifier is None else source.identifier
-        problem = self._approver_keys.problem(source, request_decision_message(request, True, who))
-        if problem is not None:
-            raise ValueError(f'Approval request "{request.approval_id}" was refused: {problem}.')
+        return self._approver_keys.problem(source, request_decision_message(request, True, who))
 
     def revoke(
         self,
@@ -346,6 +374,8 @@ class ApprovalRegistry:
         with self._transaction():
             request = self._requests.get(approval_id)
             if request is None or request.status is not ApprovalStatus.APPROVED:
+                return False
+            if self.unproven(request) is not None:
                 return False
             if request.single_use:
                 self._requests[approval_id] = request.model_copy(

@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from nailong_agent_sdk.agent.base_agent import AgentWatchdogPolicy
 from nailong_agent_sdk.agent.verification import (
     CallableVerificationGate,
     VerificationDecision,
@@ -141,7 +142,12 @@ def test_a_rejected_output_traces_to_the_final_turn_that_produced_it(tmp_path):
         ),
     )
     record(
-        tmp_path, "gate", [final()], definition_=definition(gate="sum"), verification_gates=registry
+        tmp_path,
+        "gate",
+        [final()],
+        definition_=definition(gate="sum"),
+        verification_gates=registry,
+        watchdog_policy=AgentWatchdogPolicy(verification_corrections=0),
     )
     result = attribute_failure(tmp_path, "gate")
     decision = result.terminal_decision

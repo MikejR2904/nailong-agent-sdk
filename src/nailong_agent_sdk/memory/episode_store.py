@@ -1408,7 +1408,7 @@ class InMemoryEpisodeStore:
             return False
         try:
             self._archive.get(record.archive_id)
-        except Exception:
+        except (AgentSdkError, OSError, ValueError):
             return False
         return True
 

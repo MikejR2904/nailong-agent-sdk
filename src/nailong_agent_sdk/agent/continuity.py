@@ -20,6 +20,7 @@ from types import TracebackType
 from typing import Any
 
 from ..foundations.contracts import ToolDefinition, ToolExecutionResult
+from ..foundations.errors import mask_known_keys
 from ..foundations.hashing import canonical_hash
 from ..tools.tools import ToolExecutor, ToolInvocationContext
 
@@ -27,6 +28,7 @@ DEFAULT_HEARTBEAT_SECONDS = 30.0
 INTENT_EVENT = "tool.call-intended"
 COMPLETED_EVENT = "tool.call-completed"
 HEARTBEAT_EVENT = "run.heartbeat"
+UNKNOWN_OUTCOME = "unknown"
 _STOP_WAIT_SECONDS = 2.0
 
 type PayloadSink = Callable[[str, str, dict[str, Any]], None]
@@ -35,13 +37,13 @@ type PayloadSink = Callable[[str, str, dict[str, Any]], None]
 def arguments_digest(arguments: dict[str, Any]) -> str:
     """The digest an intent records for a call's arguments and a journal entry is compared with."""
 
-    return canonical_hash(arguments)
+    return canonical_hash(mask_known_keys(arguments))
 
 
 def result_digest(result: ToolExecutionResult) -> str:
     """The digest of a result as the journal stores it."""
 
-    return canonical_hash(result.model_dump(mode="json"))
+    return canonical_hash(mask_known_keys(result.model_dump(mode="json")))
 
 
 class WriteAheadExecutor:
@@ -49,7 +51,9 @@ class WriteAheadExecutor:
 
     The intent holds the call id, the tool, the names of its arguments and their digest, and goes
     to the ledger before the wrapped executor is asked to run it; if recording fails the call does
-    not run. The outcome holds the status and the digest of the result. A call refused before it
+    not run. The outcome holds the status and the digest of the result. A call that raised, timed
+    out or was cancelled gave no result, so its outcome is ``unknown`` with the type of what stopped
+    it: it may have had an effect. A call refused before it
     reaches an executor (a denial, an unknown tool) is never intended.
     """
 
@@ -72,7 +76,20 @@ class WriteAheadExecutor:
                 "arguments_sha256": arguments_digest(call.arguments),
             },
         )
-        result = await self._inner.execute(tool, context)
+        try:
+            result = await self._inner.execute(tool, context)
+        except BaseException as error:
+            self._record(
+                COMPLETED_EVENT,
+                UNKNOWN_OUTCOME,
+                {
+                    "tool_call_id": call.id,
+                    "tool": call.name,
+                    "result_status": UNKNOWN_OUTCOME,
+                    "error_type": type(error).__name__,
+                },
+            )
+            raise
         self._record(
             COMPLETED_EVENT,
             result.status,

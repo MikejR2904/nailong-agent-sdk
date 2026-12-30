@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import pytest
@@ -70,7 +71,10 @@ def test_a_killed_run_leaves_a_checkpoint_taken_when_it_started(killed):
 def test_cutting_a_killed_run_back_past_its_first_checkpoint_is_found(killed):
     services, run_id = killed
     database = sqlite3.connect(services.telemetry.database_path)
-    database.execute("DELETE FROM events WHERE sequence > 1")
+    [first, *_] = services.checkpointer.sink.read_all(run_id)
+    database.execute(
+        "DELETE FROM events WHERE sequence >= ?", (json.loads(first)["telemetry_sequence"],)
+    )
     database.commit()
     database.close()
     assert "was truncated after it was checkpointed" in failed(services, run_id)["run-heads"]

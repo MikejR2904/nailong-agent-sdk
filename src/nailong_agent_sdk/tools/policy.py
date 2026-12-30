@@ -51,6 +51,12 @@ SENSITIVE_PATH_PATTERNS: tuple[str, ...] = (
 )
 
 
+def side_effect_key(side_effect: str) -> str:
+    """The spelling receipts and escalation policies use for a class: ``read_only``."""
+
+    return side_effect.replace("-", "_")
+
+
 def sensitive_pattern_for(path: Path | str) -> str | None:
     posix = str(path).replace("\\", "/").lower()
     for pattern in SENSITIVE_PATH_PATTERNS:

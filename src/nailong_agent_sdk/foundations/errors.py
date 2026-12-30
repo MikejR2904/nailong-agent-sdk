@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import bisect
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .hashing import canonical_json, sha256_hex
@@ -107,15 +107,20 @@ _CONTENT_HINT_SUBSTRINGS = (
     "cookie",
     "credential",
 )
+_KEY_FORMAT_HINTS = _CONTENT_HINT_SUBSTRINGS[: _CONTENT_HINT_SUBSTRINGS.index("authorization")]
 
 
 @dataclass(eq=False)
 class AgentSdkError(Exception):
-    """A contract or runtime failure that can be returned as typed agent state."""
+    """A contract or runtime failure that can be returned as typed agent state.
+
+    ``usage`` is what a model call that ended in this error was billed for, when the provider had
+    answered and only the answer could not be used."""
 
     code: str
     message: str
     details: dict[str, Any] | None = None
+    usage: Any = field(default=None, kw_only=True, repr=False)
 
     def __str__(self) -> str:
         return self.message
@@ -169,6 +174,37 @@ def redact_secrets(value: Any) -> Any:
     """
 
     return _redact_value(value, hide_reasoning_keys=False)
+
+
+KNOWN_KEY_PATTERNS: tuple[str, ...] = (
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)",
+    *(pattern.pattern for pattern in _SECRET_CONTENT_PATTERNS),
+    r"(?<=://)[^/\s:@]+:[^/\s@]+(?=@)",
+)
+
+
+_KNOWN_KEYS = tuple(re.compile(pattern) for pattern in KNOWN_KEY_PATTERNS)
+
+
+def mask_known_keys(value: Any) -> Any:
+    """Mask only text in the fixed format of a known credential (provider keys, tokens, private
+    keys, a password in a URL). Unlike ``redact_secrets`` nothing is judged by its name, so an
+    ordinary value under a key such as ``token`` is kept. Used for what is stored in full."""
+
+    if isinstance(value, dict):
+        return {key: mask_known_keys(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [mask_known_keys(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(mask_known_keys(item) for item in value)
+    if not isinstance(value, str):
+        return value
+    lowered = value.lower()
+    if not any(hint in lowered for hint in _KEY_FORMAT_HINTS):
+        return value
+    for pattern in _KNOWN_KEYS:
+        value = pattern.sub("[REDACTED]", value)
+    return value
 
 
 def _redact_value(value: Any, *, hide_reasoning_keys: bool) -> Any:

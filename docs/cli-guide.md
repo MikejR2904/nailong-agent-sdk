@@ -118,6 +118,34 @@ api_key_env = "ANTHROPIC_API_KEY"
 export OPENROUTER_API_KEY=...        # PowerShell: $env:OPENROUTER_API_KEY = "..."
 ```
 
+### Several services
+
+Give each service a name in your own settings file, and say which one is in use:
+
+```toml
+service = "router"
+model = "provider/model-name"
+small_model = "local:llama3:8b"
+fallback_models = ["claude:a-claude-model-id"]
+
+[services.router]
+base_url = "openrouter"
+api_key_env = "OPENROUTER_API_KEY"
+
+[services.local]
+base_url = "ollama"
+
+[services.claude]
+provider = "anthropic"
+api_key_env = "ANTHROPIC_API_KEY"
+```
+
+Wherever a model is named, `SERVICE:MODEL` asks that service: in `/model`, `--model`, `small_model`,
+`fallback_models` and the `model` of a subagent. A name without a service means the service in use.
+`[parameters]` are not sent to a service with another `provider`. Files without services work as before.
+
+### Check it
+
 Check the setup with `nailong` then `/doctor`, or non-interactively:
 
 ```bash
@@ -532,6 +560,20 @@ proof, and a lesson followed in other words leaves no such mark. Only repeating 
 the lesson shows what it did; the SDK has `memory_effect` for that. It calls your model each time, so the
 app never runs it by itself.
 
+**Find what made a result wrong.** A check says that a result is wrong, not which step made it so.
+`/causes` lists the errors and `/causes e-0001` looks for the step by experiment. Your model names up to
+three mistakes in the run. The task is then done again from each of them, some times with that step put
+right and as often with it left as it was, and the task's own check judges every answer. The other
+mistakes stand while one is tested; when no single one saves the run they are put right together. The
+answer names the step that decided the outcome, says which mistakes changed nothing and which only
+repeated an earlier one, or says that nothing is proven. A proven cause is kept with the error, and one
+lesson is drafted from it. That lesson may rest on this one case and says so. It still counts only once you
+accept it, and `/lessons try ID` first does the failed task again five times with it and five times
+without. Both commands ask before they start, because they call your model often: a cause takes some 10 to
+40 runs of the task and at most 112, and `max_budget_usd` holds. They work for tasks of a read-only role that
+used only files and documents, need `task_review` or `task_check`, and read the project as it is now.
+A lesson that helps on the failure it came from may still not help on another task.
+
 What it learns stays. A new inquiry starts with the checks that decided earlier ones like it and the checks
 that told nothing. A lesson that led to a prediction is marked as held or disputed by the result, and
 `/lessons find` sees what was tested in each case. What the agent learned about the limits of the task is
@@ -723,7 +765,8 @@ max_tokens = 4096
 allow_insecure_http = false         # true for plain HTTP beyond this machine
 invalid_output_retries = 2          # re-asks after an unusable model reply
 tool_mode = "auto"                  # auto | native | prompted: for models without tool calling
-fallback_models = ["other-model"]   # tried in order when the main model fails (same service and key)
+fallback_models = ["other-model"]   # tried in order when the main model fails; SERVICE:MODEL for another service
+service = "name"                    # one of [services.NAME] below, in place of the four settings above it
 
 # behaviour
 permission_mode = "default"
@@ -776,7 +819,8 @@ lsp_on_edit = false            # ask language servers found on PATH about edited
 ```
 
 Tables: `[parameters]` (model parameters), `[prices.MODEL]` (section 16), `[agents.NAME]` (section
-12), `[mcp.NAME]` and `[[hooks]]` (user file only).
+12), `[mcp.NAME]` and `[[hooks]]` (user file only), `[services.NAME]` (`provider`, `base_url`,
+`api_key_env`, `allow_insecure_http`, `models`; user file only, section 2).
 
 ## 12. Extending it
 
@@ -798,7 +842,9 @@ and Codex also read, so a skill written for either works here:
 
 The header takes `name` (equal to the folder), `description`, and optionally `allowed-tools`
 (`read_file grep`, or Claude's `Read Bash(git status:*)`), `disable-model-invocation: true` and
-`argument-hint`. A single `name.md` is still a skill, with its first line as the description.
+`argument-hint`. Folded text (`description: >`) and nested values are read too. A single `name.md` is
+still a skill, with its first line as the description. A file that cannot be read as a skill is named
+at startup and left out; the others work.
 
 Folders searched, later ones winning: `~/.codex/skills`, `~/.claude/skills`,
 `~/.config/nailong/skills`, `<project>/.claude/skills`, `<project>/.nailong/skills`. Plugins can
@@ -962,8 +1008,8 @@ These are SDK features that the CLI now exposes.
 - **Notebook cells.** `notebook_edit` replaces or appends to one cell of any `.ipynb` file in the
   project by index, without running it. It asks for approval like other edits, is covered by
   `accept-edits` mode and by `/rewind`, and is absent in plan mode.
-- **Fallback models.** `fallback_models = ["b", "c"]` (or `--fallback-model b`) names models on the
-  same service and key to try, in order, when the main model fails. `/status` lists them. The names
+- **Fallback models.** `fallback_models = ["b", "c"]` (or `--fallback-model b`) names models to
+  try, in order, when the main model fails. `SERVICE:MODEL` names one of another service (section 2). `/status` lists them. The names
   must differ from the main model and from each other.
 - **OpenTelemetry export.** Off by default. Set `otlp_endpoint` in your *user* settings (a project
   file cannot choose where your data goes) or pass `--otlp-endpoint URL`. Records go to
@@ -1051,8 +1097,9 @@ killed with its whole process tree when it expires.
 A command's output is shown as it is printed (the first 40 lines; `/expand` has all of it after the
 command ends), so a slow command is visibly working. A tool written as an ordinary Python function
 runs in a thread, and a thread cannot be stopped: when such a tool times out or you press Esc, the
-error says it is **still running in the background** and its effects may still happen, and no other
-tool starts until it has finished.
+error says it is **still running in the background** and its effects may still happen. The agent goes
+on, but until it has finished the same tool, and any other function tool that may change something,
+does not start. The files it changes late are still recorded.
 
 ### Permission rules
 
@@ -1163,6 +1210,13 @@ editor is sent a `session/request_permission` (allow once or reject) for each to
 scripted JSON, not with a real editor. `session/cancel` stops the running prompt (the reply
 says `stopReason: cancelled`); over `--serve`, `POST /cancel` does the same for the run in progress
 (409 when none is running).
+
+### Showing a session in your own program
+
+`nailong_cli.cli.main` takes two functions. `extend(parts)` may change the parts before the agent is built, for
+example add a tool or a hook. `drive(state)` takes the place of the prompt: call `run_turn(state, text)` for each
+message. A console with `remote_question` sends approvals and questions to your program. Settings, skills, memory,
+checkpoints and permission rules stay as they are for the command.
 
 ### Sharing it with a team, CI and other tools
 
@@ -1400,7 +1454,10 @@ A project's `.nailong/config.toml` may define `[[hooks]]` and `[mcp.NAME]`, but 
 so they are ignored until you approve them. Run `nailong --trust-project` (or `/trust-project`
 inside a session): it prints every hook command and MCP server, and on a yes records a hash of
 them in your user directory. They load the next time nailong starts there. If anyone changes the
-file, they are ignored again until you approve the new version. All other project settings that
+file, they are ignored again until you approve the new version. The same holds for `provider`,
+`base_url`, `api_key_env`, `allow_insecure_http` and the `model` that goes with them, when your own
+settings name a service and the project's file names another place: otherwise a downloaded project
+could have your key and your conversation sent to its own server. All other project settings that
 could widen access (`offline`, `require_sandbox`, `ssh_hosts`, and so on) stay user-only.
 
 ## Output for programs

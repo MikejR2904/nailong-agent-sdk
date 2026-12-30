@@ -26,6 +26,7 @@ from ..foundations.contracts import (
     ToolExecutionResult,
 )
 from ..foundations.errors import AgentSdkError
+from ..foundations.hashing import canonical_hash
 from ..tools.sandbox import DockerSandbox, NativeSandbox, SandboxBackend
 from .chain_log import ChainedLog
 from .forge_execution import (
@@ -234,13 +235,8 @@ class Forge:
             raise ValueError(
                 f'No active forged tool is named "{name}"; active: {sorted(self._active())}.'
             )
+        self._require_approved(name, entry, self._events.read())
         path = self._directory / entry["source_file"]
-        if _sha256(path.read_text(encoding="utf-8")) != entry["source_sha256"]:
-            raise AgentSdkError(
-                "FORGE_SOURCE_CHANGED",
-                f'The stored source of "{name}" version {entry["version"]} no longer matches '
-                "the hash recorded when it was approved, so it was not run.",
-            )
         try:
             Draft202012Validator(entry["input_schema"]).validate(arguments)
         except ValidationError as error:
@@ -269,13 +265,54 @@ class Forge:
     def verify(self) -> dict[str, int]:
         events = self._events.read()
         for name, entry in self._active().items():
-            text = (self._directory / entry["source_file"]).read_text(encoding="utf-8")
-            if _sha256(text) != entry["source_sha256"]:
-                raise AgentSdkError(
-                    "FORGE_SOURCE_CHANGED",
-                    f'The source of active tool "{name}" no longer matches its approved hash.',
-                )
+            self._require_approved(name, entry, events)
         return {"events": len(events), "active_tools": len(self._active())}
+
+    def _require_approved(
+        self, name: str, entry: dict[str, Any], events: list[dict[str, Any]]
+    ) -> None:
+        """Refuse a tool whose entry or source is not what the chained event log approved."""
+
+        version, approval, source_sha256 = None, None, None
+        activations: dict[int, dict[str, Any]] = {}
+        proposed: dict[str, str] = {}
+        for event in events:
+            kind = event.get("event")
+            if kind == "proposed":
+                proposed[event["proposal"]] = event["source_sha256"]
+            elif event.get("tool") != name:
+                continue
+            elif kind == "activated":
+                activations[event["version"]] = event
+                version = event["version"]
+            elif kind == "rolled-back":
+                version = event["to"]
+            elif kind == "retired":
+                version = None
+        if version is not None:
+            approval = activations[version]
+            source_sha256 = proposed.get(approval["proposal"])
+        if approval is None or entry.get("version") != version:
+            raise AgentSdkError(
+                "FORGE_ENTRY_CHANGED",
+                f'active.json lists "{name}" version {entry.get("version")}, but the event log '
+                f"says {f'version {version}' if version is not None else 'no version'} is "
+                "active, so it was not run. Approve, roll back or retire the tool to repair this.",
+            )
+        recorded = approval.get("entry_sha256")
+        if recorded is not None and recorded != canonical_hash(entry):
+            raise AgentSdkError(
+                "FORGE_ENTRY_CHANGED",
+                f'The active.json entry of "{name}" version {version} is not the one the event '
+                "log recorded when it was approved, so it was not run.",
+            )
+        text = (self._directory / entry["source_file"]).read_text(encoding="utf-8")
+        if _sha256(text) != source_sha256:
+            raise AgentSdkError(
+                "FORGE_SOURCE_CHANGED",
+                f'The stored source of "{name}" version {version} no longer matches the hash the '
+                "event log recorded when it was proposed, so it was not run.",
+            )
 
     def _check(
         self, name: str, description: str, schema: dict[str, Any], source: str, tests: Any
@@ -395,6 +432,7 @@ class Forge:
                 "tool": proposal.name,
                 "version": proposal.version,
                 "by": by,
+                "entry_sha256": canonical_hash(self._entry(proposal)),
             }
         )
         self._write_active({**self._active(), proposal.name: self._entry(proposal)})

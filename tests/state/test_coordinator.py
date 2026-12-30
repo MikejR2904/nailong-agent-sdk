@@ -8,7 +8,6 @@ import time
 import pytest
 
 import nailong_agent_sdk.state.run_state_store as rss
-from nailong_agent_sdk.foundations.errors import AgentSdkError
 from nailong_agent_sdk.state.graph_models import (
     GraphNodeResult,
     GraphNodeStatus,
@@ -162,7 +161,7 @@ def test_a_second_coordinator_reloads_and_merges_instead_of_overwriting(tmp_path
     assert a.get_run_state(run_id).run_hash == merged.run_hash
 
 
-def test_a_change_by_another_coordinator_during_execution_is_reported_with_guidance(tmp_path):
+def test_a_cancel_by_another_coordinator_during_execution_is_followed(tmp_path):
     a = HarnessCoordinator(tmp_path)
     run_id = a.start_run(simple_plan()).run_id
     b = HarnessCoordinator(tmp_path)
@@ -172,11 +171,8 @@ def test_a_change_by_another_coordinator_during_execution_is_reported_with_guida
             b.cancel_run(run_id)
         return ok()
 
-    with pytest.raises(AgentSdkError) as excinfo:
-        arun(a.execute_run(run_id, {AGENT: executor}))
-    assert excinfo.value.code == "RUN_STATE_CONFLICT"
-    assert "one HarnessCoordinator per run root" in str(excinfo.value)
-    assert b.get_run_state(run_id).cancelled
+    assert arun(a.execute_run(run_id, {AGENT: executor})).cancelled
+    assert HarnessCoordinator(tmp_path).get_run_state(run_id).cancelled
 
 
 def test_cancel_semantics(tmp_path):

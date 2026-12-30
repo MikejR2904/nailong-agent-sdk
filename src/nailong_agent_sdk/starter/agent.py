@@ -60,7 +60,7 @@ from .hooks import AfterTool, BeforeTool, after_tool_hooks, before_tool_hooks
 from .images import with_images
 from .models import ModelSetup
 from .session_store import SessionStore, validate_session_id
-from .sessions import DEFAULT_HISTORY_CHARS, DEFAULT_HISTORY_TURNS, DEFAULT_WHOLE_TURNS, Session
+from .sessions import DEFAULT_HISTORY_TURNS, DEFAULT_WHOLE_TURNS, Session, history_room
 from .toolbox import Approver, Toolbox, ToolGroup
 from .tools import FunctionTool, tool
 from .work_record import WORK_KEY, work_record
@@ -254,23 +254,25 @@ class Agent:
         name: str | None = None,
         *,
         history_turns: int = DEFAULT_HISTORY_TURNS,
-        history_chars: int = DEFAULT_HISTORY_CHARS,
+        history_chars: int | None = None,
         whole_turns: int = DEFAULT_WHOLE_TURNS,
     ) -> Session:
         session_id = validate_session_id(name) if name else f"session-{uuid.uuid4().hex[:8]}"
         self._sessions.create(session_id, self._name)
-        return Session(self, self._sessions, session_id, history_turns, history_chars, whole_turns)
+        room = history_room(self._context) if history_chars is None else history_chars
+        return Session(self, self._sessions, session_id, history_turns, room, whole_turns)
 
     def resume(
         self,
         name: str,
         *,
         history_turns: int = DEFAULT_HISTORY_TURNS,
-        history_chars: int = DEFAULT_HISTORY_CHARS,
+        history_chars: int | None = None,
         whole_turns: int = DEFAULT_WHOLE_TURNS,
     ) -> Session:
         self._sessions.verify(name)
-        return Session(self, self._sessions, name, history_turns, history_chars, whole_turns)
+        room = history_room(self._context) if history_chars is None else history_chars
+        return Session(self, self._sessions, name, history_turns, room, whole_turns)
 
     def sessions(self) -> list[str]:
         return self._sessions.ids()
@@ -297,7 +299,11 @@ class Agent:
         resume_from: Answer | None = None,
         images: Sequence[Path | dict[str, str]] = (),
         cancellation: CancellationToken | None = None,
+        run_id: str | None = None,
     ) -> Answer:
+        """Do ``prompt``. ``run_id`` names the run, which is otherwise given a new name; a replay
+        needs the name of the run it follows, and its own workspace."""
+
         return await self._execute(
             prompt,
             input,
@@ -308,6 +314,7 @@ class Agent:
             images,
             cancellation,
             self._on_stream,
+            run_id,
         )
 
     async def stream(
@@ -470,8 +477,9 @@ class Agent:
         images: Sequence[Path | dict[str, str]],
         cancellation: CancellationToken | None,
         listener: ModelStreamListener | None,
+        run_id: str | None = None,
     ) -> Answer:
-        task_id = f"{self._name}-{uuid.uuid4().hex[:12]}"
+        task_id = run_id or f"{self._name}-{uuid.uuid4().hex[:12]}"
         session = session or (resume_from.session if resume_from is not None else None)
         task_input = dict(input or {})
         with_images(task_input, images)

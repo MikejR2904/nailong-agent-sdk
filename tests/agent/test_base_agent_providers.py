@@ -43,7 +43,9 @@ def test_watchdogs_model_tool_and_run_deadline():
         watchdog_policy=AgentWatchdogPolicy(tool_call_timeout_seconds=0.5),
     )
     result = arun(subject.run(task()))
-    assert result.failure.code == "WATCHDOG_TOOL_TIMEOUT" and '"echo"' in result.reason
+    assert result.status is AgentRunStatus.COMPLETED
+    timed_out = next(e for e in result.events if e.type == "tool-completed")
+    assert timed_out.details["failure_code"] == "WATCHDOG_TOOL_TIMEOUT"
 
     class Plodding:
         async def next_turn(self, context):

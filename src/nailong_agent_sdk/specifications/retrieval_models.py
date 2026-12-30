@@ -22,6 +22,7 @@ from .documents import DocumentNode, SourceRef, SpecificationCategory
 class RetrievalStatus(StrEnum):
     RETRIEVED = "retrieved"
     CACHE_HIT = "cache-hit"
+    FELL_BACK = "fell-back"
     UNAVAILABLE = "unavailable"
 
 

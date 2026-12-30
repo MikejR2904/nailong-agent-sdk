@@ -122,7 +122,9 @@ def test_malformed_provider_responses_fail_with_named_errors(server, script_item
 
 def test_truncated_completion_is_reported_as_truncation(server):
     url, state = server
-    state["script"] = [chat(content='{"type":"final","output":{"status":"comp', finish="length")]
+    state["script"] = [
+        chat(content='{"type":"final","output":{"status":"comp', finish="length")
+    ] * 3
     result = run_agent(url, definition())
     assert (
         "length" in result.reason

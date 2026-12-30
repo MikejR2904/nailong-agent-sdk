@@ -8,8 +8,9 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from ...foundations.errors import AgentSdkError
+from ...foundations.errors import AgentSdkError, TransientProviderError
 from ..model import ModelReasoningDelta, ModelStreamEvent, ModelTextDelta, ModelToolCallDelta
+from ..openai_compatible.transport import stated_provider_error
 
 _USAGE_KEYS = (
     "input_tokens",
@@ -45,15 +46,16 @@ class StreamAccumulator:
         elif kind == "error":
             error = chunk.get("error")
             detail = error.get("message") if isinstance(error, Mapping) else None
-            raise AgentSdkError(
+            raise stated_provider_error(
                 "ANTHROPIC_MESSAGES_PROVIDER_ERROR",
                 f"Provider reported an error mid-stream: {detail or 'no message given'}",
+                error,
             )
         return []
 
     def finalize(self) -> dict[str, Any]:
         if not self._finished:
-            raise AgentSdkError(
+            raise TransientProviderError(
                 "ANTHROPIC_MESSAGES_RESPONSE_INVALID",
                 "The stream ended before the provider sent message_stop, so the turn is "
                 "incomplete.",

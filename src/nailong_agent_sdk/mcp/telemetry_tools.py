@@ -40,13 +40,17 @@ def register_telemetry_tools(server: MCPServer, ctx: McpContext) -> None:
         limit: int = 250,
         event_types: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Read an ordered, integrity-linked page of runtime telemetry events."""
+        """Read an ordered, integrity-linked page of runtime telemetry events.
+
+        The first page checks the whole run. A later one checks what was added since, and that the
+        last event checked before is unchanged, so reading a long run page by page stays fast.
+        """
 
         try:
             events = ctx.telemetry.list_events(
                 run_id, after_sequence=after_sequence, limit=limit, event_types=event_types
             )
-            failure = ctx.telemetry.chain_break(run_id)
+            failure = ctx.telemetry.chain_break(run_id, incremental=after_sequence > 0)
             return {
                 "ok": True,
                 "events": [item.model_dump(mode="json") for item in events],

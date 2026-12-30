@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import json
 
 import pytest
 
@@ -267,3 +269,39 @@ def test_a_bad_proposal_from_an_agent_is_a_failed_result_not_a_crash(tmp_path):
     result = arun(forge.run("propose_tool", proposal_args(source="def run(:\n")))
     assert result.status == "failed" and "source does not parse" in result.error
     assert arun(forge.run("use_forged_tool", {"name": "forged_missing"})).status == "failed"
+
+
+def edit_active(forge_dir, change):
+    path = forge_dir / "active.json"
+    active = json.loads(path.read_text("utf-8"))
+    change(active)
+    path.write_text(json.dumps(active), "utf-8")
+
+
+def test_a_source_and_its_hash_changed_together_are_refused(tmp_path):
+    forge = forge_in(tmp_path)
+    arun(forge.propose(**proposal_args()))
+    source = tmp_path / "forge" / "active" / "forged_add_v1.py"
+    source.write_text("def run(a, b):\n    return 'changed'\n", "utf-8")
+    digest = hashlib.sha256(source.read_text("utf-8").encode()).hexdigest()
+    edit_active(tmp_path / "forge", lambda kept: kept["forged_add"].update(source_sha256=digest))
+    with pytest.raises(AgentSdkError, match="is not the one the event log recorded"):
+        forge.verify()
+    with pytest.raises(AgentSdkError, match="so it was not run"):
+        arun(forge.call("forged_add", {"a": 1, "b": 2}))
+
+
+def test_an_older_or_retired_version_put_back_by_hand_is_refused(tmp_path):
+    forge = forge_in(tmp_path)
+    arun(forge.propose(**proposal_args()))
+    old = (tmp_path / "forge" / "active.json").read_text("utf-8")
+    arun(forge.propose(**proposal_args(source=ADD_SOURCE + "\n")))
+    (tmp_path / "forge" / "active.json").write_text(old, "utf-8")
+    with pytest.raises(AgentSdkError, match="the event log says version 2 is active"):
+        forge.verify()
+    forge.rollback("forged_add", 1)
+    assert forge.verify()["active_tools"] == 1
+    forge.retire("forged_add")
+    (tmp_path / "forge" / "active.json").write_text(old, "utf-8")
+    with pytest.raises(AgentSdkError, match="says no version is active"):
+        arun(forge.call("forged_add", {"a": 1, "b": 2}))

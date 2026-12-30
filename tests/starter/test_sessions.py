@@ -4,8 +4,9 @@ import pytest
 
 from nailong_agent_sdk import ScriptedModel
 from nailong_agent_sdk.foundations.errors import AgentSdkError
+from nailong_agent_sdk.memory.context_projection import ContextProjectionPolicy
 from nailong_agent_sdk.starter import Agent, ModelSetup, tool
-from nailong_agent_sdk.starter.sessions import runs_of
+from nailong_agent_sdk.starter.sessions import SMALLEST_HISTORY_CHARS, history_room, runs_of
 
 
 def final(answer):
@@ -237,3 +238,9 @@ def test_a_summary_can_name_the_run_that_wrote_it_and_a_fork_keeps_the_name(tmp_
         session.run_sync("Two.")
         session.compact("no writer given")
         assert "written_by" not in session.summary
+
+
+def test_a_session_gets_about_a_quarter_of_the_context_and_never_less_than_the_smallest():
+    assert history_room(None) == ContextProjectionPolicy().context_token_budget
+    small = ContextProjectionPolicy(context_token_budget=2_000, episode_token_budget=500)
+    assert history_room(small) == SMALLEST_HISTORY_CHARS

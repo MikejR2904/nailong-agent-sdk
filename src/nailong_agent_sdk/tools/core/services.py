@@ -14,8 +14,9 @@ import json
 import re
 import urllib.parse
 import urllib.request
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
+from itertools import islice
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -23,7 +24,7 @@ from ...foundations.contracts import AgentFailure, ToolExecutionResult
 from ...foundations.detached import run_detached
 from ...foundations.hashing import sha256_hex
 from ...foundations.paths import relative_to_base
-from ...foundations.text import split_lines
+from ...foundations.text import same_line_ends, split_lines
 from ...foundations.version import http_user_agent
 from ...memory.context_projection import ToolResultJournal
 from ..artifacts import ArtifactStore, ArtifactVersion
@@ -51,6 +52,7 @@ from .helpers import (
     _required_text,
     _strip_html,
     _text_argument,
+    _text_within,
 )
 
 _INTERNAL_STATE_PREFIX = ".agent-"
@@ -135,8 +137,8 @@ class CoreToolServices:
     write_manifest: dict[str, Any] | None = None
     pdf_image_cache: dict[str, tuple[str, bytes]] = field(default_factory=dict)
     pdf_bytes_cache: dict[str, bytes] = field(default_factory=dict)
-    max_grep_files: int = 500
-    max_grep_total_bytes: int = 4_000_000
+    max_grep_files: int = 2_000
+    max_grep_total_bytes: int = 16_000_000
     # The timeout covers isolated-worker startup as well as regex matching. Keep it
     # finite but above the supported-environment startup budget for valid searches.
     max_grep_seconds: float = 8.0
@@ -159,6 +161,8 @@ class CoreToolServices:
 
 
 SEARCH_SPACING_SECONDS = 1.2
+_GREP_EXAMINED_PER_SEARCHED = 10
+_GREP_NAMES_SHOWN = 20
 
 
 class CoreToolDispatcher:
@@ -191,13 +195,16 @@ class CoreToolDispatcher:
             path = self._read_path(relative_path)
             offset = _nonnegative_int(arguments.get("offset", 0), "offset")
             limit = _bounded_int(arguments.get("limit", 200), "limit", 1, 2_000)
-            result = _read_lines(path, offset, limit, self._services.max_read_bytes)
+            result = await asyncio.to_thread(
+                _read_lines, path, offset, limit, self._services.max_read_bytes
+            )
             result["path"] = relative_path
             return result
         if name == "glob":
             pattern = _required_text(arguments, "pattern")
             limit = _bounded_int(arguments.get("limit", 200), "limit", 1, 5_000)
-            return {"matches": self._glob(pattern, limit), "limit": limit}
+            matches, truncated = self._glob(pattern, limit)
+            return {"matches": matches, "limit": limit, "truncated": truncated}
         if name == "grep":
             return await self._grep(arguments)
         if name == "write_draft":
@@ -278,13 +285,16 @@ class CoreToolDispatcher:
             return True
         return False
 
-    def _glob(self, pattern: str, limit: int) -> list[str]:
+    def _glob(self, pattern: str, limit: int) -> tuple[list[str], bool]:
+        found = list(islice(self._matching_paths(pattern), limit + 1))
+        return sorted(found[:limit]), len(found) > limit
+
+    def _matching_paths(self, pattern: str) -> Iterator[str]:
         if _leaves_run_root(pattern):
             raise ValueError(
                 f'Glob pattern "{pattern}" must remain below the configured run root; '
                 'absolute, drive-qualified and ".." patterns are refused.'
             )
-        matches: list[str] = []
         for candidate in self._services.root.glob(pattern):
             resolved = candidate.resolve()
             try:
@@ -293,17 +303,14 @@ class CoreToolDispatcher:
                 continue
             if sensitive_pattern_for(resolved) is not None or not self._is_readable(resolved):
                 continue
-            matches.append(str(relative))
-            if len(matches) == limit:
-                break
-        return sorted(matches)
+            yield str(relative)
 
     async def _grep(self, arguments: dict[str, Any]) -> dict[str, Any]:
         pattern = _required_text(arguments, "pattern")
         file_glob = str(arguments.get("file_glob", "**/*"))
         limit = _bounded_int(arguments.get("limit", 200), "limit", 1, 2_000)
         case_sensitive = bool(arguments.get("case_sensitive", True))
-        documents, scan_truncated = await asyncio.to_thread(self._grep_documents, file_glob)
+        documents, coverage = await asyncio.to_thread(self._grep_documents, file_glob)
         result = await asyncio.to_thread(
             _bounded_regex_search,
             pattern,
@@ -312,27 +319,50 @@ class CoreToolDispatcher:
             documents,
             self._services.max_grep_seconds,
         )
-        return {**result, "scan_truncated": scan_truncated}
+        return {**result, **coverage}
 
-    def _grep_documents(self, file_glob: str) -> tuple[list[tuple[str, str]], bool]:
+    def _grep_documents(self, file_glob: str) -> tuple[list[tuple[str, str]], dict[str, Any]]:
+        """The texts to search, and what the search did and did not cover."""
+
+        services = self._services
         documents: list[tuple[str, str]] = []
-        total_bytes = 0
-        scan_truncated = False
-        for relative in self._glob(file_glob, self._services.max_grep_files):
-            path = self._read_path(relative)
-            if not path.is_file() or path.stat().st_size > self._services.max_read_bytes:
+        too_large: list[str] = []
+        total_bytes = not_text = examined = 0
+        stopped = False
+        for relative in self._matching_paths(file_glob):
+            path = services.root / relative
+            if not path.is_file():
                 continue
-            size_bytes = path.stat().st_size
-            if total_bytes + size_bytes > self._services.max_grep_total_bytes:
-                scan_truncated = True
+            if (
+                len(documents) == services.max_grep_files
+                or examined == services.max_grep_files * _GREP_EXAMINED_PER_SEARCHED
+            ):
+                stopped = True
                 break
-            try:
-                text = path.read_text(encoding="utf-8")
-            except UnicodeDecodeError:
-                continue
-            total_bytes += size_bytes
-            documents.append((relative, text))
-        return documents, scan_truncated
+            examined += 1
+            text = _text_within(path, services.max_grep_total_bytes - total_bytes)
+            if text is None:
+                too_large.append(relative)
+            elif text is False:
+                not_text += 1
+            else:
+                total_bytes += path.stat().st_size
+                documents.append((relative, text))
+        documents.sort()
+        coverage: dict[str, Any] = {
+            "scan_truncated": stopped or bool(too_large),
+            "files_searched": len(documents),
+            "files_not_text": not_text,
+        }
+        if too_large:
+            coverage["files_too_large"] = sorted(too_large)[:_GREP_NAMES_SHOWN]
+            coverage["files_too_large_count"] = len(too_large)
+        if coverage["scan_truncated"]:
+            coverage["note"] = (
+                "Not every file was searched, so a match may be missing here. Narrow file_glob, "
+                "or read a file that was too large in parts."
+            )
+        return documents, coverage
 
     def _write_draft(
         self, arguments: dict[str, Any], writer: dict[str, Any] | None = None
@@ -364,7 +394,8 @@ class CoreToolDispatcher:
         old = _required_text(arguments, "old_text")
         new = _text_argument(arguments, "new_text")
         replace_all = bool(arguments.get("replace_all", False))
-        content = target.read_text(encoding="utf-8")
+        content = target.read_bytes().decode("utf-8")
+        old, new = same_line_ends(content, old, new)
         count = content.count(old)
         if count == 0:
             raise ValueError(f'edit_draft old_text was not found in "{path}".')

@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import fnmatch
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 from nailong_agent_sdk.starter import (
@@ -48,9 +49,12 @@ def skill_roots(project: Path, home: Path) -> list[tuple[str, Path]]:
 
 
 def load_skills(
-    project: Path, home: Path, extra: dict[str, SkillDefinition] | None = None
+    project: Path,
+    home: Path,
+    extra: dict[str, SkillDefinition] | None = None,
+    on_problem: Callable[[str], None] | None = None,
 ) -> list[SkillDefinition]:
-    found = {item.name: item for item in discover_skills(skill_roots(project, home))}
+    found = {item.name: item for item in discover_skills(skill_roots(project, home), on_problem)}
     found.update(extra or {})
     return [found[name] for name in sorted(found)]
 

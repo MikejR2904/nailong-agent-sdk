@@ -197,6 +197,8 @@ Everything between a model's tool request and the real world. `tools.py` defines
 - **class `ApproverKeyCheck`** *(Protocol; bases: Protocol)* - What a registry asks of the host's registered approver keys: whether a decision's signature stands.
   - `ApproverKeyCheck.problem(source: DecisionSource | None, message: bytes) -> str | None` - A sentence saying why the decider's signature over the message is missing or does not verify; None when it stands.
   - `ApprovalRegistry._require_signature(self, request: ApprovalRequest, source: DecisionSource | None) -> None` - When approver keys are registered, checks the decider's signature over the request's decision message (`request_decision_message(request, True, who)`) and raises `ValueError('Approval request "<id>" was refused: <problem>.')` when it fails; does nothing when no keys are registered.
+  - `ApprovalRegistry._signature_problem(self, request: ApprovalRequest, source: DecisionSource | None) -> str | None` - What the approver keys say against a decision, or None; None when no keys are registered.
+  - `ApprovalRegistry.unproven(self, request: ApprovalRequest) -> str | None` - Why a stored approval cannot be trusted now, or None. With approver keys the signature is checked again at use, because the approvals file can be edited; a request under a trusted plan needs none. The authorizer refuses such a call and `consume` returns false. It cannot tell an edit that claims a class of decider that need not sign: list that class in `ApproverKeys.must_sign` to close this. · *Called by:* `tools/authorization.py::CapabilityToolAuthorizer.authorize`
   - `ApprovalRegistry.trust_plan(self, plan_sha256: str) -> None` - Accepts grants under this plan without a signature on each request. Only a caller that has checked the plan's own approval may call it; a request that names a plan not trusted here is checked like any other.
 
 ---
@@ -419,7 +421,9 @@ Everything between a model's tool request and the real world. `tools.py` defines
 - `_parse_pdf_page(raw: bytes, url: str, page: int, max_chars: int, image_cache: dict[str, tuple[str, bytes]] | None) -> dict[str, Any]` - Extracts text with pypdf from the requested page onward until the character budget is hit, lists each page's embedded images (refs cached as PNG) and reports `pages_included`, `next_page` and truncation. Pages after the first are included only when they fit whole; when the first page alone holds more than `max_chars`, the text is cut and the result says so (`truncated`, `text_truncated`, `omitted_chars`) instead of looking complete. · *Called by:* `core/helpers.py::_fetch_public_text`
 - `_is_non_public_address(address: str) -> bool` - True for any address that is not globally routable (private, loopback, link-local, reserved, shared) or multicast, also when the address embeds such an IPv4 address (IPv4-mapped, 6to4 or NAT64 forms). · *Called by:* `tools/core/helpers.py::_assert_public_http_url`
 - `_assert_public_http_url(url: str, tool_name: str='web_fetch') -> list[str]` - SSRF guard: requires an absolute http(s) URL, rejects localhost names, resolves the host and rejects every non-public address; returns the validated addresses so the caller can pin the connection to them. · *Called by:* `core/helpers.py::_fetch_pdf_bytes_with_redirects`, `core/helpers.py::_fetch_public_text`
-- `_read_lines(path: Path, offset: int, limit: int, max_bytes: int) -> dict[str, Any]` - Reads a regular UTF-8 file under a byte limit and returns a window of numbered lines (split on newline only) plus a truncation flag.
+- `_read_lines(path: Path, offset: int, limit: int, max_bytes: int) -> dict[str, Any]` - Returns a window of numbered lines of a regular UTF-8 file (split on newline only) plus a truncation flag; a file over the byte limit is read line by line, so its lines can be read too.
+- `_stream_lines(path: Path, offset: int, limit: int, max_bytes: int) -> tuple[list[str], bool]` - The asked lines of a large file, up to `max_bytes` in all, and whether more follow; a single asked line over the limit raises naming its number.
+- `_text_within(path: Path, budget: int) -> str | None | Literal[False]` - A file's text; None when it is over the byte budget, False when it holds a NUL byte near its start or is not UTF-8. · *Called by:* `core/services.py::CoreToolDispatcher._grep_documents`
 - `_required_text(arguments: dict[str, Any], key: str) -> str` - Argument must be a non-empty string. · *Called by:* `core/services.py::CoreToolDispatcher._ask_human`, `core/services.py::CoreToolDispatcher._diff`, `core/services.py::CoreToolDispatcher._dispatch`, `core/services.py::CoreToolDispatcher._edit_draft` (+9 more)
 - `_text_argument(arguments: dict[str, Any], key: str) -> str` - Like `_required_text` but accepts an empty string (for content and replacement text). · *Called by:* `tools/core/services.py::CoreToolDispatcher._edit_draft`, `tools/core/services.py::CoreToolDispatcher._notebook_edit`, `tools/core/services.py::CoreToolDispatcher._write_draft`
 - `_nonnegative_int(value: Any, name: str) -> int` - Argument must be a non-negative integer (not a bool). · *Called by:* `core/helpers.py::_bounded_int`, `core/services.py::CoreToolDispatcher._dispatch`
@@ -475,9 +479,10 @@ Everything between a model's tool request and the real world. `tools.py` defines
   - `CoreToolDispatcher._path(relative_path: str) -> Path` - Resolves a run-root-relative path, rejecting absolute, escaping and credential paths; containment is judged with `relative_to_base`. · *Called by:* `agent/retention.py::_TombstoneAppender.__init__`, `agent/retention.py::_TombstoneAppender.record`, `integrations/_utils.py::assert_sanitized_interop_value`, `tools/approvals.py::ApprovalRegistry.__init__` (+5 more)
   - `CoreToolDispatcher._read_path(relative_path: str) -> Path` - Resolves a requested path for reading and raises, quoting it, when it is SDK-internal run state or outside the read scope. · *Called within this file by:* `tools/core/services.py::CoreToolDispatcher._dispatch`
   - `CoreToolDispatcher._is_readable(resolved: Path) -> bool` - False for anything whose first component starts with `.agent-` (telemetry, audit, run, journal and project-state directories) or, when a read scope is set, that lies outside every allowed path; paths are compared with `relative_to_base`.
-  - `CoreToolDispatcher._glob(pattern: str, limit: int) -> list[str]` - Lists up to `limit` matching paths under the root, excluding credential paths, SDK-internal `.agent-*` state and anything outside the read scope; a rooted, drive-qualified or `..` pattern is refused naming the pattern (`_leaves_run_root`), and each match is reported relative to the root (`relative_to_base`). · *Called by:* `core/services.py::CoreToolDispatcher._dispatch`, `core/services.py::CoreToolDispatcher._grep_documents`
+  - `CoreToolDispatcher._glob(pattern: str, limit: int) -> tuple[list[str], bool]` - Up to `limit` matching paths, sorted, and whether there are more.
+  - `CoreToolDispatcher._matching_paths(pattern: str) -> Iterator[str]` - The matching paths under the root, excluding credential paths, SDK-internal `.agent-*` state and anything outside the read scope; a rooted, drive-qualified or `..` pattern is refused naming the pattern (`_leaves_run_root`), and each match is reported relative to the root (`relative_to_base`). · *Called by:* `core/services.py::CoreToolDispatcher._dispatch`, `core/services.py::CoreToolDispatcher._grep_documents`
   - `CoreToolDispatcher._grep(arguments: dict[str, Any]) -> dict[str, Any]` *(async)* - Collects candidate files in a thread, then runs the regex search in the isolated child process. · *Called by:* `core/services.py::CoreToolDispatcher._dispatch`
-  - `CoreToolDispatcher._grep_documents(file_glob: str) -> tuple[list[tuple[str, str]], bool]` - Reads matching UTF-8 files within the file-count and byte limits and reports whether the scan was truncated. · *Called by:* `core/services.py::CoreToolDispatcher._grep`
+  - `CoreToolDispatcher._grep_documents(file_glob: str) -> tuple[list[tuple[str, str]], dict[str, Any]]` - Reads matching UTF-8 files within the file-count (2,000) and total byte (16 MB) limits and says what was covered: `scan_truncated`, `files_searched`, `files_not_text`, the names of files that were too large, and a note when a match may be missing. · *Called by:* `core/services.py::CoreToolDispatcher._grep`
   - `CoreToolDispatcher._write_draft(arguments: dict[str, Any], writer: dict[str, Any] | None=None) -> dict[str, Any]` - Writes a declared output path through the artifact store with the write manifest. The manifest comes from `_manifest`, so the write names the agent and call that made it. · *Called by:* `core/services.py::CoreToolDispatcher._dispatch`
   - `CoreToolDispatcher._require_declared(path: str, label: str) -> None` - Raises naming the path and the declared output paths when a write targets a path the task did not declare.
   - `CoreToolDispatcher._edit_draft(arguments: dict[str, Any], writer: dict[str, Any] | None=None) -> dict[str, Any]` - Exact-text replacement in a declared draft (an error naming the path if the text is not found, or occurs several times without `replace_all`), re-registered as a new artifact. The new artifact's manifest comes from `_manifest`. · *Called by:* `core/services.py::CoreToolDispatcher._dispatch`
@@ -549,11 +554,11 @@ Everything between a model's tool request and the real world. `tools.py` defines
 **Contents**
 
 - `request_decision_message(request: ApprovalRequest, approved: bool, identifier: str) -> bytes` - The JCS bytes a decider signs to approve or refuse an approval request: the request's identity, capability, arguments digest, required class and rule, the answer and the decider. · *Called by:* `tools/approvals.py::ApprovalRegistry._require_signature`, `agent/evidence_profile/checks.py::check_approvals`
-- `call_decision_message(tool: str, arguments: Mapping[str, Any], call_id: str, approved: bool, identifier: str) -> bytes` - The JCS bytes a decider signs to decide one tool call directly. · *Called by:* `starter/toolbox.py`
+- `call_decision_message(tool: str, arguments: Mapping[str, Any], call_id: str, approved: bool, identifier: str, *, run_id: str) -> bytes` - The JCS bytes a decider signs to decide one tool call of one run directly, so the signature cannot be used in another run. · *Called by:* `starter/toolbox.py`
 - `signed_source(message: bytes, signer: CheckpointSigner, *, authority: TelemetryAuthority=TelemetryAuthority.HUMAN, rule: str | None=None) -> DecisionSource` - A decision source whose identity is the signer's and whose signature covers a message.
 - **class `ApproverKeys`** *(dataclass)* - The keys a host trusts for its deciders and which classes of decider must sign.
   - fields: `keys`, `must_sign`
-  - `ApproverKeys.problem(self, source: DecisionSource | None, message: bytes) -> str | None` - None when the decision needs no signature or carries a valid one; else the sentence saying why it does not.
+  - `ApproverKeys.problem(self, source: DecisionSource | None, message: bytes) -> str | None` - None when the decision needs no signature or carries a valid one; else the sentence saying why it does not. A decision that does not say who made it is refused.
 
 ---
 
@@ -782,6 +787,15 @@ Everything between a model's tool request and the real world. `tools.py` defines
 
 ---
 
+### `tools/path_patterns.py` - path patterns whose star stays inside one folder
+
+**Role in the workflow.** Approval plans match a call's paths with it, so `src/*` covers only the files directly in `src`, and `src/**` everything below.
+
+**Contents**
+
+- `path_matches(path: str, pattern: str) -> bool` - Whether a `/`-separated path matches; `*` and `?` stay inside one folder and only a `**` part crosses folders. · *Called by:* `tools/approval_plan.py::_covers`
+- `_matches(path: Sequence[str], pattern: Sequence[str]) -> bool` - Walks the pattern part by part, keeping the positions in the path that can be reached.
+
 ### `tools/policy.py` - deny-by-default capability policy
 
 *201 lines · depends on: `foundations/contracts.py`, `foundations/paths.py`, `tools/approvals.py` · used by: `agent/orchestrator/models.py`, `agent/task_files.py`, `agent/task_runner.py`, `mcp/client_bridge.py`, `tools/core/services.py`, `tools/registry.py` · re-exported at the package root: 3 name(s)*
@@ -791,6 +805,7 @@ Everything between a model's tool request and the real world. `tools.py` defines
 **Contents**
 
 - `sensitive_pattern_for(path: Path | str) -> str | None` - The first built-in credential pattern that matches a path (compared case-insensitively on the forward-slash form, also with a trailing slash so a whole directory such as `.ssh` is caught), or None. The policy, the core read tools and the task file reader share it. · *Called by:* `agent/task_files.py::_entry`, `agent/task_files.py::_target`, `core/services.py::CoreToolDispatcher._glob`, `core/services.py::CoreToolDispatcher._path` (+1 more)
+- `side_effect_key(side_effect: str) -> str` - The spelling receipts and escalation policies use for a side-effect class (`read_only`), whichever spelling is given. · *Called by:* `tools/delegation_receipts.py`, `tools/escalation.py`
 - **class `SideEffectClass`** *(enum; bases: StrEnum)* - read-only, mutating, process or destructive.
   - members: `READ_ONLY`, `MUTATING`, `PROCESS`, `DESTRUCTIVE`
 - **class `CapabilityGrant`** *(pydantic model; bases: StrictModel)* - What one role may do: capability names and the paths it may touch. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner._prepare_tools`
@@ -1056,10 +1071,13 @@ Everything between a model's tool request and the real world. `tools.py` defines
   - `ProcessSupervisor._terminate_process_group(process: asyncio.subprocess.Process) -> list[str]` *(async, staticmethod)* - POSIX: SIGTERM the group, wait 1 s, then SIGKILL; Windows: delegates to the taskkill helper; returns the termination path. · *Called by:* `tools/supervisor.py::ProcessSupervisor._execute_once`
 - `_subprocess_launch_options(preexec: Callable[[], None] | None) -> dict[str, Any]` - Platform launch options: a new process group on Windows, a new session plus rlimit preexec on POSIX. · *Called by:* `tools/supervisor.py::ProcessSupervisor._execute_once`
 - `_terminate_windows_process_tree(process: asyncio.subprocess.Process) -> list[str]` *(async)* - Runs `taskkill /T /F` on the process and always returns an auditable outcome string. · *Called by:* `tools/supervisor.py::ProcessSupervisor._terminate_process_group`
-- **class `_OutputCapture`** *(class)* - Bounded reader of a process's combined output: keeps the first `limit` bytes in `retained` and counts every byte in `total`, so partial output survives even if the reader is abandoned.
+- **class `_OutputCapture`** *(class)* - Bounded reader of a process's combined output: keeps the first half of `limit` and the last half, where commands report their errors, and counts every byte in `total`, so partial output survives even if the reader is abandoned.
   - `_OutputCapture.__init__(stream: asyncio.StreamReader | None, limit: int) -> None` - Stores the stream and limit and starts with empty buffers.
   - `_OutputCapture.run() -> None` *(async)* - Reads 64 KiB chunks until end of stream, retaining up to the limit and passing each chunk on to the output listener.
   - `_OutputCapture._announce(chunk: bytes) -> None` - Decodes the chunk (UTF-8, incomplete characters carried over) and gives it to the listener; a listener that raises is logged by name and dropped for this command.
+  - `_OutputCapture._keep(chunk: bytes) -> None` - Adds a chunk to the kept start, then to the rolling end.
+  - `_OutputCapture.retained() -> int` *(property)* - How many bytes are kept.
+  - `_OutputCapture.text() -> str` *(property)* - The kept output, with a line saying how many bytes were left out between the two parts.
 - `listening_to_command_output(listener: Callable[[str], None]) -> Iterator[None]` - Context manager: while it is open, commands started from this context pass their output to `listener` as it arrives, so a caller can show it live. Final records are unchanged.
 - `_wait_for_exit_unless_frozen(process: asyncio.subprocess.Process, timeout: float, state: FrozenCommand) -> None` *(async)* - Waits for the process to exit and raises `TimeoutError` after `timeout` seconds of running time; seconds spent frozen are not counted.
 - `_wait_for_exit(process: asyncio.subprocess.Process) -> None` *(async)* - Polls `returncode` (5 ms backing off to 50 ms) instead of `Process.wait`, which would also wait for every inherited pipe to close.

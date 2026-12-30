@@ -19,7 +19,7 @@ from nailong_agent_sdk.state.orchestration_models import (
     SkillToolProfile,
     WorkflowArchitecture,
 )
-from nailong_agent_sdk.state.shared_state import SharedSubstrateSnapshot
+from nailong_agent_sdk.state.shared_state import SharedStateWrite, SharedSubstrateSnapshot
 from tests.support.controllers import executing_runtime
 from tests.support.plans import AGENT, arun, ok, run_ok, simple_plan, task
 from tests.support.processes import child_environment
@@ -73,8 +73,13 @@ def test_run_state_conflict_when_another_coordinator_writes_mid_execution(tmp_pa
     b = HarnessCoordinator(tmp_path)
 
     async def executor(node, context):
-        if node.node_id == "node:T1":
-            b.cancel_run(run_id)
+        if node.node_id == "node:T2":
+            b.write_shared_value(
+                run_id,
+                SharedStateWrite(
+                    producer_node_id="node:T1", key="k", value={"a": 1}, provenance_hash="h"
+                ),
+            )
         return ok()
 
     with pytest.raises(AgentSdkError) as excinfo:

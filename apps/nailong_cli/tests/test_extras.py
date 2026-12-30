@@ -85,12 +85,12 @@ def test_your_own_commands_and_skills_are_available(project, home):
     assert "/ship" in out and "/style  Use snake_case." in out
 
 
-def test_oversized_skills_are_refused_with_what_to_do(project, home):
+def test_an_oversized_skill_is_left_out_with_what_to_do(project, home):
     skills = project / ".nailong" / "skills"
     skills.mkdir()
     (skills / "big.md").write_text("x" * 25_000, encoding="utf-8")
     code, _, err, _ = run_cli(project, home, ["-p", "x"], final())
-    assert code == 64 and "over the 20000 limit" in err
+    assert code == 0 and "over the 20000 limit" in err and "The skill was left out." in err
 
 
 def test_a_user_hook_can_refuse_a_tool_call_and_another_can_follow_one(project, home):

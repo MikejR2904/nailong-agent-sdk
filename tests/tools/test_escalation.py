@@ -13,6 +13,7 @@ from nailong_agent_sdk.tools.escalation import (
     audited_call,
     novelty_key,
 )
+from nailong_agent_sdk.tools.policy import SideEffectClass
 
 WEIGHTS = {"read_only": 0.0, "mutating": 1.0, "process": 2.0, "destructive": 4.0}
 
@@ -49,6 +50,7 @@ def call(side_effect="mutating", paths=("out/a.txt",), call_id="c1", **fields):
 
 def test_a_read_only_call_needs_no_escalation():
     assert EscalationScorer(policy()).read(call("read_only")) is None
+    assert EscalationScorer(policy()).read(call(SideEffectClass.READ_ONLY.value)) is None
 
 
 def test_a_known_kind_of_mutation_stays_with_the_cheap_decider_and_a_new_one_is_raised():

@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from ..agent.orchestrator import Orchestrator
 from ..agent.retention import RunRetention
 from ..agent.task_runner import AgentTaskRunner
+from ..foundations.detached import run_detached
 from ..observability.audit_log import AuditTranscriptStore
 from ..observability.telemetry_store import TelemetryStore
 from ..specifications.preprocessing import SpecificationPreprocessor
@@ -82,11 +83,20 @@ class McpContext:
         *,
         exclusive: bool = True,
         operation: McpOperation = McpOperation.HOST,
+        waits: bool = False,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+        """Register a tool. ``waits`` marks one that can run for as long as an agent does, waiting
+        for a person: it gets a thread of its own, so that many of them cannot use up the shared
+        workers the decision they wait for needs."""
+
         def decorate(function: Callable[..., Any]) -> Callable[..., Any]:
+            if name in self.operations:
+                raise ValueError(
+                    f'The MCP tool "{name}" is registered already; choose another name.'
+                )
             self.operations[name] = operation
             return server.tool(name=name, structured_output=True)(
-                self._offloaded(function, name, exclusive, operation)
+                self._offloaded(function, name, exclusive, operation, waits)
             )
 
         return decorate
@@ -97,6 +107,7 @@ class McpContext:
         name: str,
         exclusive: bool,
         operation: McpOperation,
+        waits: bool = False,
     ) -> Callable[..., Any]:
         awaitable = inspect.iscoroutinefunction(function)
 
@@ -107,6 +118,8 @@ class McpContext:
 
         async def run(*args: Any, **kwargs: Any) -> Any:
             try:
+                if waits:
+                    return await run_detached(call, *args, **kwargs)
                 return await asyncio.to_thread(call, *args, **kwargs)
             except ValidationError as error:
                 return {"ok": False, "errors": _validation_errors(error)}

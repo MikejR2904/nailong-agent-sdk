@@ -159,7 +159,7 @@ def summarize_episode(
         else:
             codes = sorted(t for t in _terms(value) if is_identifier(t))
             prefix = value[:40]
-            if value[40] != " ":
+            if value[40:41] not in {"", " "}:
                 prefix = prefix.rsplit(" ", 1)[0]
             prefix = prefix.rstrip()
             fragments.append(f"{key}={prefix} ..." + (" " + " ".join(codes) if codes else ""))

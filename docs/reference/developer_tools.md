@@ -4,7 +4,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 | File | Lines | Role |
 |---|---:|---|
-| [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 422 | public surface of the developer utilities |
+| [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 442 | public surface of the developer utilities |
 | [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 207 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -12,12 +12,13 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | [`developer_tools/attribute_failure.py`](#developer_toolsattribute_failurepy---which-failure-and-which-model-decision-stopped-a-run) | 390 | which failure, and which model decision, stopped a run |
 | [`developer_tools/attribute_lineage.py`](#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 329 | trace a failing run back through what it read to the write or the retrieval that began it |
 | [`developer_tools/attribute_result.py`](#developer_toolsattribute_resultpy---which-tool-result-of-an-agent-run-first-failed-the-callers-check-and-which-model-turn-asked-for-it) | 207 | which tool result of an agent run first failed the caller's check, and which model turn asked for it |
-| [`developer_tools/blame_proof.py`](#developer_toolsblame_proofpy---prove-or-reject-a-blamed-turn-by-experiment) | 193 | prove or reject a blamed turn by experiment |
+| [`developer_tools/blame_proof.py`](#developer_toolsblame_proofpy---prove-or-reject-a-blamed-turn-by-experiment) | 266 | prove or reject a blamed turn by experiment |
 | [`developer_tools/blame_replay.py`](#developer_toolsblame_replaypy---does-the-failure-go-away-when-the-blamed-turn-is-put-right) | 350 | does the failure go away when the blamed turn is put right |
 | [`developer_tools/catalog.py`](#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
 | [`developer_tools/cause_claim.py`](#developer_toolscause_claimpy---an-explanation-of-a-failure-checked-against-the-run-it-explains) | 338 | an explanation of a failure, checked against the run it explains |
 | [`developer_tools/cli.py`](#developer_toolsclipy---the-nailong-agent-sdk-dev-command-line) | 839 | the `nailong-agent-sdk-dev` command line |
 | [`developer_tools/decision_links.py`](#developer_toolsdecision_linkspy---which-model-turn-a-failing-finding-traces-back-to) | 355 | which model turn a failing finding traces back to |
+| [`developer_tools/fault_set.py`](#developer_toolsfault_setpy---name-several-faults-of-a-run-and-find-which-decided-it) | 403 | name several faults of a run and find which decided it |
 | [`developer_tools/reasoning_layout.py`](#developer_toolsreasoning_layoutpy---what-a-model-said-on-the-way-to-one-tool-call-turn-by-turn) | 383 | what a model said on the way to one tool call, turn by turn |
 | [`developer_tools/decision_origin.py`](#developer_toolsdecision_originpy---where-the-values-of-one-tool-call-were-first-stated) | 247 | where the values of one tool call were first stated |
 | [`developer_tools/decision_sampling.py`](#developer_toolsdecision_samplingpy---ask-a-model-the-same-question-again-and-see-which-of-its-choices-were-not-forced) | 184 | ask a model the same question again, and see which of its choices were not forced |
@@ -40,7 +41,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/__init__.py` - public surface of the developer utilities
 
-*422 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/cause_claim.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
+*442 lines · depends on: `developer_tools/attribute_defect.py`, `developer_tools/attribute_failure.py`, `developer_tools/attribute_result.py`, `developer_tools/catalog.py`, `developer_tools/cause_claim.py`, `developer_tools/decision_links.py`, `developer_tools/diagnose.py`, `developer_tools/inspect.py`, `developer_tools/quality.py`, `developer_tools/validate.py` · used by: no other module (entry point or re-exported only) · not re-exported at the package root*
 
 **Role in the workflow.** Re-exports the catalogue, validation, inspection, diagnosis, attribution, evidence verification and quality functions and report types.
 
@@ -401,17 +402,22 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/blame_proof.py` - prove or reject a blamed turn by experiment
 
-*193 lines - used by `developer_tools/__init__.py`.*
+*266 lines - used by `developer_tools/__init__.py`.*
 
 **Contents**
 
 - **class `ProofVerdict`** - `proven`, `rejected` or `unknown`.
 - **class `BlameProof`** - The verdict, how many replays passed with the turn put right and left alone, and how likely chance gives that lead.
-- `prove_blame(run_root: Path, run_id: str, turn: int, correction: AgentTurn, *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, fidelity: FidelityReport | None, redone: Sequence[AgentTurn] | None=None, most_pairs: int=12, allow_effects: bool=False, side_effects: Mapping[str, SideEffectClass] | None=None, source_workspace: Path | None=None, workspace_of: Callable[[Path], Path] | None=None, scratch: Path | None=None) -> BlameProof` - Replays the run from the blamed turn in pairs until the blame is settled or the most pairs were made. Runs the caller's agent and model.
-  - `prove_blame.replay(answer: Answer) -> tuple[int, int] | str` - One batch of replays with that answer, or why they do not count.
+- `prove_blame(run_root: Path, run_id: str, turn: int, correction: AgentTurn | None, *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, fidelity: FidelityReport | None, redone: Sequence[AgentTurn] | None=None, held: Sequence[int]=(), with_it: Mapping[int, AgentTurn | AgentModel] | None=None, paired: bool=False, most_pairs: int=12, allow_effects: bool=False, side_effects: Mapping[str, SideEffectClass] | None=None, source_workspace: Path | None=None, workspace_of: Callable[[Path], Path] | None=None, scratch: Path | None=None) -> BlameProof` - Replays the run from the blamed turn in pairs with chosen later turns held or put right too, until the blame is settled or the most pairs were made. Runs the caller's agent and model.
+  - `prove_blame.replay(answer: Answer | None, later: Mapping[int, AgentTurn | AgentModel]) -> tuple[int, int] | str` - One batch of replays with that answer, or why they do not count.
+- **class `_SetTurns`** - A live model whose answer at some turns is replaced, when it calls the same tools there.
+  - `_SetTurns.__init__(self, live: AgentModel, answers: Mapping[int, AgentTurn | AgentModel]) -> None` - Keeps the model and the answers.
+  - `_SetTurns.next_turn(self, context: ModelContext) -> AgentTurn | ModelTurnResponse` - The set answer or the model's own.
+- `_kind(turn: AgentTurn) -> list[str]` - The tools a turn calls, or its type.
+- `_recorded_turn(item: RecordedTurn) -> AgentTurn` - The turn of a record.
 - `chance_of(more: tuple[int, int], fewer: tuple[int, int]) -> float` - How often chance alone gives such a lead (Fisher's exact test).
 - `_verdict(right: tuple[int, int], left: tuple[int, int]) -> ProofVerdict | None` - The verdict after some pairs, None while it is open.
-- `_proof(run_id: str, turn: int, verdict: ProofVerdict, right: tuple[int, int], left: tuple[int, int]) -> BlameProof` - The outcome and its sentence.
+- `_proof(run_id: str, turns: list[int], verdict: ProofVerdict, right: tuple[int, int], left: tuple[int, int]) -> BlameProof` - The outcome and its sentence.
 
 ---
 
@@ -438,6 +444,34 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_judge(run_id: str, turn: int, trials: list[BlameTrial], earlier: list[int]) -> BlameReport` - The verdict and its sentence from the trials.
 - `_sound_after(trial: BlameTrial) -> bool` - Whether the replays that left the turn as it was succeeded.
 - `_listed(turns: list[int]) -> str` - Turn numbers in a sentence.
+
+---
+
+### `developer_tools/fault_set.py` - name several faults of a run and find which decided it
+
+*403 lines - used by `developer_tools/__init__.py`.*
+
+**Contents**
+
+- **class `FaultRole`** - `started` or `repeated`: whether the mistake was the turn's own.
+- **class `NamedFault`** - One mistake a reader named: the turn, what it did wrong, the turn it repeats and the arguments it should have given.
+- **class `SettledFault`** - A named fault with its role and, when it was tested, the proof.
+- **class `FaultFinding`** - The turns that decided the outcome, the others that would have saved the run, and every proof behind it.
+  - `FaultFinding.proven(self) -> bool` - Whether anything was proven.
+- `name_faults(run_root: Path, run_id: str, problem: str, ask: Ask, *, most: int=MOST_FAULTS) -> list[NamedFault]` - Asks for at most `most` mistakes of a recorded run whose result was wrong, the most likely first; an unreadable answer is asked for once more.
+- `read_faults(answer: str, turns: int, most: int=MOST_FAULTS) -> list[NamedFault]` - The faults in a model's answer; raises `ValueError` for a turn the run does not have or an origin that is not earlier.
+- `corrected_turn(item: RecordedTurn, corrected: JsonValue) -> AgentTurn` - A recorded tool call with other arguments; raises `ValueError` for any other turn.
+- `do_again(run_root: Path, run_id: str, turn: int, model: AgentModel, times: int=3) -> list[AgentTurn]` - What a model does at one turn when it is given only what that turn was shown.
+- `settle_faults(run_root: Path, run_id: str, faults: Sequence[NamedFault], *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, fidelity: FidelityReport | None, redone: Mapping[int, Sequence[AgentTurn]] | None=None, careful: Callable[[], AgentModel] | None=None, paired: bool=False, most_pairs: int=12, allow_effects: bool=False, side_effects: Mapping[str, SideEffectClass] | None=None, source_workspace: Path | None=None, workspace_of: Callable[[Path], Path] | None=None, scratch: Path | None=None) -> FaultFinding` - Replays the run with each fault put right while the others stand, then with all of them, then leaving each out. Runs the caller's agent and model.
+  - `settle_faults.alone(turn: int, others: Sequence[int]) -> bool` - Tests one fault with the later ones held as they were.
+  - `settle_faults.save(turns: Sequence[int]) -> bool` - Tests several faults put right together.
+- `_sorted_out(recorded: Mapping[int, RecordedTurn], faults: Sequence[NamedFault], redone: Mapping[int, Sequence[AgentTurn]], run_id: str) -> tuple[dict[int, SettledFault], dict[int, AgentTurn | None]]` - The role of each fault and the corrections worth a replay.
+- `_agreed(again: list[str], turns: Sequence[AgentTurn], did: str) -> AgentTurn | None` - What most careful answers did in place of the recorded turn.
+- `_summary(settled: Mapping[int, SettledFault], enough: Sequence[int], needed: Sequence[int]) -> str` - The finding in one or two sentences.
+- `_said(fault: SettledFault) -> str` - The description without its full stop.
+- `_told(at: int, recorded: Sequence[RecordedTurn]) -> str` - One turn as the reader sees it: what it did and what came back.
+- `_shown(request: Mapping[str, Any]) -> list[Any]` - The episodes and observations of a request.
+- `_short(text: str) -> str` - A text cut to `TURN_CHARS`.
 
 ---
 
@@ -1148,7 +1182,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 
 ### `developer_tools/replay_repair.py` - would one change at one turn have made the final state pass, by running the record again
 
-*587 lines · depends on: `agent/model.py`, `agent/model_recording.py`, `agent/model_replay.py`, `agent/verification.py`, `developer_tools/state_repair.py`, `foundations/contracts.py`, `foundations/proportions.py`, `tools/artifacts.py`, `tools/policy.py`, `tools/registry.py` · used by: `developer_tools/cli.py` · re-exported from `developer_tools`*
+*593 lines · depends on: `agent/model.py`, `agent/model_recording.py`, `agent/model_replay.py`, `agent/verification.py`, `developer_tools/state_repair.py`, `foundations/contracts.py`, `foundations/proportions.py`, `tools/artifacts.py`, `tools/policy.py`, `tools/registry.py` · used by: `developer_tools/cli.py` · re-exported from `developer_tools`*
 
 **Role in the workflow.** State-level restoration answers only when no model wrote after reading the replaced version. When one did, the run has to be run again. This module replays a recorded run to a cut, makes one change there and lets a live model continue, and runs the same replay without the change.
 
@@ -1169,15 +1203,15 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `turn_of_call(recorded: list[RecordedTurn], call_id: str) -> int | None` - The turn whose response made a call, so a change can be cut in just before it.
 - `materialize_workspace(source: Path, target: Path, run_id: str, call_ids: frozenset[str]) -> int` - Writes into a fresh workspace every version the named calls of a run wrote in the original, in the order they were written and with their original manifests, so it holds what the run had written by the cut. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
 - `assess_replay_repair(run_root: Path, run_id: str, *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, intervene: Intervention, cut: int, fidelity: FidelityRepo...` - Runs the record with and without a change at a cut and compares how often each passes the gate. Tool results before the cut are served from the journal when a source workspace and a workspace location are given, the runner passing `model.wrap_executor` to the task runner. Refused when the fidelity report is missing or failed, when the cut is outside the record, or when turns before the cut called process or destructive tools and `allow_effects` is not set. Status `sufficient` needs the unchanged arm to fail and the changed arm to pass clearly more often, `not-sufficient` that the changed arm's interval stays under the bar, anything else `unknown`. · *Called by:* `developer_tools/cli.py::_assess_replay_repair`
-- `continue_from(run_root: Path, run_id: str, *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, cut: int, fidelity: FidelityReport | None, repeats: int=5, allow_effects: bool=False, side_effects: Mapping[str, SideEffectClass] | None=None, source_workspace: Path | None=None, workspace_of: Callable[[Path], Path] | None=None, scratch: Path | None=None, answer: Answer | None=None) -> ReplayArm | str` - Replays up to a cut and lets a live model go on, with nothing changed; how often it passes.
-- `_prepare(run_root: Path, run_id: str, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, cut: int, fidelity: FidelityReport | None, repeats: int, allow_effects: bool, side_effects: Mapping[str, SideEffectClass] | None, source_workspace: Path | None, workspace_of: Callable[[Path], Path] | None, stability: StabilityRules, redaction: RedactionRules, notes: list[str]) -> _Setup | str` - What every replay of one question shares, or why it should not be run.
+- `continue_from(run_root: Path, run_id: str, *, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, cut: int, fidelity: FidelityReport | None, repeats: int=5, allow_effects: bool=False, side_effects: Mapping[str, SideEffectClass] | None=None, source_workspace: Path | None=None, workspace_of: Callable[[Path], Path] | None=None, scratch: Path | None=None, answer: Answer | None=None, paired: bool=False) -> ReplayArm | str` - Replays up to a cut and lets a live model go on, with nothing changed; how often it passes.
+- `_prepare(run_root: Path, run_id: str, runner: ReplayRunner, live_model: Callable[[], AgentModel], gate: StateGate, cut: int, fidelity: FidelityReport | None, repeats: int, allow_effects: bool, side_effects: Mapping[str, SideEffectClass] | None, source_workspace: Path | None, workspace_of: Callable[[Path], Path] | None, stability: StabilityRules, redaction: RedactionRules, notes: list[str], paired: bool=False) -> _Setup | str` - What every replay of one question shares, or why it should not be run.
 - **class `_AnswersFirst`** - Gives one fixed answer at the cut, then leaves every later turn to the live model.
   - `_AnswersFirst.__init__(self, answer: Answer, live: AgentModel) -> None` - Keeps both.
   - `_AnswersFirst.next_turn(self, context: ModelContext) -> Answer` - The fixed answer once, then the live model's.
 - **class `_Setup`** *(dataclass)* - What every replay of one assessment shares.
   - fields: `recorded`, `cut`, `live_model`, `runner`, `gate`, `calls`, `stability`, `redaction`, `materialize`
 - `_calls_to_serve(run_root: Path, run_id: str, recorded: list[RecordedTurn], cut: int, source_workspace: Path | None, workspace_of: Callable[[Path], Path] | None, notes: list[str]) -> ...` - The journaled calls to serve before the cut, or None with a note on why the tools will run again. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
-- `_refusal(recorded: list[RecordedTurn], cut: int, fidelity: FidelityReport | None, allow_effects: bool, side_effects: Mapping[str, SideEffectClass] | None) -> str | None` - Why a replay should not be run, or None. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
+- `_refusal(recorded: list[RecordedTurn], cut: int, fidelity: FidelityReport | None, allow_effects: bool, side_effects: Mapping[str, SideEffectClass] | None, paired: bool) -> str | None` - Why a replay should not be run, or None. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
 - `_calls(item: RecordedTurn) -> list[dict[str, object]]` - The calls a recorded turn made. · *Called by:* `developer_tools/replay_repair.py::_refusal`, `developer_tools/replay_repair.py::turn_of_call`, `developer_tools/replay_repair.py::assess_replay_repair`
 - `_arm(label: str, base: Path, repeats: int, setup: _Setup, intervene: Intervention | None, answer: Answer | None) -> tuple[ReplayArm, int]` - Runs one arm: for each repeat a fresh directory, a cut-point model with or without the change, the caller's runner, then the gate on the final artifacts; a replay that diverged counts as no success. · *Called by:* `developer_tools/replay_repair.py::assess_replay_repair`
 - `_at_cut(root: Path, materialize: Callable[[Path], int] | None, intervene: Intervention | None) -> Callable[[], None]` - What runs when the replay leaves the record: rebuild the workspace, then make the change. · *Called by:* `developer_tools/replay_repair.py::_arm`

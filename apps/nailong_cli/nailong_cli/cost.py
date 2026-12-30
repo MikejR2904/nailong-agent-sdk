@@ -41,6 +41,15 @@ class Spending:
                 return
             self.total += Decimal(answer.cost["total"])
 
+    def add_cost(self, cost: Decimal | None) -> None:
+        """Count a model call made outside an agent's run; None is a call without a price."""
+
+        with self._lock:
+            if cost is None:
+                self.turns_without_price += 1
+            else:
+                self.total += cost
+
     def check(self) -> None:
         if self.budget is not None and self.total >= self.budget:
             raise BudgetReached(

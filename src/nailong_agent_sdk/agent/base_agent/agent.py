@@ -9,7 +9,6 @@ import inspect
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
-from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +39,6 @@ from ...foundations.contracts import (
 from ...foundations.detached import abandoned_calls, run_detached
 from ...foundations.errors import (
     AgentSdkError,
-    InvalidModelOutputError,
     TransientProviderError,
     redact_hidden_reasoning,
 )
@@ -48,13 +46,14 @@ from ...foundations.hashing import canonical_hash, canonical_json, estimate_toke
 from ...foundations.jcs import digest_of_value
 from ...memory.context import assemble_initial_context
 from ...memory.context_projection import (
+    ContextProjection,
     ContextProjectionPolicy,
     ContextProjector,
     InMemoryToolResultJournal,
     ToolResultJournal,
     journal_for_run,
 )
-from ...memory.episode_models import CompactionStatus, CompactionStrategy, EpisodeState
+from ...memory.episode_models import CompactionStatus, EpisodeState
 from ...memory.episode_store import InMemoryEpisodeStore
 from ...memory.episodes import InMemoryEpisodeGraph
 from ...observability.audit_log import AuditTranscriptStore
@@ -111,6 +110,15 @@ from ..model import (
 )
 from ..run_recording import ActiveRecording, RunRecording
 from ..verification import VerificationDecision, VerificationGateRegistry, VerificationStatus
+from .context_metrics import ContextMetrics
+from .failure_table import (
+    FailureAction,
+    forwarding_ending,
+    model_turn_ending,
+    rule_for,
+    watchdog_detail,
+)
+from .progress import RunProgress
 from .types import (
     AgentWatchdogPolicy,
     CancellationToken,
@@ -231,6 +239,8 @@ class BaseAgent:
         self._on_model_stream = on_model_stream
         self._profile_root_span: ProfileSpanHandle | None = None
         self._provider_usage_reported = False
+        self._last_problem: str | None = None
+        self._corrections = 0
         self._active_audit_run_id: str | None = None
         self._active_journal: ToolResultJournal | None = None
         self._active_cancellation: CancellationToken | None = None
@@ -281,19 +291,28 @@ class BaseAgent:
         task: ScopedAgentTask,
         cancellation: CancellationToken | None,
     ) -> AgentResult:
+        run = self._open_run(task, cancellation)
+        while run.iteration < self.definition.termination_policy.max_iterations:
+            run.iteration += 1
+            ended = await self._take_step(run)
+            if ended is not None:
+                return ended
+        return self._end_at_step_limit(run)
+
+    def _open_run(
+        self, task: ScopedAgentTask, cancellation: CancellationToken | None
+    ) -> RunProgress:
         validate_task_input(self.definition, task)
         prompt = assemble_initial_context(self.definition, task)
         episodes = InMemoryEpisodeGraph(self._now, retained_limit=self._episode_history_limit)
         memory = self._episode_store_factory()
         self._active_memory = memory
         events: list[AgentLifecycleEvent] = []
-        observations: list[ModelObservation] = []
-        projection_history: list[ContextProjectionMetadata] = []
-        continuation: ProviderContinuation | None = None
         self._provider_usage_reported = False
+        self._last_problem = None
+        self._corrections = 0
         self._rehydrated_tokens = 0
         self.cost_ledger = RunCostLedger()
-        protected_episode_ids: frozenset[str] = frozenset()
         caller_context = self.telemetry_context or TelemetryContext(
             run_id=task.id,
             task_id=task.id,
@@ -354,6 +373,56 @@ class BaseAgent:
                 telemetry_context.run_id
             )
 
+        emit = self._emitter(task, telemetry_context, events)
+        configuration = definition_digests(self.definition)
+        emit(
+            "run-started",
+            0,
+            model_binding=self.definition.model_binding.model_dump(mode="json"),
+            configuration=configuration,
+        )
+        if self.audit_logs is not None:
+            self.audit_logs.append(
+                telemetry_context.run_id,
+                "task-received",
+                redact_hidden_reasoning(
+                    {
+                        "identity": self.definition.identity,
+                        "task_instructions": task.instructions,
+                        "acceptance_criteria": task.acceptance_criteria,
+                        "scope": task.scope.model_dump(mode="json"),
+                    }
+                ),
+                task_id=task.id,
+                iteration=0,
+            )
+        emit("context-assembled", 0, section_count=len(prompt.sections))
+        emit(
+            "state-loaded",
+            0,
+            project_id=project_state.project_id,
+            revision=project_state.revision,
+            state_hash=project_state.state_hash,
+        )
+        return RunProgress(
+            task=task,
+            prompt=prompt,
+            episodes=episodes,
+            memory=memory,
+            telemetry_context=telemetry_context,
+            emit=emit,
+            events=events,
+            project_state=project_state,
+            deadline=deadline,
+            cancellation=cancellation,
+        )
+
+    def _emitter(
+        self,
+        task: ScopedAgentTask,
+        telemetry_context: TelemetryContext,
+        events: list[AgentLifecycleEvent],
+    ) -> Callable[..., None]:
         def emit(
             event_type: str,
             iteration: int,
@@ -397,805 +466,431 @@ class BaseAgent:
                     iteration=iteration,
                 )
 
-        configuration = definition_digests(self.definition)
-        emit(
-            "run-started",
-            0,
-            model_binding=self.definition.model_binding.model_dump(mode="json"),
-            configuration=configuration,
+        return emit
+
+    async def _take_step(self, run: RunProgress) -> AgentResult | None:
+        """One step of the run: a model turn and what it asks for. None means go on."""
+
+        await self._wait_while_paused(run)
+        if run.deadline is not None and asyncio.get_running_loop().time() >= run.deadline:
+            return self._end_at_deadline(
+                run,
+                f" after {run.completed} completed iteration(s); the task may need "
+                "a longer deadline, a smaller scope, or fewer iterations per unit of work.",
+            )
+        if run.cancellation and run.cancellation.is_cancelled():
+            return self._end_before_step(run, AgentRunStatus.CANCELLED, "Execution was cancelled.")
+        self._read_inbox(run)
+        projection = await self._project_step(run)
+        if isinstance(projection, AgentResult):
+            return projection
+        self._report_projection(run, projection)
+        if projection.compaction.status is CompactionStatus.CONTEXT_DEADLOCK:
+            return self._end_blocked(
+                run,
+                "CONTEXT_DEADLOCK",
+                "no closed, dependency-free episode can be "
+                "compacted within the configured episode budget.",
+                {
+                    "episode_token_budget": projection.metadata.episode_token_budget,
+                    "estimated_tokens": projection.metadata.estimated_tokens,
+                },
+            )
+        run.emit("turn-started", run.iteration)
+        try:
+            response = await self._ask_model(run, projection)
+        except Exception as error:
+            return await self._after_model_failure(run, error)
+        if isinstance(response, AgentResult):
+            return response
+        run.failures.clear()
+        try:
+            turn = self._read_turn(run, response)
+        except AgentSdkError as error:
+            self._record_failed_usage(run.telemetry_context, error, run.iteration)
+            return self._end(
+                run, AgentRunStatus.FAILED, error.message, AgentFailure.from_sdk_error(error)
+            )
+        run.protected_episode_ids = frozenset()
+        if turn.type == "blocked":
+            failure = AgentFailure(code="MODEL_REPORTED_BLOCKED", message=turn.reason)
+            return self._end(run, AgentRunStatus.BLOCKED, turn.reason, failure)
+        if turn.type == "final":
+            return await self._take_answer(run, turn.output)
+        return await self._run_tools(run, [turn.call] if turn.type == "tool-call" else turn.calls)
+
+    async def _wait_while_paused(self, run: RunProgress) -> None:
+        if self.pause is None or not self.pause.paused:
+            return
+        run.emit("run-paused", run.iteration)
+        waited = await self.pause.wait_until_resumed(run.cancellation)
+        if run.deadline is not None:
+            run.deadline += waited
+        run.emit("run-resumed", run.iteration, paused_seconds=round(waited, 3))
+
+    def _read_inbox(self, run: RunProgress) -> None:
+        if self.inbox is None:
+            return
+        for message in self.inbox.drain():
+            run.observations.append(
+                ModelObservation(kind="user-message", iteration=run.iteration, message=message)
+            )
+            run.emit("user-message-received", run.iteration, characters=len(message))
+
+    async def _project_step(self, run: RunProgress) -> ContextProjection | AgentResult:
+        span = self.profiler.start_span(
+            ProfileSpanKind.CONTEXT_PROJECTION,
+            "context-projection",
+            parent_span_id=self._root_span_id,
+            attributes={"iteration": run.iteration},
         )
+        try:
+            projection = await self._project_context(
+                run.prompt,
+                run.observations,
+                run.episodes,
+                run.memory,
+                run.protected_episode_ids,
+                run.task,
+                run.deadline,
+            )
+        except RunCancelled:
+            self.profiler.finish_span(span, ProfileSpanStatus.CANCELLED)
+            return self._end_before_step(
+                run,
+                AgentRunStatus.CANCELLED,
+                "Execution was cancelled while the episode memory was being summarized.",
+            )
+        except WatchdogExpired:
+            self.profiler.finish_span(span, ProfileSpanStatus.TIMED_OUT)
+            return self._end_at_deadline(
+                run,
+                " while the episode memory was being summarized, after "
+                f"{run.completed} completed iteration(s); a summarizer that needs "
+                "longer than the remaining deadline should be faster or the deadline longer.",
+            )
+        except Exception:
+            self.profiler.finish_span(span, ProfileSpanStatus.FAILED)
+            raise
+        self.profiler.finish_span(
+            span,
+            ProfileSpanStatus.COMPLETED,
+            attributes={
+                "estimated_tokens": projection.metadata.estimated_tokens,
+                "compacted_episode_count": len(projection.compaction.compacted_episode_ids),
+            },
+        )
+        run.projection_history.append(projection.metadata)
+        return projection
+
+    def _report_projection(self, run: RunProgress, projection: ContextProjection) -> None:
+        metadata = projection.metadata
+        details: dict[str, Any] = {
+            "estimated_tokens": metadata.estimated_tokens,
+            "context_token_budget": metadata.context_token_budget,
+            "omitted_observation_count": metadata.omitted_observation_count,
+            "compacted_stub_count": len(projection.compacted_episodes),
+            "omitted_compacted_count": metadata.omitted_compacted_count,
+        }
+        if metadata.shortened_observation_count:
+            details["shortened_observation_count"] = metadata.shortened_observation_count
+        if projection.summaries or metadata.omitted_summary_count:
+            details["semantic_summary_count"] = len(projection.summaries)
+            details["omitted_summary_count"] = metadata.omitted_summary_count
+        run.emit("context-projected", run.iteration, **details)
+        semantic = projection.compaction.dossier.get("semantic_compaction")
+        if isinstance(semantic, dict) and semantic.get("outcomes"):
+            run.emit("semantic-compaction", run.iteration, **_semantic_details(semantic))
+        metrics = (
+            ContextMetrics(self.telemetry, run.telemetry_context, run.iteration)
+            if self.telemetry is not None
+            else None
+        )
+        if metrics is not None:
+            metrics.record_budget(projection)
+        if projection.compaction.compacted_episode_ids:
+            run.emit(
+                "context-compacted",
+                run.iteration,
+                compacted_episode_ids=projection.compaction.compacted_episode_ids,
+                before_tokens=projection.compaction.before_tokens,
+                after_tokens=projection.compaction.after_tokens,
+                strategy=projection.compaction.strategy.value,
+            )
+        if metrics is not None:
+            metrics.record_compaction(projection)
+
+    async def _ask_model(self, run: RunProgress, projection: ContextProjection) -> Any:
+        """The model's response to this step, or the end of the run when the context has no room."""
+
+        run.project_state = self._active_project_state or run.project_state
+        view = self.project_state_projector.project(run.project_state)
+        if view.over_budget:
+            return self._end_blocked(
+                run,
+                "PROJECT_STATE_BUDGET_EXCEEDED",
+                "mandatory current-state fields exceed the configured state token budget.",
+                {"estimated_tokens": view.estimated_tokens, "token_budget": view.token_budget},
+            )
+        needed = self._estimate_model_context_tokens(run.prompt, view)
+        budget = projection.metadata.context_token_budget
+        if needed > budget:
+            return self._end_blocked(
+                run,
+                "CONTEXT_BUDGET_EXCEEDED",
+                "immutable prompt plus bounded project "
+                "state exceed the configured context token budget.",
+                {"estimated_tokens": needed, "context_token_budget": budget},
+            )
+        binding = self.definition.model_binding
+        span = self.profiler.start_span(
+            ProfileSpanKind.MODEL_TURN,
+            "model-turn",
+            parent_span_id=self._root_span_id,
+            attributes={
+                "iteration": run.iteration,
+                "gen_ai.operation.name": "chat",
+                "gen_ai.provider.name": binding.provider,
+                "gen_ai.request.model": binding.model,
+            },
+        )
+        context = ModelContext(
+            task=run.task,
+            prompt=run.prompt,
+            iteration=run.iteration,
+            project_state=view,
+            observations=projection.observations,
+            episodes=projection.episodes,
+            continuation=run.continuation,
+            projection=projection.metadata,
+            model_binding=binding,
+            output_schema=self.definition.output_schema,
+            compacted_episodes=projection.compacted_episodes,
+            trace_parent=self._trace_parent_for(span.span_id),
+            semantic_summaries=projection.summaries,
+            max_iterations=self.definition.termination_policy.max_iterations,
+        )
+        listener = self._guarded_stream_listener(run.emit, run.iteration)
+        if listener is not None and isinstance(self.model, StreamingAgentModel):
+            call = self.model.stream_turn(context, listener)
+        else:
+            call = self.model.next_turn(context)
+        return await self._await_model(run, call, span)
+
+    async def _await_model(
+        self, run: RunProgress, call: Awaitable[Any], span: ProfileSpanHandle
+    ) -> Any:
+        try:
+            response = await self._await_with_watchdog(
+                call, self.watchdog_policy.model_turn_timeout_seconds, run.deadline
+            )
+        except WatchdogExpired:
+            self.profiler.finish_span(span, ProfileSpanStatus.TIMED_OUT)
+            raise
+        except RunCancelled:
+            outcome = self._model_cancellation_outcome(run.task.id)
+            self.profiler.finish_span(
+                span,
+                ProfileSpanStatus.CANCELLED,
+                attributes={
+                    "nailong.cancellation.transport": outcome.transport,
+                    "nailong.cancellation.provider": outcome.provider,
+                },
+            )
+            run.emit("model-turn-cancelled", run.iteration, **outcome.details())
+            raise
+        except Exception as error:
+            self.profiler.finish_span(span, ProfileSpanStatus.FAILED)
+            self._record_failed_usage(run.telemetry_context, error, run.iteration)
+            raise
+        self.profiler.finish_span(
+            span, ProfileSpanStatus.COMPLETED, attributes=_model_turn_attributes(response)
+        )
+        return response
+
+    async def _after_model_failure(self, run: RunProgress, error: Exception) -> AgentResult | None:
+        """Do what ``MODEL_TURN_RULES`` says about a failed model turn."""
+
+        rule = rule_for(error)
+        limit = getattr(self.watchdog_policy, rule.limit) if rule.limit is not None else 0
+        attempts = run.count_failure(rule.error)
+        if rule.action is FailureAction.HAND_BACK and isinstance(error, AgentSdkError):
+            self._last_problem = f"{error.code}: {error.message}"
+        if attempts > limit or not isinstance(error, AgentSdkError):
+            ending = model_turn_ending(error, run.completed, attempts, limit)
+            return self._end(run, rule.status, ending.reason, ending.failure)
+        if rule.action is FailureAction.HAND_BACK:
+            run.tell(
+                f"Your previous reply was rejected ({error.code}): {error.message} "
+                "Reply again with a valid response."
+            )
+            run.emit("model-output-rejected", run.iteration, code=error.code, attempt=attempts)
+            return None
+        delay = self._transient_retry_delay(error, attempts)
+        run.tell(f"Model turn failed, retrying in {delay:g}s ({error.code}): {error.message}")
+        run.emit(
+            "model-turn-retrying",
+            run.iteration,
+            code=error.code,
+            attempt=attempts,
+            delay_seconds=delay,
+        )
+        await self._sleep_before_retry(delay, run.deadline, run.cancellation)
+        run.iteration -= 1
+        return None
+
+    def _read_turn(self, run: RunProgress, response: Any) -> Any:
+        turn, run.continuation, usage = self._normalize_model_response(response, run.continuation)
+        if usage is not None:
+            self._provider_usage_reported = True
+            self._record_provider_usage(run.telemetry_context, usage, run.iteration)
+            self._record_cost(run.telemetry_context, usage, run.iteration)
+        self._record_request_diagnostics(run.task.id, run.telemetry_context, run.iteration)
         if self.audit_logs is not None:
             self.audit_logs.append(
-                telemetry_context.run_id,
-                "task-received",
+                run.telemetry_context.run_id,
+                "model-turn",
                 redact_hidden_reasoning(
                     {
-                        "identity": self.definition.identity,
-                        "task_instructions": task.instructions,
-                        "acceptance_criteria": task.acceptance_criteria,
-                        "scope": task.scope.model_dump(mode="json"),
+                        "turn": turn.model_dump(mode="json"),
+                        "provider_usage_reported": usage is not None,
                     }
                 ),
-                task_id=task.id,
-                iteration=0,
+                task_id=run.task.id,
+                iteration=run.iteration,
             )
-        emit("context-assembled", 0, section_count=len(prompt.sections))
-        emit(
-            "state-loaded",
-            0,
-            project_id=project_state.project_id,
-            revision=project_state.revision,
-            state_hash=project_state.state_hash,
+        return turn
+
+    async def _take_answer(self, run: RunProgress, output: Any) -> AgentResult | None:
+        accepted = await self._accept_final_turn(run, output)
+        if isinstance(accepted, AgentResult):
+            return accepted
+        self._last_problem = accepted.message
+        run.observations.append(accepted)
+        return None
+
+    async def _run_tools(self, run: RunProgress, calls: list[ToolCall]) -> AgentResult | None:
+        self._last_problem = None
+        outcome = await self._execute_tool_batch(
+            run.task,
+            run.iteration,
+            ToolBatchTurn(calls=calls),
+            run.prompt,
+            run.episodes,
+            run.memory,
+            run.events,
+            run.emit,
+            run.deadline,
         )
-
-        transient_failures = 0
-        invalid_outputs = 0
-        for iteration in range(1, self.definition.termination_policy.max_iterations + 1):
-            if self.pause is not None and self.pause.paused:
-                emit("run-paused", iteration)
-                waited = await self.pause.wait_until_resumed(cancellation)
-                if deadline is not None:
-                    deadline += waited
-                emit("run-resumed", iteration, paused_seconds=round(waited, 3))
-            if deadline is not None and asyncio.get_running_loop().time() >= deadline:
-                run_deadline_seconds = self.watchdog_policy.run_deadline_seconds
-                failure = AgentFailure(
-                    code="WATCHDOG_RUN_DEADLINE",
-                    message=f"Agent run exceeded its {run_deadline_seconds}s overall run "
-                    f"deadline after {iteration - 1} completed iteration(s); the task may need "
-                    "a longer deadline, a smaller scope, or fewer iterations per unit of work.",
-                    details={
-                        "run_deadline_seconds": run_deadline_seconds,
-                        "completed_iterations": iteration - 1,
-                    },
-                )
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration - 1,
-                    failure.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=failure,
-                )
-            if cancellation and cancellation.is_cancelled():
-                return self._terminate(
-                    AgentRunStatus.CANCELLED,
-                    task,
-                    iteration - 1,
-                    "Execution was cancelled.",
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                )
-            if self.inbox is not None:
-                for message in self.inbox.drain():
-                    observations.append(
-                        ModelObservation(kind="user-message", iteration=iteration, message=message)
-                    )
-                    emit("user-message-received", iteration, characters=len(message))
-
-            projection_span = self.profiler.start_span(
-                ProfileSpanKind.CONTEXT_PROJECTION,
-                "context-projection",
-                parent_span_id=self._profile_root_span.span_id,
-                attributes={"iteration": iteration},
-            )
-            try:
-                projection = await self._project_context(
-                    prompt, observations, episodes, memory, protected_episode_ids, task, deadline
-                )
-            except RunCancelled:
-                self.profiler.finish_span(projection_span, ProfileSpanStatus.CANCELLED)
-                return self._terminate(
-                    AgentRunStatus.CANCELLED,
-                    task,
-                    iteration - 1,
-                    "Execution was cancelled while the episode memory was being summarized.",
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                )
-            except WatchdogExpired:
-                self.profiler.finish_span(projection_span, ProfileSpanStatus.TIMED_OUT)
-                run_deadline_seconds = self.watchdog_policy.run_deadline_seconds
-                failure = AgentFailure(
-                    code="WATCHDOG_RUN_DEADLINE",
-                    message=f"Agent run exceeded its {run_deadline_seconds}s overall run "
-                    f"deadline while the episode memory was being summarized, after "
-                    f"{iteration - 1} completed iteration(s); a summarizer that needs "
-                    "longer than the remaining deadline should be faster or the deadline longer.",
-                    details={
-                        "run_deadline_seconds": run_deadline_seconds,
-                        "completed_iterations": iteration - 1,
-                    },
-                )
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration - 1,
-                    failure.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=failure,
-                )
-            except Exception:
-                self.profiler.finish_span(projection_span, ProfileSpanStatus.FAILED)
-                raise
-            else:
-                self.profiler.finish_span(
-                    projection_span,
-                    ProfileSpanStatus.COMPLETED,
-                    attributes={
-                        "estimated_tokens": projection.metadata.estimated_tokens,
-                        "compacted_episode_count": len(projection.compaction.compacted_episode_ids),
-                    },
-                )
-            projection_history.append(projection.metadata)
-            emit(
-                "context-projected",
-                iteration,
-                estimated_tokens=projection.metadata.estimated_tokens,
-                context_token_budget=projection.metadata.context_token_budget,
-                omitted_observation_count=projection.metadata.omitted_observation_count,
-                compacted_stub_count=len(projection.compacted_episodes),
-                omitted_compacted_count=projection.metadata.omitted_compacted_count,
-                **(
-                    {
-                        "semantic_summary_count": len(projection.summaries),
-                        "omitted_summary_count": projection.metadata.omitted_summary_count,
-                    }
-                    if projection.summaries or projection.metadata.omitted_summary_count
-                    else {}
-                ),
-            )
-            semantic = projection.compaction.dossier.get("semantic_compaction")
-            if isinstance(semantic, dict) and semantic.get("outcomes"):
-                emit(
-                    "semantic-compaction",
-                    iteration,
-                    policy_hash=semantic.get("policy_hash"),
-                    summarizer_id=semantic.get("summarizer_id"),
-                    committed_summary_ids=semantic.get("committed_summary_ids", []),
-                    consolidated_summary_ids=semantic.get("consolidated_summary_ids", []),
-                    released_without_summary=semantic.get("released_without_summary", []),
-                    evicted_episode_ids=semantic.get("evicted_episode_ids", []),
-                    pending_episode_count=len(semantic.get("pending_episode_ids", [])),
-                    groups=[
-                        {
-                            "group_id": outcome.get("group_id"),
-                            "level": outcome.get("level"),
-                            "status": outcome.get("status"),
-                            "input_hash": outcome.get("input_hash"),
-                            "reason": outcome.get("reason"),
-                        }
-                        for outcome in semantic["outcomes"]
-                    ],
-                )
-            if self.telemetry is not None:
-                metric_details = {"iteration": iteration, "kind": "sdk-estimate"}
-                record_metric_value(
-                    self.telemetry,
-                    telemetry_context,
-                    "context.estimated_input_tokens",
-                    float(projection.metadata.estimated_tokens),
-                    "tokens",
-                    details=metric_details,
-                )
-                record_metric_value(
-                    self.telemetry,
-                    telemetry_context,
-                    "context.working_budget_tokens",
-                    float(projection.metadata.context_token_budget),
-                    "tokens",
-                    details={"iteration": iteration},
-                )
-                record_metric_value(
-                    self.telemetry,
-                    telemetry_context,
-                    "context.remaining_working_budget_tokens",
-                    float(
-                        max(
-                            projection.metadata.context_token_budget
-                            - projection.metadata.estimated_tokens,
-                            0,
-                        )
-                    ),
-                    "tokens",
-                    details=metric_details,
-                )
-            if projection.compaction.compacted_episode_ids:
-                emit(
-                    "context-compacted",
-                    iteration,
-                    compacted_episode_ids=projection.compaction.compacted_episode_ids,
-                    before_tokens=projection.compaction.before_tokens,
-                    after_tokens=projection.compaction.after_tokens,
-                    strategy=projection.compaction.strategy.value,
-                )
-            if (
-                self.telemetry is not None
-                and projection.compaction.strategy is CompactionStrategy.PASK
-            ):
-                dossier = projection.compaction.dossier
-                retained_ids = dossier.get("retained_episode_ids", [])
-                mandatory_ids = dossier.get("mandatory_episode_ids", [])
-                metric_details = {
-                    "iteration": iteration,
-                    "strategy": projection.compaction.strategy.value,
-                }
-                record_metric_value(
-                    self.telemetry,
-                    telemetry_context,
-                    "context.pask_compaction_count",
-                    1.0,
-                    "count",
-                    details=metric_details,
-                )
-                record_metric_value(
-                    self.telemetry,
-                    telemetry_context,
-                    "context.pask_retained_episode_count",
-                    float(len(retained_ids)),
-                    "count",
-                    details=metric_details,
-                )
-                record_metric_value(
-                    self.telemetry,
-                    telemetry_context,
-                    "context.pask_compacted_episode_count",
-                    float(len(projection.compaction.compacted_episode_ids)),
-                    "count",
-                    details=metric_details,
-                )
-                if mandatory_ids:
-                    retained_mandatory = len(set(mandatory_ids) & set(retained_ids))
-                    record_metric_value(
-                        self.telemetry,
-                        telemetry_context,
-                        "context.pask_mandatory_retention_rate",
-                        retained_mandatory / len(mandatory_ids),
-                        "ratio",
-                        details=metric_details,
-                    )
-                else:
-                    record_metric_unavailable(
-                        self.telemetry,
-                        telemetry_context,
-                        "context.pask_mandatory_retention_rate",
-                        "ratio",
-                        "No mandatory episode IDs were present in this PASK decision.",
-                        details=metric_details,
-                    )
-            if (
-                self.telemetry is not None
-                and projection.compaction.strategy
-                in (CompactionStrategy.EXACT_PCKP, CompactionStrategy.LEARNED_PCKP)
-                and isinstance(projection.compaction.dossier.get("solver"), dict)
-            ):
-                dossier = projection.compaction.dossier
-                solver = dossier.get("solver", {})
-                retained_ids = dossier.get("retained_episode_ids", [])
-                metric_details = {
-                    "iteration": iteration,
-                    "strategy": projection.compaction.strategy.value,
-                    "problem_hash": solver.get("problem_hash")
-                    if isinstance(solver, dict)
-                    else None,
-                    "solver_status": solver.get("status") if isinstance(solver, dict) else None,
-                }
-                record_metric_value(
-                    self.telemetry,
-                    telemetry_context,
-                    "context.exact_pckp_compaction_count",
-                    1.0,
-                    "count",
-                    details=metric_details,
-                )
-                record_metric_value(
-                    self.telemetry,
-                    telemetry_context,
-                    "context.exact_pckp_retained_episode_count",
-                    float(len(retained_ids)),
-                    "count",
-                    details=metric_details,
-                )
-                if isinstance(solver, dict):
-                    branch_nodes = solver.get("branch_nodes")
-                    if isinstance(branch_nodes, int):
-                        record_metric_value(
-                            self.telemetry,
-                            telemetry_context,
-                            "context.exact_pckp_branch_node_count",
-                            float(branch_nodes),
-                            "count",
-                            details=metric_details,
-                        )
-                    gap = solver.get("optimality_gap")
-                    try:
-                        numeric_gap = float(Fraction(str(gap)))
-                    except (ValueError, ZeroDivisionError):
-                        numeric_gap = None
-                    if numeric_gap is not None:
-                        record_metric_value(
-                            self.telemetry,
-                            telemetry_context,
-                            "context.exact_pckp_optimality_gap",
-                            numeric_gap,
-                            "utility",
-                            details=metric_details,
-                        )
-                    else:
-                        record_metric_unavailable(
-                            self.telemetry,
-                            telemetry_context,
-                            "context.exact_pckp_optimality_gap",
-                            "utility",
-                            "Exact compaction solver did not provide a numeric gap certificate.",
-                            details=metric_details,
-                        )
-            if projection.compaction.status is CompactionStatus.CONTEXT_DEADLOCK:
-                failure = AgentFailure(
-                    code="CONTEXT_DEADLOCK",
-                    message="CONTEXT_DEADLOCK: no closed, dependency-free episode can be "
-                    "compacted within the configured episode budget.",
-                    details={
-                        "episode_token_budget": projection.metadata.episode_token_budget,
-                        "estimated_tokens": projection.metadata.estimated_tokens,
-                    },
-                )
-                return self._terminate(
-                    AgentRunStatus.BLOCKED,
-                    task,
-                    iteration - 1,
-                    failure.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=failure,
-                )
-            emit("turn-started", iteration)
-            try:
-                project_state = self._active_project_state or project_state
-                project_state_view = self.project_state_projector.project(project_state)
-                if project_state_view.over_budget:
-                    failure = AgentFailure(
-                        code="PROJECT_STATE_BUDGET_EXCEEDED",
-                        message="PROJECT_STATE_BUDGET_EXCEEDED: mandatory current-state fields "
-                        "exceed the configured state token budget.",
-                        details={
-                            "estimated_tokens": project_state_view.estimated_tokens,
-                            "token_budget": project_state_view.token_budget,
-                        },
-                    )
-                    return self._terminate(
-                        AgentRunStatus.BLOCKED,
-                        task,
-                        iteration - 1,
-                        failure.message,
-                        prompt,
-                        episodes,
-                        events,
-                        emit,
-                        projection_history,
-                        failure=failure,
-                    )
-                model_context_tokens = self._estimate_model_context_tokens(
-                    prompt, project_state_view
-                )
-                if model_context_tokens > projection.metadata.context_token_budget:
-                    failure = AgentFailure(
-                        code="CONTEXT_BUDGET_EXCEEDED",
-                        message="CONTEXT_BUDGET_EXCEEDED: immutable prompt plus bounded project "
-                        "state exceed the configured context token budget.",
-                        details={
-                            "estimated_tokens": model_context_tokens,
-                            "context_token_budget": projection.metadata.context_token_budget,
-                        },
-                    )
-                    return self._terminate(
-                        AgentRunStatus.BLOCKED,
-                        task,
-                        iteration - 1,
-                        failure.message,
-                        prompt,
-                        episodes,
-                        events,
-                        emit,
-                        projection_history,
-                        failure=failure,
-                    )
-                model_span = self.profiler.start_span(
-                    ProfileSpanKind.MODEL_TURN,
-                    "model-turn",
-                    parent_span_id=self._profile_root_span.span_id,
-                    attributes={
-                        "iteration": iteration,
-                        "gen_ai.operation.name": "chat",
-                        "gen_ai.provider.name": self.definition.model_binding.provider,
-                        "gen_ai.request.model": self.definition.model_binding.model,
-                    },
-                )
-                model_context = ModelContext(
-                    task=task,
-                    prompt=prompt,
-                    iteration=iteration,
-                    project_state=project_state_view,
-                    observations=projection.observations,
-                    episodes=projection.episodes,
-                    continuation=continuation,
-                    projection=projection.metadata,
-                    model_binding=self.definition.model_binding,
-                    output_schema=self.definition.output_schema,
-                    compacted_episodes=projection.compacted_episodes,
-                    trace_parent=self._trace_parent_for(model_span.span_id),
-                    semantic_summaries=projection.summaries,
-                )
-                stream_listener = self._guarded_stream_listener(emit, iteration)
-                if stream_listener is not None and isinstance(self.model, StreamingAgentModel):
-                    model_call = self.model.stream_turn(model_context, stream_listener)
-                else:
-                    model_call = self.model.next_turn(model_context)
-                try:
-                    response = await self._await_with_watchdog(
-                        model_call,
-                        self.watchdog_policy.model_turn_timeout_seconds,
-                        deadline,
-                    )
-                except WatchdogExpired:
-                    self.profiler.finish_span(model_span, ProfileSpanStatus.TIMED_OUT)
-                    raise
-                except RunCancelled:
-                    outcome = self._model_cancellation_outcome(task.id)
-                    self.profiler.finish_span(
-                        model_span,
-                        ProfileSpanStatus.CANCELLED,
-                        attributes={
-                            "nailong.cancellation.transport": outcome.transport,
-                            "nailong.cancellation.provider": outcome.provider,
-                        },
-                    )
-                    emit("model-turn-cancelled", iteration, **outcome.details())
-                    raise
-                except Exception:
-                    self.profiler.finish_span(model_span, ProfileSpanStatus.FAILED)
-                    raise
-                else:
-                    self.profiler.finish_span(
-                        model_span,
-                        ProfileSpanStatus.COMPLETED,
-                        attributes=_model_turn_attributes(response),
-                    )
-                transient_failures = 0
-                invalid_outputs = 0
-            except RunCancelled:
-                return self._terminate(
-                    AgentRunStatus.CANCELLED,
-                    task,
-                    iteration,
-                    "Execution was cancelled while the model turn was running.",
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                )
-            except WatchdogExpired as expired:
-                reason = (
-                    "WATCHDOG_MODEL_TIMEOUT: model turn exceeded "
-                    f"{_watchdog_detail(expired, 'per-turn watchdog timeout')}; "
-                    "the provider may be overloaded, the request may be too large for its "
-                    "current response time, or the network path may be degraded."
-                )
-                failure = AgentFailure(
-                    code="WATCHDOG_MODEL_TIMEOUT",
-                    message=reason,
-                    details={
-                        "limit": expired.source,
-                        "watchdog_seconds": expired.seconds,
-                        "completed_iterations": iteration - 1,
-                    },
-                )
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration,
-                    reason,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=failure,
-                )
-            except TransientProviderError as error:
-                transient_failures += 1
-                delay = self._transient_retry_delay(error, transient_failures)
-                observations.append(
-                    ModelObservation(
-                        kind="agent-error",
-                        iteration=iteration,
-                        message=(
-                            f"Model turn failed, retrying in {delay:g}s "
-                            f"({error.code}): {error.message}"
-                        ),
-                    )
-                )
-                emit(
-                    "model-turn-retrying",
-                    iteration,
-                    code=error.code,
-                    attempt=transient_failures,
-                    delay_seconds=delay,
-                )
-                await self._sleep_before_retry(delay, deadline, cancellation)
-                continue
-            except InvalidModelOutputError as error:
-                invalid_outputs += 1
-                limit = self.watchdog_policy.invalid_output_retries
-                if invalid_outputs > limit:
-                    return self._terminate(
-                        AgentRunStatus.FAILED,
-                        task,
-                        iteration,
-                        f"{error.message} The model gave an unusable reply {invalid_outputs} "
-                        f"times in a row (invalid_output_retries is {limit}).",
-                        prompt,
-                        episodes,
-                        events,
-                        emit,
-                        projection_history,
-                        failure=AgentFailure.from_sdk_error(error),
-                    )
-                observations.append(
-                    ModelObservation(
-                        kind="agent-error",
-                        iteration=iteration,
-                        message=(
-                            f"Your previous reply was rejected ({error.code}): {error.message} "
-                            "Reply again with a valid response."
-                        ),
-                    )
-                )
-                emit(
-                    "model-output-rejected",
-                    iteration,
-                    code=error.code,
-                    attempt=invalid_outputs,
-                )
-                continue
-            except AgentSdkError as error:
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration,
-                    error.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=AgentFailure.from_sdk_error(error),
-                )
-            except Exception as error:
-                failure = AgentFailure(
-                    code="MODEL_TURN_UNEXPECTED_ERROR",
-                    message=str(error) or type(error).__name__,
-                    details={"error_type": type(error).__name__},
-                )
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration,
-                    failure.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=failure,
-                )
-
-            try:
-                turn, continuation, usage = self._normalize_model_response(response, continuation)
-                if usage is not None:
-                    self._provider_usage_reported = True
-                    self._record_provider_usage(telemetry_context, usage, iteration)
-                    self._record_cost(telemetry_context, usage, iteration)
-                self._record_request_diagnostics(task.id, telemetry_context, iteration)
-                if self.audit_logs is not None:
-                    self.audit_logs.append(
-                        telemetry_context.run_id,
-                        "model-turn",
-                        redact_hidden_reasoning(
-                            {
-                                "turn": turn.model_dump(mode="json"),
-                                "provider_usage_reported": usage is not None,
-                            }
-                        ),
-                        task_id=task.id,
-                        iteration=iteration,
-                    )
-            except AgentSdkError as error:
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration,
-                    error.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=AgentFailure.from_sdk_error(error),
-                )
-            protected_episode_ids = frozenset()
-            if turn.type == "blocked":
-                return self._terminate(
-                    AgentRunStatus.BLOCKED,
-                    task,
-                    iteration,
-                    turn.reason,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=AgentFailure(code="MODEL_REPORTED_BLOCKED", message=turn.reason),
-                )
-            if turn.type == "final":
-                accepted = await self._accept_final_turn(
-                    turn.output,
-                    task,
-                    iteration,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    deadline,
-                )
-                if isinstance(accepted, AgentResult):
-                    return accepted
-                observations.append(accepted)
-                continue
-
-            calls = [turn.call] if turn.type == "tool-call" else turn.calls
-            outcome = await self._execute_tool_batch(
-                task,
-                iteration,
-                ToolBatchTurn(calls=calls),
-                prompt,
-                episodes,
-                memory,
-                events,
-                emit,
-                deadline,
-            )
-            if isinstance(outcome, AgentResult):
-                return self._with_projection_history(outcome, projection_history)
-            observations.extend(outcome.observations)
-            protected_episode_ids = frozenset(
-                observation.episode_id
-                for observation in outcome.observations
-                if observation.episode_id is not None
-            )
-            if isinstance(self.model, ProviderToolResultConsumer) and continuation is not None:
-                try:
-                    continuation = await self._await_with_watchdog(
-                        self.model.accept_tool_results(continuation, outcome.provider_results),
-                        self.watchdog_policy.model_turn_timeout_seconds,
-                        deadline,
-                    )
-                except RunCancelled:
-                    return self._terminate(
-                        AgentRunStatus.CANCELLED,
-                        task,
-                        iteration,
-                        "Execution was cancelled while forwarding tool results to the provider.",
-                        prompt,
-                        episodes,
-                        events,
-                        emit,
-                        projection_history,
-                    )
-                except WatchdogExpired as expired:
-                    timeout_detail = _watchdog_detail(expired, "per-turn watchdog timeout")
-                    failure = AgentFailure(
-                        code="WATCHDOG_MODEL_TIMEOUT",
-                        message=f"Provider tool-result continuation exceeded {timeout_detail}.",
-                        details={"limit": expired.source, "watchdog_seconds": expired.seconds},
-                    )
-                    return self._terminate(
-                        AgentRunStatus.FAILED,
-                        task,
-                        iteration,
-                        f"WATCHDOG_MODEL_TIMEOUT: provider tool-result continuation exceeded "
-                        f"{timeout_detail}; the provider may be overloaded or the forwarded tool "
-                        "results may be too large for its current response time.",
-                        prompt,
-                        episodes,
-                        events,
-                        emit,
-                        projection_history,
-                        failure=failure,
-                    )
-                except AgentSdkError as error:
-                    return self._terminate(
-                        AgentRunStatus.FAILED,
-                        task,
-                        iteration,
-                        f"MODEL_TOOL_CONTINUATION_FAILED: {error.message}",
-                        prompt,
-                        episodes,
-                        events,
-                        emit,
-                        projection_history,
-                        failure=AgentFailure.from_sdk_error(error),
-                    )
-                except Exception as error:
-                    failure = AgentFailure(
-                        code="MODEL_TOOL_CONTINUATION_FAILED",
-                        message=str(error) or type(error).__name__,
-                        details={"error_type": type(error).__name__},
-                    )
-                    return self._terminate(
-                        AgentRunStatus.FAILED,
-                        task,
-                        iteration,
-                        f"MODEL_TOOL_CONTINUATION_FAILED: {failure.message}",
-                        prompt,
-                        episodes,
-                        events,
-                        emit,
-                        projection_history,
-                        failure=failure,
-                    )
-                emit(
-                    "provider-tool-results-forwarded",
-                    iteration,
-                    outcomes=[
-                        {
-                            "tool_call_id": result.call_id,
-                            "tool": result.name,
-                            "status": result.status,
-                            "truncated": result.truncated,
-                        }
-                        for result in outcome.provider_results
-                    ],
-                )
-
-        failure = AgentFailure(
-            code="MAX_ITERATIONS_REACHED",
-            message="Maximum iteration limit "
-            f"({self.definition.termination_policy.max_iterations}) "
-            "reached without accepted output.",
-            details={"max_iterations": self.definition.termination_policy.max_iterations},
+        if isinstance(outcome, AgentResult):
+            return self._with_projection_history(outcome, run.projection_history)
+        run.observations.extend(outcome.observations)
+        run.protected_episode_ids = frozenset(
+            observation.episode_id
+            for observation in outcome.observations
+            if observation.episode_id is not None
         )
+        if isinstance(self.model, ProviderToolResultConsumer) and run.continuation is not None:
+            return await self._forward_tool_results(
+                run, self.model, run.continuation, outcome.provider_results
+            )
+        return None
+
+    async def _forward_tool_results(
+        self,
+        run: RunProgress,
+        model: ProviderToolResultConsumer,
+        continuation: ProviderContinuation,
+        results: Sequence[ProviderToolResult],
+    ) -> AgentResult | None:
+        try:
+            run.continuation = await self._await_with_watchdog(
+                model.accept_tool_results(continuation, results),
+                self.watchdog_policy.model_turn_timeout_seconds,
+                run.deadline,
+            )
+        except Exception as error:
+            ending = forwarding_ending(error)
+            return self._end(run, rule_for(error).status, ending.reason, ending.failure)
+        run.emit(
+            "provider-tool-results-forwarded",
+            run.iteration,
+            outcomes=[
+                {
+                    "tool_call_id": result.call_id,
+                    "tool": result.name,
+                    "status": result.status,
+                    "truncated": result.truncated,
+                }
+                for result in results
+            ],
+        )
+        return None
+
+    @property
+    def _root_span_id(self) -> str | None:
+        return self._profile_root_span.span_id if self._profile_root_span else None
+
+    def _end(
+        self,
+        run: RunProgress,
+        status: AgentRunStatus,
+        reason: str | None,
+        failure: AgentFailure | None = None,
+        *,
+        output: Any = None,
+        iterations: int | None = None,
+    ) -> AgentResult:
+        """End the run at this step, or after ``iterations`` steps."""
+
         return self._terminate(
-            AgentRunStatus.FAILED,
-            task,
-            self.definition.termination_policy.max_iterations,
-            failure.message,
-            prompt,
-            episodes,
-            events,
-            emit,
-            projection_history,
+            status,
+            run.task,
+            run.iteration if iterations is None else iterations,
+            reason,
+            run.prompt,
+            run.episodes,
+            run.events,
+            run.emit,
+            run.projection_history,
+            output=output,
             failure=failure,
         )
+
+    def _end_before_step(
+        self,
+        run: RunProgress,
+        status: AgentRunStatus,
+        reason: str,
+        failure: AgentFailure | None = None,
+    ) -> AgentResult:
+        return self._end(run, status, reason, failure, iterations=run.completed)
+
+    def _end_blocked(
+        self, run: RunProgress, code: str, problem: str, details: dict[str, Any]
+    ) -> AgentResult:
+        failure = AgentFailure(code=code, message=f"{code}: {problem}", details=details)
+        return self._end_before_step(run, AgentRunStatus.BLOCKED, failure.message, failure)
+
+    def _end_at_deadline(self, run: RunProgress, circumstances: str) -> AgentResult:
+        seconds = self.watchdog_policy.run_deadline_seconds
+        failure = AgentFailure(
+            code="WATCHDOG_RUN_DEADLINE",
+            message=f"Agent run exceeded its {seconds}s overall run deadline{circumstances}",
+            details={"run_deadline_seconds": seconds, "completed_iterations": run.completed},
+        )
+        return self._end_before_step(run, AgentRunStatus.FAILED, failure.message, failure)
+
+    def _end_at_step_limit(self, run: RunProgress) -> AgentResult:
+        limit = self.definition.termination_policy.max_iterations
+        last = self._last_problem
+        failure = AgentFailure(
+            code="MAX_ITERATIONS_REACHED",
+            message=f"Maximum iteration limit ({limit}) reached without accepted output."
+            + (f" The last step ended with: {last}" if last else ""),
+            details={"max_iterations": limit, **({"last_problem": last} if last else {})},
+        )
+        return self._end(run, AgentRunStatus.FAILED, failure.message, failure, iterations=limit)
 
     def _normalize_model_response(
         self,
@@ -1223,20 +918,13 @@ class BaseAgent:
                 + "; ".join(field_errors[:5])
                 + ".",
                 {"field_errors": field_errors, "validation_error": str(error)},
+                usage=usage,
             ) from error
 
     async def _accept_final_turn(
-        self,
-        output: Any,
-        task: ScopedAgentTask,
-        iteration: int,
-        prompt: Any,
-        episodes: InMemoryEpisodeGraph,
-        events: list[AgentLifecycleEvent],
-        emit: Callable[..., None],
-        projection_history: Sequence[ContextProjectionMetadata],
-        deadline: float | None,
+        self, run: RunProgress, output: Any
     ) -> AgentResult | ModelObservation:
+        task, iteration, emit = run.task, run.iteration, run.emit
         try:
             validate_candidate_output(self.definition, output)
         except AgentSdkError as error:
@@ -1248,7 +936,7 @@ class BaseAgent:
             verification_span = self.profiler.start_span(
                 ProfileSpanKind.VERIFICATION,
                 self.definition.verification_gate_id,
-                parent_span_id=self._profile_root_span.span_id if self._profile_root_span else None,
+                parent_span_id=self._root_span_id,
                 attributes={"iteration": iteration},
             )
             try:
@@ -1260,26 +948,20 @@ class BaseAgent:
                         task,
                     ),
                     self.watchdog_policy.verification_timeout_seconds,
-                    deadline,
+                    run.deadline,
                 )
             except RunCancelled:
                 self.profiler.finish_span(verification_span, ProfileSpanStatus.CANCELLED)
-                return self._terminate(
+                return self._end(
+                    run,
                     AgentRunStatus.CANCELLED,
-                    task,
-                    iteration,
                     f"Execution was cancelled while verification gate "
                     f"{self.definition.verification_gate_id!r} was running.",
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
                 )
             except WatchdogExpired as expired:
                 self.profiler.finish_span(verification_span, ProfileSpanStatus.TIMED_OUT)
                 verification_timeout = expired.seconds
-                timeout_detail = _watchdog_detail(expired, "verification watchdog timeout")
+                timeout_detail = watchdog_detail(expired, "verification watchdog timeout")
                 reason = (
                     f"WATCHDOG_VERIFICATION_TIMEOUT: verification gate "
                     f"{self.definition.verification_gate_id!r} exceeded {timeout_detail}; the "
@@ -1304,18 +986,7 @@ class BaseAgent:
                     gate_id=gate_id,
                     output_digest=output_digest,
                 )
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration,
-                    reason,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=failure,
-                )
+                return self._end(run, AgentRunStatus.FAILED, reason, failure)
             except AgentSdkError as error:
                 self.profiler.finish_span(verification_span, ProfileSpanStatus.FAILED)
                 emit(
@@ -1327,17 +998,8 @@ class BaseAgent:
                     gate_id=gate_id,
                     output_digest=output_digest,
                 )
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration,
-                    error.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=AgentFailure.from_sdk_error(error),
+                return self._end(
+                    run, AgentRunStatus.FAILED, error.message, AgentFailure.from_sdk_error(error)
                 )
             except Exception as error:
                 self.profiler.finish_span(verification_span, ProfileSpanStatus.FAILED)
@@ -1356,18 +1018,7 @@ class BaseAgent:
                     gate_id=gate_id,
                     output_digest=output_digest,
                 )
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration,
-                    failure.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=failure,
-                )
+                return self._end(run, AgentRunStatus.FAILED, failure.message, failure)
             if decision is None:
                 self.profiler.finish_span(verification_span, ProfileSpanStatus.FAILED)
                 failure = AgentFailure(
@@ -1377,18 +1028,7 @@ class BaseAgent:
                     "registered with this agent's verification_gates registry.",
                     details={"verification_gate_id": self.definition.verification_gate_id},
                 )
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
-                    iteration,
-                    failure.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=failure,
-                )
+                return self._end(run, AgentRunStatus.FAILED, failure.message, failure)
             self.profiler.finish_span(
                 verification_span,
                 ProfileSpanStatus.COMPLETED if decision.passed else ProfileSpanStatus.FAILED,
@@ -1408,31 +1048,30 @@ class BaseAgent:
                 output_digest=output_digest,
                 **_verifier_details(decision, rejection),
             )
-            if rejection is not None:
-                return self._terminate(
-                    AgentRunStatus.FAILED,
-                    task,
+            if (
+                rejection is not None
+                and decision.status is not VerificationStatus.UNKNOWN
+                and self._corrections < self.watchdog_policy.verification_corrections
+                and iteration < self.definition.termination_policy.max_iterations
+            ):
+                self._corrections += 1
+                emit(
+                    "output-rejected",
                     iteration,
-                    rejection.message,
-                    prompt,
-                    episodes,
-                    events,
-                    emit,
-                    projection_history,
-                    failure=rejection,
+                    reason=rejection.message,
+                    failure_code=rejection.code,
                 )
-        return self._terminate(
-            AgentRunStatus.COMPLETED,
-            task,
-            iteration,
-            None,
-            prompt,
-            episodes,
-            events,
-            emit,
-            projection_history,
-            output=output,
-        )
+                return ModelObservation(
+                    kind="agent-error",
+                    iteration=iteration,
+                    message=(
+                        f"Your answer was checked and rejected ({rejection.code}): "
+                        f"{rejection.message} Correct it and answer again."
+                    ),
+                )
+            if rejection is not None:
+                return self._end(run, AgentRunStatus.FAILED, rejection.message, rejection)
+        return self._end(run, AgentRunStatus.COMPLETED, None, output=output)
 
     async def _execute_tool_batch(
         self,
@@ -1567,7 +1206,9 @@ class BaseAgent:
                         episodes,
                         events,
                         emit,
-                        failure=_naming_call(item.result.failure, item.call),
+                        failure=_naming_call(
+                            item.terminal_failure or item.result.failure, item.call
+                        ),
                     )
 
             if blocked_reason is not None:
@@ -1848,10 +1489,6 @@ class BaseAgent:
                     self.watchdog_policy.tool_call_timeout_seconds,
                     deadline,
                 )
-            for hook in self.post_tool_hooks:
-                await self._await_with_watchdog(
-                    hook(context, result), self.watchdog_policy.tool_call_timeout_seconds, deadline
-                )
         except RunCancelled:
             result = ToolExecutionResult(
                 status="failed",
@@ -1864,10 +1501,10 @@ class BaseAgent:
                 terminal_status=AgentRunStatus.CANCELLED,
             )
         except WatchdogExpired as expired:
-            timeout_detail = _watchdog_detail(expired, "tool-call watchdog timeout")
+            timeout_detail = watchdog_detail(expired, "tool-call watchdog timeout")
             failure = AgentFailure(
                 code="WATCHDOG_TOOL_TIMEOUT",
-                message=f'Tool "{call.name}" (pre-tool hook, execution, or post-tool hook) '
+                message=f'Tool "{call.name}" (pre-tool hook, authorization, or execution) '
                 f"exceeded {timeout_detail}." + _still_running_note(expired),
                 details={
                     "tool": call.name,
@@ -1876,12 +1513,24 @@ class BaseAgent:
                 },
             )
             result = ToolExecutionResult(status="failed", error=failure.message, failure=failure)
-            return self._record_unexecuted_result(
+            outcome = self._record_unexecuted_result(
                 call,
                 result,
                 iteration,
-                terminal_status=AgentRunStatus.FAILED,
+                terminal_status=(
+                    AgentRunStatus.FAILED if expired.source == "run-deadline" else None
+                ),
             )
+            self._audit_result(task, effective_call, outcome)
+            emit(
+                "tool-completed",
+                iteration,
+                tool=call.name,
+                tool_call_id=call.id,
+                status=result.status,
+                failure_code=failure.code,
+            )
+            return outcome
         except AgentSdkError as error:
             result = ToolExecutionResult(
                 status="failed",
@@ -1931,6 +1580,18 @@ class BaseAgent:
                 iteration,
                 terminal_status=AgentRunStatus.FAILED,
             )
+        self._audit_result(task, effective_call, outcome)
+        emit(
+            "tool-completed", iteration, tool=call.name, tool_call_id=call.id, status=result.status
+        )
+        ending = await self._run_post_tool_hooks(context, result, iteration, emit, deadline)
+        return outcome if ending is None else replace(outcome, **ending)
+
+    def _audit_result(
+        self, task: ScopedAgentTask, call: ToolCall, outcome: ToolCallOutcome
+    ) -> None:
+        result = outcome.result
+        iteration = outcome.observation.iteration
         if self.audit_logs is not None and self._active_audit_run_id is not None:
             self.audit_logs.append(
                 self._active_audit_run_id,
@@ -1939,7 +1600,7 @@ class BaseAgent:
                     {
                         "tool": call.name,
                         "tool_call_id": call.id,
-                        "arguments": effective_call.arguments,
+                        "arguments": call.arguments,
                         "result": result.model_dump(mode="json"),
                         "result_handle_id": outcome.observation.result.handle.handle_id
                         if outcome.observation.result is not None
@@ -1952,10 +1613,63 @@ class BaseAgent:
                 task_id=task.id,
                 iteration=iteration,
             )
-        emit(
-            "tool-completed", iteration, tool=call.name, tool_call_id=call.id, status=result.status
-        )
-        return outcome
+
+    async def _run_post_tool_hooks(
+        self,
+        context: ToolInvocationContext,
+        result: ToolExecutionResult,
+        iteration: int,
+        emit: Callable[..., None],
+        deadline: float | None,
+    ) -> dict[str, Any] | None:
+        """Run the hooks after a call. The call has happened, so its result stands whatever a hook
+        does: a hook that breaks or takes too long is recorded and the run goes on, and one that
+        raises an ``AgentSdkError`` ends the run with that error."""
+
+        call = context.call
+        for hook in self.post_tool_hooks:
+            try:
+                await self._await_with_watchdog(
+                    hook(context, result), self.watchdog_policy.tool_call_timeout_seconds, deadline
+                )
+                continue
+            except RunCancelled:
+                return {
+                    "terminal_status": AgentRunStatus.CANCELLED,
+                    "terminal_reason": "Execution was cancelled while a post-tool hook of "
+                    f'"{call.name}" was running.',
+                }
+            except Exception as error:
+                failure = (
+                    AgentFailure.from_sdk_error(error)
+                    if isinstance(error, AgentSdkError)
+                    else AgentFailure(
+                        code="POST_TOOL_HOOK_FAILED",
+                        message=f'A post-tool hook of "{call.name}" raised '
+                        f"{type(error).__name__}: {error}",
+                        details={"tool": call.name, "error_type": type(error).__name__},
+                    )
+                )
+                ends = isinstance(error, AgentSdkError) or (
+                    isinstance(error, WatchdogExpired) and error.source == "run-deadline"
+                )
+            emit(
+                "post-tool-hook-failed",
+                iteration,
+                tool=call.name,
+                tool_call_id=call.id,
+                result_status=result.status,
+                failure_code=failure.code,
+                message=failure.message[:_OUTCOME_ERROR_CHARS],
+            )
+            if ends:
+                return {
+                    "terminal_status": AgentRunStatus.FAILED,
+                    "terminal_reason": f'Tool "{call.name}" {result.status}, and then its '
+                    f"post-tool hook ended the run: {failure.message}",
+                    "terminal_failure": failure,
+                }
+        return None
 
     async def _project_context(
         self,
@@ -2188,12 +1902,15 @@ class BaseAgent:
         except TimeoutError as error:
             if scope.expired():
                 raise WatchdogExpired(
-                    source, operation_timeout_seconds, abandoned_calls()
+                    source, operation_timeout_seconds, self._still_running()
                 ) from error
             raise
         if scope.expired():
-            raise WatchdogExpired(source, operation_timeout_seconds, abandoned_calls())
+            raise WatchdogExpired(source, operation_timeout_seconds, self._still_running())
         return result
+
+    def _still_running(self) -> list[str]:
+        return [item.label for item in abandoned_calls(self.definition.identity)]
 
     def _model_cancellation_outcome(self, task_id: str) -> ModelCancellationOutcome:
         model = self.model
@@ -2263,6 +1980,18 @@ class BaseAgent:
             return None
 
         return guarded
+
+    def _record_failed_usage(
+        self, telemetry_context: TelemetryContext, error: Exception, iteration: int
+    ) -> None:
+        """Record what a call that ended in an error was billed for: the provider answered, so the
+        tokens are spent although the answer could not be used."""
+
+        usage = getattr(error, "usage", None)
+        if isinstance(usage, ProviderUsage):
+            self._provider_usage_reported = True
+            self._record_provider_usage(telemetry_context, usage, iteration)
+            self._record_cost(telemetry_context, usage, iteration)
 
     def _record_provider_usage(
         self,
@@ -2751,6 +2480,25 @@ async def _interruptible(operation: Awaitable[Any], cancellation: CancellationTo
     raise RunCancelled
 
 
+def _semantic_details(semantic: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "policy_hash": semantic.get("policy_hash"),
+        "summarizer_id": semantic.get("summarizer_id"),
+        "committed_summary_ids": semantic.get("committed_summary_ids", []),
+        "consolidated_summary_ids": semantic.get("consolidated_summary_ids", []),
+        "released_without_summary": semantic.get("released_without_summary", []),
+        "evicted_episode_ids": semantic.get("evicted_episode_ids", []),
+        "pending_episode_count": len(semantic.get("pending_episode_ids", [])),
+        "groups": [
+            {
+                name: outcome.get(name)
+                for name in ("group_id", "level", "status", "input_hash", "reason")
+            }
+            for outcome in semantic["outcomes"]
+        ],
+    }
+
+
 def _verification_rejection(
     decision: VerificationDecision, gate_id: str | None, output_digest: str
 ) -> AgentFailure:
@@ -2819,15 +2567,9 @@ def _still_running_note(expired: WatchdogExpired) -> str:
         return ""
     return (
         f" The tool function(s) {', '.join(expired.still_running)} cannot be stopped and are "
-        "still running in the background, so their effects may still happen; no other tool "
-        "starts until they finish."
+        "still running in the background, so their effects may still happen; until they finish "
+        "they cannot be called again and no other function that changes anything starts."
     )
-
-
-def _watchdog_detail(expired: WatchdogExpired, label: str) -> str:
-    if expired.source == "run-deadline":
-        return "the run's configured deadline"
-    return f"its {expired.seconds}s {label}"
 
 
 def _span_attribute_text(value: str) -> str:

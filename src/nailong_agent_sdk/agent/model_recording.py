@@ -30,7 +30,12 @@ from pydantic_core import to_jsonable_python
 
 from ..foundations.atomic_io import exclusive_file_lock, replace_atomic, unique_temporary_path
 from ..foundations.contracts import AgentTurn, StrictModel
-from ..foundations.errors import TransientProviderError
+from ..foundations.errors import (
+    KNOWN_KEY_PATTERNS,
+    AgentSdkError,
+    TransientProviderError,
+    mask_known_keys,
+)
 from ..foundations.hashing import canonical_hash, canonical_json
 from .model import (
     AgentModel,
@@ -178,6 +183,25 @@ DEFAULT_STABILITY = StabilityRules()
 NO_REDACTION = RedactionRules()
 
 
+def redaction_digest(rules: RedactionRules, *, known_keys: bool = False) -> str | None:
+    """What an envelope names the redaction of its turn by: None when nothing was taken out by
+    rule and no known credential was found in the turn's text."""
+
+    if known_keys:
+        return canonical_hash(
+            {"rules": rules.model_dump(mode="json"), "known_keys": list(KNOWN_KEY_PATTERNS)}
+        )
+    return rules.digest if rules.patterns else None
+
+
+def redacted_like(envelope: ModelTurnEnvelope, rules: RedactionRules, body: Any) -> Any:
+    """``body`` redacted the way the turn of ``envelope`` was when it was recorded."""
+
+    body = rules.apply(body)
+    masked = envelope.redaction_sha256 == redaction_digest(rules, known_keys=True)
+    return mask_known_keys(body) if masked else body
+
+
 class ModelTurnEnvelope(StrictModel):
     """What the ledger keeps of one model turn; the bodies are in the store, named by digest."""
 
@@ -237,6 +261,7 @@ class ModelCallFailure(StrictModel):
     retry_after_seconds: float | None = Field(default=None, ge=0)
     details: dict[str, Any] | None = None
     elapsed_seconds: float = Field(ge=0)
+    usage: dict[str, Any] | None = None
 
 
 class ReasoningPruned(StrictModel):
@@ -538,6 +563,7 @@ class RecordingModel:
         self._emit = emit
         self._stability = stability
         self._redaction = redaction
+        self._masked = False
         self._previous: str | None = None
         self.envelopes: list[ModelTurnEnvelope] = []
         self.overhead_seconds: list[float] = []
@@ -582,11 +608,13 @@ class RecordingModel:
             else str(error) or type(error).__name__
         )
         details = getattr(error, "details", None)
-        redacted = self._redaction.apply(
-            {
-                "message": message[:MAX_FAILURE_MESSAGE_CHARS],
-                "details": to_jsonable_python(details, fallback=str) if details else None,
-            }
+        redacted = mask_known_keys(
+            self._redaction.apply(
+                {
+                    "message": message[:MAX_FAILURE_MESSAGE_CHARS],
+                    "details": to_jsonable_python(details, fallback=str) if details else None,
+                }
+            )
         )
         retry_after = getattr(error, "retry_after_seconds", None)
         wire = (
@@ -612,6 +640,11 @@ class RecordingModel:
                 retry_after_seconds=retry_after if isinstance(retry_after, int | float) else None,
                 details=redacted["details"],
                 elapsed_seconds=elapsed,
+                usage=(
+                    to_jsonable_python(error.usage)
+                    if isinstance(error, AgentSdkError) and error.usage is not None
+                    else None
+                ),
             )
             self._emit_failure(record.model_dump(mode="json"))
         except Exception as recording_error:
@@ -622,9 +655,16 @@ class RecordingModel:
 
     def _begin(self, context: ModelContext) -> tuple[dict[str, Any], str, str, float]:
         started = time.perf_counter()
-        body = self._redaction.apply(request_body(context))
+        body, self._masked = self._cleaned(request_body(context))
         logical, manifest = self._store.put_request(body)
         return body, logical, manifest, time.perf_counter() - started
+
+    def _cleaned(self, body: Any) -> tuple[Any, bool]:
+        """A body as it is stored, and whether a known credential was masked in it."""
+
+        redacted = self._redaction.apply(body)
+        masked = mask_known_keys(redacted)
+        return masked, bool(masked != redacted)
 
     def _finish(
         self,
@@ -637,13 +677,14 @@ class RecordingModel:
         body, logical, manifest, spent = pending
         binding = context.model_binding
         usage = response.usage if isinstance(response, ModelTurnResponse) else None
-        reasoning = (
-            self._redaction.apply(reasoning_body(response.reasoning))
+        reasoning, masked = (
+            self._cleaned(reasoning_body(response.reasoning))
             if self._record_reasoning
             and isinstance(response, ModelTurnResponse)
             and response.reasoning is not None
-            else None
+            else (None, False)
         )
+        answer, answer_masked = self._cleaned(response_body(response))
         wire = (
             self._inner.wire_request_sha256(context.task.id)
             if isinstance(self._inner, WireRequestSource)
@@ -656,8 +697,10 @@ class RecordingModel:
             request_manifest_sha256=manifest,
             request_stable_sha256=self._stability.stable_digest(body),
             stability_rules_sha256=self._stability.digest,
-            redaction_sha256=self._redaction.digest if self._redaction.patterns else None,
-            response_sha256=self._store.put(self._redaction.apply(response_body(response))),
+            redaction_sha256=redaction_digest(
+                self._redaction, known_keys=self._masked or masked or answer_masked
+            ),
+            response_sha256=self._store.put(answer),
             reasoning_sha256=None
             if reasoning is None
             else self._store.put(reasoning, compress=True),

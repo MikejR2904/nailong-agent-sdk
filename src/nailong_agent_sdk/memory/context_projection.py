@@ -33,6 +33,7 @@ from ..foundations.contracts import (
     ToolExecutionResult,
     ToolResultHandle,
 )
+from ..foundations.errors import mask_known_keys
 from ..foundations.hashing import canonical_hash, canonical_json, estimate_tokens, sha256_hex
 from ..foundations.identifiers import file_safe_name
 from ..foundations.run_fence import RunFence
@@ -50,6 +51,8 @@ from .episode_store import InMemoryEpisodeStore
 _HANDLE_ID = re.compile(r"result-[0-9]{1,12}")
 _RUN_INDEX_DIRECTORY = ".runs"
 _HIGH_WATER_FILE = ".high-water"
+_HASH_CHARS = 64
+_PREVIEW_KIND = "truncated-json-preview"
 
 
 class JournalHandleFootprint(StrictModel):
@@ -129,11 +132,17 @@ class InMemoryToolResultJournal:
         return handle
 
 
+class ToolResultChanged(ValueError):
+    """A journaled tool result whose content is no longer what was noted when it was written."""
+
+
 class FileToolResultJournal(InMemoryToolResultJournal):
     """Atomic file-backed journal suitable for a persisted run root.
 
     It stores complete structured tool results below `.agent-tool-results/` while
-    returning only opaque metadata to the model-facing projection.
+    returning only opaque metadata to the model-facing projection. Text in the format of a known
+    credential is masked before it is written, and a result read back is checked against the hash
+    noted for it when it was recorded.
     """
 
     def __init__(self, run_root: Path, *, read_only: bool = False) -> None:
@@ -141,6 +150,8 @@ class FileToolResultJournal(InMemoryToolResultJournal):
         self._root = run_root.resolve() / ".agent-tool-results"
         self._fence = RunFence(run_root)
         self._read_only = read_only
+        self._hashes: dict[str, str] = {}
+        self._hash_files: dict[Path, int] = {}
         if not read_only:
             self._root.mkdir(parents=True, exist_ok=True)
         self._next_id = _next_handle_number(self._root)
@@ -158,7 +169,9 @@ class FileToolResultJournal(InMemoryToolResultJournal):
 
     def record(self, call: ToolCall, result: ToolExecutionResult) -> ToolResultHandle:
         self._require_writable("record")
-        payload = {"call": call.model_dump(mode="json"), "result": result.model_dump(mode="json")}
+        payload = mask_known_keys(
+            {"call": call.model_dump(mode="json"), "result": result.model_dump(mode="json")}
+        )
         encoded = canonical_json(payload)
         while True:
             handle_id = f"result-{self._next_id}"
@@ -188,6 +201,7 @@ class FileToolResultJournal(InMemoryToolResultJournal):
         with self._run_lock(run_id):
             self._fence.raise_if_fenced(run_id, "record a tool result")
             handle = self.record(call, result)
+            self._note_hash(run_id, handle)
             self._index_handle(run_id, handle.handle_id)
         return handle
 
@@ -261,6 +275,7 @@ class FileToolResultJournal(InMemoryToolResultJournal):
         for item in footprint.handles:
             (self._root / f"{item.handle_id}.json").unlink(missing_ok=True)
         self._index_path(run_id).unlink(missing_ok=True)
+        self._hash_path(run_id).unlink(missing_ok=True)
         try:
             self._run_lock_path(run_id).unlink(missing_ok=True)
         except OSError:
@@ -272,6 +287,31 @@ class FileToolResultJournal(InMemoryToolResultJournal):
         index.parent.mkdir(parents=True, exist_ok=True)
         with index.open("a", encoding="utf-8") as stream:
             stream.write(f"{handle_id}\n")
+
+    def _note_hash(self, run_id: str, handle: ToolResultHandle) -> None:
+        path = self._hash_path(run_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(f"{handle.handle_id} {handle.content_hash}\n")
+
+    def _noted_hash(self, handle_id: str) -> str | None:
+        """The hash noted when a result was recorded, or None for one recorded before hashes
+        were noted."""
+
+        if handle_id not in self._hashes:
+            for path in (self._root / _RUN_INDEX_DIRECTORY).glob("*.hashes"):
+                size = path.stat().st_size
+                if self._hash_files.get(path) == size:
+                    continue
+                self._hash_files[path] = size
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    name, _, digest = line.partition(" ")
+                    if len(digest) == _HASH_CHARS:
+                        self._hashes[name] = digest
+        return self._hashes.get(handle_id)
+
+    def _hash_path(self, run_id: str) -> Path:
+        return self._root / _RUN_INDEX_DIRECTORY / f"{file_safe_name(run_id)}.hashes"
 
     def _index_path(self, run_id: str) -> Path:
         return self._root / _RUN_INDEX_DIRECTORY / f"{file_safe_name(run_id)}.handles"
@@ -301,6 +341,13 @@ class FileToolResultJournal(InMemoryToolResultJournal):
             raise ValueError(
                 f'Tool result handle "{handle_id}" is corrupt: {type(error).__name__}: {error}'
             ) from error
+        noted = self._noted_hash(handle_id)
+        found = canonical_hash(payload)
+        if noted is not None and noted != found:
+            raise ToolResultChanged(
+                f'Tool result handle "{handle_id}" was changed after it was recorded: its content '
+                f"hash is {found[:12]} and {noted[:12]} was noted when it was written."
+            )
         self._records[handle_id] = payload
         return payload
 
@@ -420,6 +467,9 @@ class ContextProjector:
             )
             stub_tokens = sum(estimate_tokens(stub.model_dump(mode="json")) for stub in stubs)
         base_tokens += stub_tokens
+        eligible_observations, shortened = _shorten_newest(
+            eligible_observations, self._policy.context_token_budget - base_tokens
+        )
         selected: list[ModelObservation] = []
         omitted = withheld + len(observations) - len(eligible_observations)
         if self._policy.observation_block > 0:
@@ -449,6 +499,7 @@ class ContextProjector:
                 episode_token_budget=self._policy.episode_token_budget,
                 compacted_episode_ids=compaction.compacted_episode_ids,
                 omitted_observation_count=omitted,
+                shortened_observation_count=shortened,
                 omitted_compacted_count=omitted_stubs,
                 semantic_summary_ids=[item.summary_id for item in selected_summaries],
                 omitted_summary_count=omitted_summaries,
@@ -495,7 +546,7 @@ def _block_aligned_suffix(
     A window that slides by one observation per turn changes the first observation of the context
     every turn, so a provider prefix cache can reuse nothing past it. Starting the window on a block
     boundary moves its front only once per ``block`` turns, at the price of dropping up to
-    ``block - 1`` extra old observations.
+    ``block - 1`` extra old observations. It never drops one of the latest step that fits.
     """
 
     costs = [estimate_tokens(observation) for observation in observations]
@@ -504,9 +555,89 @@ def _block_aligned_suffix(
     while start > 0 and used + costs[start - 1] <= allowance:
         start -= 1
         used += costs[start]
-    aligned = min(len(observations), -(-start // block) * block)
+    newest = max(start, _start_of_latest_step(observations))
+    aligned = min(newest, -(-start // block) * block)
     kept = list(observations[aligned:])
     return kept, base_tokens + sum(costs[aligned:])
+
+
+def _start_of_latest_step(observations: Sequence[ModelObservation]) -> int:
+    start = len(observations)
+    while start > 0 and observations[start - 1].iteration == observations[-1].iteration:
+        start -= 1
+    return start
+
+
+def _shorten_newest(
+    observations: list[ModelObservation], room: int
+) -> tuple[list[ModelObservation], int]:
+    """Shorten what the latest step returned until it fits in ``room`` tokens, and count how many
+    were shortened. The agent has just asked for these, so they come before anything older. The
+    room is shared evenly, and what a short one does not need goes to the longer ones."""
+
+    start = _start_of_latest_step(observations)
+    newest = observations[start:]
+    costs = [estimate_tokens(observation) for observation in newest]
+    if room <= 0 or sum(costs) <= room:
+        return observations, 0
+    count = 0
+    left = room
+    for done, index in enumerate(sorted(range(len(newest)), key=costs.__getitem__)):
+        share = left // (len(newest) - done)
+        if costs[index] > share:
+            newest[index] = _shortened(newest[index], share)
+            count += 1
+        left -= min(share, estimate_tokens(newest[index]))
+    return [*observations[:start], *newest], count
+
+
+def _shortened(observation: ModelObservation, tokens: int) -> ModelObservation:
+    """The observation with its texts cut in the middle to about ``tokens`` tokens."""
+
+    limit = len(canonical_json(observation))
+    while limit > 0:
+        limit = limit * 3 // 4
+        result = observation.result
+        cut = observation.model_copy(
+            update={
+                "message": _middle_cut(observation.message, limit),
+                "result": None
+                if result is None
+                else result.model_copy(
+                    update={
+                        "handle": result.handle.model_copy(update={"truncated": True}),
+                        "preview": _cut_preview(result.preview, limit),
+                        "error": None if result.error is None else _middle_cut(result.error, limit),
+                    }
+                ),
+            }
+        )
+        if estimate_tokens(cut) <= tokens:
+            break
+    return cut
+
+
+def _cut_preview(preview: Any, limit: int) -> Any:
+    if isinstance(preview, dict) and preview.get("kind") == _PREVIEW_KIND:
+        room = max(limit, 2)
+        kept, end = preview["preview"], preview["preview_end"]
+        head, tail = kept[: room - room // 3], end[len(end) - min(len(end), room // 3) :]
+        lost = len(kept) - len(head) + len(end) - len(tail)
+        return {
+            **preview,
+            "preview": head,
+            "preview_end": tail,
+            "omitted_characters": preview["omitted_characters"] + lost,
+        }
+    return _bounded_preview(preview, max(limit, 2))[0]
+
+
+def _middle_cut(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    tail = limit // 3
+    head = limit - tail
+    return f"{text[:head]}… [{len(text) - limit} characters left out] …{text[len(text) - tail :]}"
 
 
 def _without_withdrawn(
@@ -616,9 +747,12 @@ def _bounded_preview(value: Any, max_chars: int) -> tuple[Any | None, bool]:
     encoded = canonical_json(value)
     if len(encoded) <= max_chars:
         return value, False
+    tail = max_chars // 3
     return {
-        "kind": "truncated-json-preview",
-        "preview": encoded[:max_chars],
+        "kind": _PREVIEW_KIND,
+        "preview": encoded[: max_chars - tail],
+        "omitted_characters": len(encoded) - max_chars,
+        "preview_end": encoded[len(encoded) - tail :],
         "full_result_available_via_handle": True,
     }, True
 

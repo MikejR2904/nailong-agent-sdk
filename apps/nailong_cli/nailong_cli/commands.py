@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 from pathlib import Path
 
 from nailong_agent_sdk.foundations.errors import AgentSdkError
@@ -258,7 +257,7 @@ def _model(state: ReplState, arguments: list[str]) -> bool:
     if not arguments:
         state.console.line(f"  {state.config.model} ({state.config.provider})")
         return True
-    state.config = dataclasses.replace(state.config, model=arguments[0])
+    state.config = state.config.with_model(arguments[0])
     state.parts.config = state.config
     switch_agent(state, setup=state.model_factory(state.config, state.environ))
     state.console.line(f"  model is now {arguments[0]}")

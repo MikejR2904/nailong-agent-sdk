@@ -21,7 +21,6 @@ import re
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from fnmatch import fnmatchcase
 from typing import Any, Protocol
 
 from pydantic import Field, field_validator, model_validator
@@ -38,6 +37,7 @@ from ..observability.telemetry_models import (
 )
 from ..observability.telemetry_store import TelemetryStore
 from .approvals import ApprovalRegistry, ApprovalRequest, ApproverKeyCheck
+from .path_patterns import path_matches
 
 PLAN_SCHEMA_VERSION = "agent-sdk-approval-plan-v1"
 PLAN_APPROVED_EVENT = "approval.plan-approved"
@@ -53,9 +53,9 @@ class PlanStep(StrictModel):
     """One kind of call the plan allows: a tool, where it may act, with which arguments, how often.
 
     A step with no ``targets`` matches only a call that names no target path. ``targets`` are
-    patterns (``*`` and ``?``, matched against the path with separators as ``/``); a call matches
-    only when every path it names matches one of them, and a path that climbs out of the workspace
-    never does.
+    patterns matched against the path with separators as ``/``: ``*`` and ``?`` stay inside one
+    folder, and ``**`` covers any depth. A call matches only when every path it names matches one
+    of them, and a path that climbs out of the workspace never does.
     """
 
     id: str = Field(pattern=ID_PATTERN)
@@ -422,7 +422,7 @@ def _covers(patterns: Sequence[str], paths: Sequence[str], paths_known: bool) ->
         normal = _normal(path)
         if normal is None:
             return False
-        if not any(fnmatchcase(normal, _normal(pattern) or pattern) for pattern in patterns):
+        if not any(path_matches(normal, _normal(pattern) or pattern) for pattern in patterns):
             return False
     return True
 

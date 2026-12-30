@@ -42,6 +42,8 @@ from .model_recording import (
     StabilityRules,
     context_from_body,
     reasoning_from_body,
+    redacted_like,
+    redaction_digest,
     request_body,
     response_from_body,
 )
@@ -215,7 +217,7 @@ class ServedModel:
                 {"recorded": len(self._recorded), "asked": self.served + 1},
             )
         turn = self._recorded[self.served]
-        body = self._redaction.apply(request_body(context))
+        body = redacted_like(turn.envelope, self._redaction, request_body(context))
         found = self._stability.stable_digest(body)
         if found != turn.envelope.request_stable_sha256:
             where = differing_paths(
@@ -254,8 +256,8 @@ def _require_rules(
             f"{envelope.stability_rules_sha256[:12]} but these are {stability.digest[:12]}; "
             "serve it with the rules it was recorded under."
         )
-    expected = redaction.digest if redaction.patterns else None
-    if envelope.redaction_sha256 != expected:
+    expected = redaction_digest(redaction)
+    if envelope.redaction_sha256 not in {expected, redaction_digest(redaction, known_keys=True)}:
         raise ValueError(
             f"Turn {envelope.turn} was recorded with redaction "
             f"{(envelope.redaction_sha256 or 'none')[:12]} but redaction here is "
@@ -287,7 +289,10 @@ def served_calls_before(
     wanted = [call for item in recorded[: cut - 1] for call in _calls_of(item.response)]
     entries: list[ServedCall] = []
     for handle in journal.handles_of(run_id)[: len(wanted)]:
-        record = journal.read(handle)
+        try:
+            record = journal.read(handle)
+        except (OSError, ValueError) as error:
+            return None, str(error)
         call, result = record.get("call"), record.get("result")
         if not isinstance(call, dict) or not isinstance(result, dict):
             return None, f'journal entry "{handle}" is not a call with a result.'

@@ -66,6 +66,24 @@ def test_exit_codes_and_clean_output_come_back_per_command(tmp_path):
     assert failed["exit_code"] == 3
 
 
+def test_a_long_output_keeps_its_start_and_its_end(tmp_path):
+    (tmp_path / "build.py").write_text(
+        "for i in range(9000): print('info line', i)\nprint('FATAL: the real error')\n", "utf-8"
+    )
+
+    async def scenario():
+        shells = sessions(tmp_path)
+        try:
+            await shells.open("work", None)
+            return await shells.run("work", f"{PY} build.py", 60)
+        finally:
+            await shells.close()
+
+    done = asyncio.run(scenario())
+    assert done["output"].startswith("info line 0") and done["output_truncated_bytes"] > 0
+    assert "FATAL: the real error" in done["output"] and "bytes left out here" in done["output"]
+
+
 def test_a_command_that_outlasts_its_limit_closes_the_shell_and_says_what_was_lost(tmp_path):
     async def scenario():
         shells = sessions(tmp_path)

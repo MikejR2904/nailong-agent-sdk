@@ -6,7 +6,9 @@ import dataclasses
 import json
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 
+from . import credentials
 from .network import host_of, is_private_host
 from .state import ReplState
 
@@ -31,7 +33,17 @@ def models_request(provider: str, base_url: str | None, key: str | None):
     return url, headers
 
 
+def key_for(variable: str, environ: Mapping[str, str]) -> str | None:
+    return (environ.get(variable) or credentials.lookup(variable)) if variable else None
+
+
 def fetch_models(url: str, headers: dict[str, str]) -> list[str]:
+    return sorted(fetch_offers(url, headers))
+
+
+def fetch_offers(url: str, headers: dict[str, str]) -> dict[str, dict[str, float] | None]:
+    """The models a service lists, each with its price for ``[prices.MODEL]`` where it says one."""
+
     request = urllib.request.Request(url, headers=headers, method="GET")
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
@@ -49,15 +61,38 @@ def fetch_models(url: str, headers: dict[str, str]) -> list[str]:
     items = body.get("data") if isinstance(body, dict) else body
     if not isinstance(items, list):
         raise ValueError(f'{url} sent no "data" list of models.')
-    names = [item.get("id") if isinstance(item, dict) else item for item in items]
-    return sorted({name for name in names if isinstance(name, str) and name})
+    found: dict[str, dict[str, float] | None] = {}
+    for item in items:
+        name = item.get("id") if isinstance(item, dict) else item
+        if isinstance(name, str) and name:
+            found[name] = _price(item.get("pricing")) if isinstance(item, dict) else None
+    return found
+
+
+def _price(pricing: object) -> dict[str, float] | None:
+    """OpenRouter gives the price of one token as text."""
+
+    if not isinstance(pricing, dict):
+        return None
+    try:
+        asked, answered = float(pricing["prompt"]), float(pricing["completion"])
+        cached = float(pricing.get("input_cache_read") or asked)
+    except (KeyError, TypeError, ValueError):
+        return None
+    if min(asked, answered, cached) < 0:
+        return None
+    return {
+        "input_per_million": round(asked * 1e6, 6),
+        "cached_input_per_million": round(cached * 1e6, 6),
+        "output_per_million": round(answered * 1e6, 6),
+    }
 
 
 def _models(state: ReplState, arguments: list[str]) -> bool:
     from .turns import switch_agent
 
     config, console = state.config, state.console
-    key = state.environ.get(config.api_key_env) if config.api_key_env else None
+    key = key_for(config.api_key_env, state.environ)
     url, headers = models_request(config.provider, config.base_url, key)
     if config.offline and not is_private_host(host_of(url)):
         raise ValueError(

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from ..foundations.atomic_io import replace_atomic, unique_temporary_path
+from ..foundations.text import same_line_ends
 from ..tools.artifacts import ArtifactStore
 from ..tools.policy import SideEffectClass, sensitive_pattern_for
 from ..tools.sandbox import DockerSandbox, SandboxBackend
@@ -141,7 +142,8 @@ def _write_tools(
         if not old_text:
             raise ValueError("old_text must not be empty.")
         text = target.read_bytes().decode("utf-8")
-        found = text.count(old_text)
+        wanted, replacement = same_line_ends(text, old_text, new_text)
+        found = text.count(wanted)
         if found == 0:
             raise ValueError(f'old_text does not occur in "{path}".')
         if found > 1 and not replace_all:
@@ -150,7 +152,9 @@ def _write_tools(
                 "matches once, or set replace_all."
             )
         updated = (
-            text.replace(old_text, new_text) if replace_all else text.replace(old_text, new_text, 1)
+            text.replace(wanted, replacement)
+            if replace_all
+            else text.replace(wanted, replacement, 1)
         )
         data = updated.encode("utf-8")
         if len(data) > max_file_bytes:
@@ -232,7 +236,8 @@ def _command_tool(
         run_command,
         description=(
             "Run one shell command in the project directory and return its exit code and "
-            "combined output. Output and run time are limited."
+            "combined output. Output and run time are limited; of a long output the start and the "
+            "end are kept."
         ),
         needs_approval=needs_approval,
         side_effect=SideEffectClass.PROCESS,

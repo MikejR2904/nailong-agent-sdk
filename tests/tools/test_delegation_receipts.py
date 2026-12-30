@@ -285,6 +285,19 @@ def test_a_run_acts_within_its_delegation_and_is_stopped_at_the_first_call_outsi
     assert "delegation.chain-accepted" in kinds
 
 
+@pytest.mark.parametrize("most", ["read_only", "mutating"])
+def test_a_delegated_agent_can_read_through_the_real_tools(tmp_path, most):
+    held = scope(capabilities=None, tools=None, paths=None, max_side_effect=most, max_calls=5)
+    services = AgentRuntimeServices.open(tmp_path / "service")
+    bodies = [tool_chat("c1", "glob", {"pattern": "*"}), final_chat()]
+    runner = AgentTaskRunner(
+        services, transport=ScriptedChatTransport(bodies), delegation_keys=RING
+    )
+    reader = definition(tools=[BUILTIN["glob"]], max_iterations=4)
+    allowed = options([root(scope=held)], permissions={"capabilities": ["filesystem.read"]})
+    assert arun(runner.run(reader, task(), allowed)).status.value == "completed"
+
+
 def test_the_budget_of_the_last_receipt_ends_the_runs_calls(tmp_path):
     chain = [root(scope=scope(paths=["out/*"], max_calls=1))]
     bodies = [write("c1", "out/a.txt"), write("c2", "out/b.txt"), final_chat()]

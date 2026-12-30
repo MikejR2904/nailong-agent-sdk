@@ -156,7 +156,7 @@ class DockerSandbox:
             raise
 
         termination_path.extend(await _drain_output(output_task, process))
-        output, total_bytes = bytes(capture.retained), capture.total
+        output, retained, total_bytes = capture.text, capture.retained, capture.total
         return_code = process.returncode
         if exit_kind is ProcessExitKind.SUCCEEDED:
             if return_code == 0:
@@ -184,10 +184,10 @@ class DockerSandbox:
             timed_out=exit_kind is ProcessExitKind.TIMED_OUT,
             cancelled=False,
             resource_limited=exit_kind is ProcessExitKind.RESOURCE_LIMIT,
-            output=output.decode("utf-8", errors="replace"),
+            output=output,
             output_bytes_total=total_bytes,
-            output_bytes_retained=len(output),
-            output_truncated_bytes=max(0, total_bytes - len(output)),
+            output_bytes_retained=retained,
+            output_truncated_bytes=max(0, total_bytes - retained),
             termination_path=termination_path,
             resource_limits_enforced=self._enforced_limit_names(),
             resource_limits_unsupported=[],

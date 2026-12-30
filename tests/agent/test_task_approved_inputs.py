@@ -60,12 +60,15 @@ def test_inputs_that_match_at_start_and_at_acceptance_let_the_run_complete(tmp_p
 
 
 def test_an_agent_that_relaxes_the_constraint_during_the_run_is_stopped_at_acceptance(tmp_path):
-    result, _services = run_once(tmp_path, [RELAX, final_chat()], options())
+    result, _services = run_once(tmp_path, [RELAX, *[final_chat()] * 3], options())
     assert result.status is AgentRunStatus.FAILED
     assert result.failure.code == "VERIFICATION_GATE_REJECTED"
     assert '"top.sdc" (changed)' in result.reason
-    (verdict,) = [e for e in result.events if e.type == "verification-completed"]
-    assert verdict.details["evidence"]["problems"] == [{"path": "top.sdc", "state": "changed"}]
+    verdicts = [e for e in result.events if e.type == "verification-completed"]
+    assert len(verdicts) == 3
+    for verdict in verdicts:
+        problems = verdict.details["evidence"]["problems"]
+        assert problems == [{"path": "top.sdc", "state": "changed"}]
 
 
 def test_inputs_that_already_differ_stop_the_run_before_it_starts_and_name_the_file(tmp_path):

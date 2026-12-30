@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **342 files, 1118 classes and 4,402 functions** (methods and nested closures included).
+covers **347 files, 1131 classes and 4,524 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -612,7 +612,10 @@ the run options. Everything else is a parameter too:
 | [`agent/anthropic_messages/messages.py`](agent.md#agentanthropic_messagesmessagespy---messages-api-adapter-for-the-agent-model-contract) | 515 | Messages API adapter for the agent model contract |
 | [`agent/anthropic_messages/stream.py`](agent.md#agentanthropic_messagesstreampy---fold-messages-api-server-sent-events-into-one-response) | 154 | fold Messages API server-sent events into one response |
 | [`agent/base_agent/__init__.py`](agent.md#agentbase_agent__init__py---public-surface-of-the-baseagent-runtime-package) | 30 | public surface of the BaseAgent runtime package |
-| [`agent/base_agent/agent.py`](agent.md#agentbase_agentagentpy---the-single-task-agent-loop) | 2835 | the single-task agent loop |
+| [`agent/base_agent/agent.py`](agent.md#agentbase_agentagentpy---the-single-task-agent-loop) | 2636 | the single-task agent loop |
+| [`agent/base_agent/context_metrics.py`](agent.md#agentbase_agentcontext_metricspy---the-metrics-about-a-steps-context) | 103 | the metrics about a step's context |
+| [`agent/base_agent/failure_table.py`](agent.md#agentbase_agentfailure_tablepy---what-a-run-does-about-each-kind-of-failure) | 133 | what a run does about each kind of failure |
+| [`agent/base_agent/progress.py`](agent.md#agentbase_agentprogresspy---what-one-run-carries-from-step-to-step) | 62 | what one run carries from step to step |
 | [`agent/base_agent/types.py`](agent.md#agentbase_agenttypespy---small-value-types-used-by-the-baseagent-loop) | 99 | small value types used by the BaseAgent loop |
 | [`agent/continuity.py`](agent.md#agentcontinuitypy---write-a-call-down-before-it-runs-and-a-beat-while-the-run-is-alive) | 146 | write a call down before it runs and a beat while the run is alive |
 | [`agent/cost_model.py`](agent.md#agentcost_modelpy---token-prices-per-call-and-per-run-cost-and-prefix-cache-forecasting) | 261 | token prices, per-call and per-run cost, and prefix-cache forecasting |
@@ -634,9 +637,9 @@ the run options. Everything else is a parameter too:
 | [`agent/model_recording.py`](agent.md#agentmodel_recordingpy---record-each-model-turn-so-a-run-can-be-served-back-from-its-record) | 752 | record each model turn so a run can be served back from its record |
 | [`agent/model_replay.py`](agent.md#agentmodel_replaypy---serve-recorded-model-turns-back-and-measure-how-well-a-model-reproduces-them) | 472 | serve recorded model turns and tool results back and measure how well a model reproduces them |
 | [`agent/openai_compatible/__init__.py`](agent.md#agentopenai_compatible__init__py---public-surface-of-the-openai-compatible-adapters) | 42 | public surface of the OpenAI-compatible adapters |
-| [`agent/openai_compatible/chat.py`](agent.md#agentopenai_compatiblechatpy---chat-completions-adapter-for-the-agent-model-contract) | 1124 | Chat Completions adapter for the agent model contract |
+| [`agent/openai_compatible/chat.py`](agent.md#agentopenai_compatiblechatpy---chat-completions-adapter-for-the-agent-model-contract) | 1142 | Chat Completions adapter for the agent model contract |
 | [`agent/openai_compatible/embeddings.py`](agent.md#agentopenai_compatibleembeddingspy---synchronous-embedding-provider-for-retrieval-indexes) | 68 | synchronous embedding provider for retrieval indexes |
-| [`agent/openai_compatible/transport.py`](agent.md#agentopenai_compatibletransportpy---json-http-transports-and-endpoint-configuration) | 541 | JSON HTTP transports and endpoint configuration |
+| [`agent/openai_compatible/transport.py`](agent.md#agentopenai_compatibletransportpy---json-http-transports-and-endpoint-configuration) | 550 | JSON HTTP transports and endpoint configuration |
 | [`agent/openai_compatible/vision.py`](agent.md#agentopenai_compatiblevisionpy---image-proposals-through-a-verified-byte-loader) | 163 | image proposals through a verified byte loader |
 | [`agent/orchestrator/__init__.py`](agent.md#agentorchestrator__init__py---public-surface-of-the-orchestrator-package) | 31 | public surface of the orchestrator package |
 | [`agent/orchestrator/models.py`](agent.md#agentorchestratormodelspy---user-owned-orchestration-policy-request-and-record-contracts) | 319 | user-owned orchestration policy, request and record contracts |
@@ -653,11 +656,11 @@ the run options. Everything else is a parameter too:
 | [`agent/run_recording.py`](agent.md#agentrun_recordingpy---what-an-agent-run-records-wherever-the-agent-was-built) | 101 | what an agent run records, wherever the agent was built |
 | [`agent/runtime.py`](agent.md#agentruntimepy---composition-root-for-the-durable-stores-around-an-agent) | 288 | composition root for the durable stores around an agent |
 | [`agent/task_files.py`](agent.md#agenttask_filespy---bounded-paged-listing-and-reading-of-the-files-an-agent-task-left-in-its-workspace) | 213 | bounded, paged listing and reading of the files an agent task left in its workspace |
-| [`agent/task_runner.py`](agent.md#agenttask_runnerpy---caller-driven-task-runner-model-tools-permissions-and-limits-all-come-from-the-caller) | 1055 | caller-driven task runner: model, tools, permissions and limits all come from the caller |
+| [`agent/task_runner.py`](agent.md#agenttask_runnerpy---caller-driven-task-runner-model-tools-permissions-and-limits-all-come-from-the-caller) | 1163 | caller-driven task runner: model, tools, permissions and limits all come from the caller |
 | [`agent/verification.py`](agent.md#agentverificationpy---host-registered-bounded-output-acceptance-gates) | 529 | host-registered, bounded output-acceptance gates |
 | [`agent/verifier_calibration.py`](agent.md#agentverifier_calibrationpy---a-signed-record-of-how-far-a-verifier-can-be-trusted-and-a-gate-that-refuses-one-without-it) | 596 | a signed record of how far a verifier can be trusted, and a gate that refuses one without it |
 | [`agent/wire_log.py`](agent.md#agentwire_logpy---what-an-adapter-really-sent-and-received-during-one-model-turn) | 77 | what an adapter really sent and received during one model turn |
-| [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 422 | public surface of the developer utilities |
+| [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 442 | public surface of the developer utilities |
 | [`developer_tools/agent_handoffs.py`](developer_tools.md#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 207 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](developer_tools.md#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](developer_tools.md#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -668,7 +671,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/attribute_lineage.py`](developer_tools.md#developer_toolsattribute_lineagepy---trace-a-failing-run-back-through-what-it-read-to-the-write-or-the-retrieval-that-began-it) | 329 | trace a failing run back through what it read to the write or the retrieval that began it |
 | [`developer_tools/attribute_result.py`](developer_tools.md#developer_toolsattribute_resultpy---which-tool-result-of-an-agent-run-first-failed-the-callers-check-and-which-model-turn-asked-for-it) | 207 | which tool result of an agent run first failed the caller's check, and which model turn asked for it |
 | [`developer_tools/attribute_root_cause.py`](developer_tools.md#developer_toolsattribute_root_causepy---one-ranked-answer-to-where-a-failed-run-began) | 1312 | one ranked answer to where a failed run began |
-| [`developer_tools/blame_proof.py`](developer_tools.md#developer_toolsblame_proofpy---prove-or-reject-a-blamed-turn-by-experiment) | 193 | prove or reject a blamed turn by experiment |
+| [`developer_tools/blame_proof.py`](developer_tools.md#developer_toolsblame_proofpy---prove-or-reject-a-blamed-turn-by-experiment) | 266 | prove or reject a blamed turn by experiment |
 | [`developer_tools/blame_replay.py`](developer_tools.md#developer_toolsblame_replaypy---does-the-failure-go-away-when-the-blamed-turn-is-put-right) | 350 | does the failure go away when the blamed turn is put right |
 | [`developer_tools/catalog.py`](developer_tools.md#developer_toolscatalogpy---public-api-catalogue-generation) | 88 | public API catalogue generation |
 | [`developer_tools/cause_claim.py`](developer_tools.md#developer_toolscause_claimpy---an-explanation-of-a-failure-checked-against-the-run-it-explains) | 338 | an explanation of a failure, checked against the run it explains |
@@ -679,6 +682,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/decision_origin.py`](developer_tools.md#developer_toolsdecision_originpy---where-the-values-of-one-tool-call-were-first-stated) | 247 | where the values of one tool call were first stated |
 | [`developer_tools/decision_sampling.py`](developer_tools.md#developer_toolsdecision_samplingpy---ask-a-model-the-same-question-again-and-see-which-of-its-choices-were-not-forced) | 184 | ask a model the same question again, and see which of its choices were not forced |
 | [`developer_tools/diagnose.py`](developer_tools.md#developer_toolsdiagnosepy---where-a-run-first-went-wrong-what-ended-it-and-what-it-held-up) | 734 | where a run first went wrong, what ended it and what it held up |
+| [`developer_tools/fault_set.py`](developer_tools.md#developer_toolsfault_setpy---name-several-faults-of-a-run-and-find-which-decided-it) | 403 | name several faults of a run and find which decided it |
 | [`developer_tools/inspect.py`](developer_tools.md#developer_toolsinspectpy---read-only-run-evidence-inspection) | 226 | read-only run evidence inspection |
 | [`developer_tools/lineage_records.py`](developer_tools.md#developer_toolslineage_recordspy---the-inputs-and-artifact-reads-a-runs-journal-holds-typed) | 375 | the inputs and artifact reads a run's journal holds, typed |
 | [`developer_tools/lineage_walk.py`](developer_tools.md#developer_toolslineage_walkpy---follow-every-defective-input-of-a-run-to-the-origin-its-records-support) | 506 | follow every defective input of a run to the origin its records support |
@@ -689,7 +693,7 @@ the run options. Everything else is a parameter too:
 | [`developer_tools/prov_export.py`](developer_tools.md#developer_toolsprov_exportpy---export-a-runs-provenance-as-w3c-prov-json-with-its-approvals-and-delegation-chain) | 299 | export a run's provenance as W3C PROV-JSON with its approvals and delegation chain |
 | [`developer_tools/reasoning_layout.py`](developer_tools.md#developer_toolsreasoning_layoutpy---what-a-model-said-on-the-way-to-one-tool-call-turn-by-turn) | 383 | what a model said on the way to one tool call, turn by turn |
 | [`developer_tools/reasoning_trace.py`](developer_tools.md#developer_toolsreasoning_tracepy---read-the-reasoning-a-run-recorded-and-find-where-a-piece-of-text-first-entered-it) | 294 | read the reasoning a run recorded, and find where a piece of text first entered it |
-| [`developer_tools/replay_repair.py`](developer_tools.md#developer_toolsreplay_repairpy---would-one-change-at-one-turn-have-made-the-final-state-pass-by-running-the-record-again) | 587 | would one change at one turn have made the final state pass, by running the record again |
+| [`developer_tools/replay_repair.py`](developer_tools.md#developer_toolsreplay_repairpy---would-one-change-at-one-turn-have-made-the-final-state-pass-by-running-the-record-again) | 593 | would one change at one turn have made the final state pass, by running the record again |
 | [`developer_tools/requirement_trace.py`](developer_tools.md#developer_toolsrequirement_tracepy---check-that-what-a-run-wrote-serves-a-requirement-or-a-declared-assumption) | 794 | check that what a run wrote serves a requirement or a declared assumption |
 | [`developer_tools/state_repair.py`](developer_tools.md#developer_toolsstate_repairpy---would-restoring-an-earlier-version-have-made-the-final-state-pass) | 424 | would restoring an earlier version have made the final state pass |
 | [`developer_tools/trace_artifacts.py`](developer_tools.md#developer_toolstrace_artifactspy---trace-any-artifact-to-its-sources-and-check-a-runs-records-for-gaps) | 638 | trace any artifact to its sources and check a run's records for gaps |
@@ -723,7 +727,7 @@ the run options. Everything else is a parameter too:
 | [`foundations/record_locks.py`](foundations.md#foundationsrecord_lockspy---per-record-cross-process-locks-re-entrant-for-the-holding-thread) | 62 | per-record cross-process locks, re-entrant for the holding thread |
 | [`foundations/run_fence.py`](foundations.md#foundationsrun_fencepy---per-run-write-fence-that-retention-raises-before-it-deletes-a-runs-records) | 139 | per-run write fence that retention raises before it deletes a run's records |
 | [`foundations/suffix_search.py`](foundations.md#foundationssuffix_searchpy---where-a-defect-began-in-an-ordered-history-in-olog-d-probes) | 105 | where a defect began in an ordered history, in O(log d) probes |
-| [`foundations/text.py`](foundations.md#foundationstextpy---newline-only-line-splitting-and-utf-8-well-formedness-for-durable-text) | 50 | newline-only line splitting and UTF-8 well-formedness for durable text |
+| [`foundations/text.py`](foundations.md#foundationstextpy---newline-only-line-splitting-and-utf-8-well-formedness-for-durable-text) | 62 | newline-only line splitting and UTF-8 well-formedness for durable text |
 | [`foundations/version.py`](foundations.md#foundationsversionpy---the-installed-package-name-and-version-and-the-identity-strings-derived-from-them) | 23 | the installed package name and version, and the identity strings derived from them |
 | [`integrations/__init__.py`](integrations.md#integrations__init__py---public-surface-of-the-integrations-package) | 109 | public surface of the integrations package |
 | [`integrations/_utils.py`](integrations.md#integrations_utilspy---private-sanitiser-digest-and-optional-import-helpers) | 152 | private sanitiser, digest and optional-import helpers |
@@ -762,7 +766,7 @@ the run options. Everything else is a parameter too:
 | [`mcp/arguments.py`](mcp.md#mcpargumentspy---refuse-tool-arguments-the-mcp-surface-does-not-define-instead-of-dropping-them-silently) | 124 | refuse tool arguments the MCP surface does not define instead of dropping them silently |
 | [`mcp/authority.py`](mcp.md#mcpauthoritypy---who-may-call-which-tool-host-and-approver-credentials-decision-binding-and-its-audit) | 445 | who may call which tool: host and approver credentials, decision binding and its audit |
 | [`mcp/authority_matrix.py`](mcp.md#mcpauthority_matrixpy---one-export-of-who-may-do-what-state-transitions-mcp-credentials-and-tool-classes) | 118 | one export of who may do what: state transitions, MCP credentials and tool classes |
-| [`mcp/client.py`](mcp.md#mcpclientpy---outbound-mcp-client-lifecycle) | 550 | outbound MCP client lifecycle |
+| [`mcp/client.py`](mcp.md#mcpclientpy---outbound-mcp-client-lifecycle) | 578 | outbound MCP client lifecycle |
 | [`mcp/client_bridge.py`](mcp.md#mcpclient_bridgepy---opt-in-bridge-from-external-mcp-tools-to-governed-harness-tools) | 94 | opt-in bridge from external MCP tools to governed harness tools |
 | [`mcp/client_types.py`](mcp.md#mcpclient_typespy---typed-configuration-and-status-for-the-outbound-mcp-client) | 90 | typed configuration and status for the outbound MCP client |
 | [`mcp/controller_tools.py`](mcp.md#mcpcontroller_toolspy---mcp-tools-for-the-deterministic-controller) | 340 | MCP tools for the deterministic controller |
@@ -852,15 +856,15 @@ the run options. Everything else is a parameter too:
 | [`specifications/documents.py`](specifications.md#specificationsdocumentspy---manifest-document-node-and-source-locator-contracts) | 126 | manifest, document, node and source-locator contracts |
 | [`specifications/evidence_graph.py`](specifications.md#specificationsevidence_graphpy---source-preserving-evidence-graph-with-required-closure-and-bounded-packing) | 371 | source-preserving evidence graph with required closure and bounded packing |
 | [`specifications/preprocessing.py`](specifications.md#specificationspreprocessingpy---manifest-driven-source-preserving-specification-parsing) | 392 | manifest-driven, source-preserving specification parsing |
-| [`specifications/retrieval.py`](specifications.md#specificationsretrievalpy---provenance-grounded-candidate-retrieval-with-caches-and-optional-vector-backends) | 548 | provenance-grounded candidate retrieval with caches and optional vector backends |
-| [`specifications/retrieval_models.py`](specifications.md#specificationsretrieval_modelspy---retrieval-document-query-candidate-and-result-contracts) | 121 | retrieval document, query, candidate and result contracts |
+| [`specifications/retrieval.py`](specifications.md#specificationsretrievalpy---provenance-grounded-candidate-retrieval-with-caches-and-optional-vector-backends) | 568 | provenance-grounded candidate retrieval with caches and optional vector backends |
+| [`specifications/retrieval_models.py`](specifications.md#specificationsretrieval_modelspy---retrieval-document-query-candidate-and-result-contracts) | 122 | retrieval document, query, candidate and result contracts |
 | [`specifications/vision.py`](specifications.md#specificationsvisionpy---vision-extraction-adapter-protocol-and-trivial-adapters) | 43 | vision-extraction adapter protocol and trivial adapters |
 | [`starter/__init__.py`](starter.md#starter__init__py---the-short-path-public-names-of-the-starter-layer) | 120 | the short path: public names of the starter layer |
-| [`starter/agent.py`](starter.md#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 585 | one object that builds the definition, runtime and task, runs them and reports plainly |
+| [`starter/agent.py`](starter.md#starteragentpy---one-object-that-builds-the-definition-runtime-and-task-runs-them-and-reports-plainly) | 591 | one object that builds the definition, runtime and task, runs them and reports plainly |
 | [`starter/core_tools.py`](starter.md#startercore_toolspy---the-sdks-governed-file-tools-offered-to-an-agent-with-one-call) | 51 | the SDK's governed file tools, offered to an agent with one call |
 | [`starter/models.py`](starter.md#startermodelspy---name-a-model-once-the-adapter-and-the-binding-the-agent-definition-needs) | 119 | name a model once: the adapter and the binding the agent definition needs |
 | [`starter/team_run.py`](starter.md#starterteam_runpy---run-the-tasks-of-a-plan-check-each-result-and-contain-one-found-wrong-late) | 725 | run the tasks of a plan, check each result and contain one found wrong late |
-| [`starter/toolbox.py`](starter.md#startertoolboxpy---everything-an-agent-may-call-behind-one-executor-that-runs-only-what-was-handed-to-it) | 129 | everything an agent may call, behind one executor that runs only what was handed to it |
+| [`starter/toolbox.py`](starter.md#startertoolboxpy---everything-an-agent-may-call-behind-one-executor-that-runs-only-what-was-handed-to-it) | 393 | everything an agent may call, behind one executor that runs only what was handed to it |
 | [`starter/task_checks.py`](starter.md#startertask_checkspy---judge-the-result-of-one-task-of-a-plan-before-any-other-task-uses-it) | 265 | judge the result of one task of a plan before any other task uses it |
 | [`starter/tools.py`](starter.md#startertoolspy---turn-a-plain-python-function-into-a-tool-the-sdk-can-declare-validate-and-run) | 110 | turn a plain Python function into a tool the SDK can declare, validate and run |
 | [`starter/cancel.py`](starter.md#startercancelpy---a-flag-a-caller-sets-to-stop-a-run-between-steps) | 16 | a flag a caller sets to stop a run between steps |
@@ -873,9 +877,9 @@ the run options. Everything else is a parameter too:
 | [`starter/skill_files.py`](starter.md#starterskill_filespy---agent-skills-as-folders-a-skillmd-header-a-body-and-files-beside-it) | 220 | Agent Skills as folders: a SKILL.md header, a body and files beside it |
 | [`starter/skills.py`](starter.md#starterskillspy---skills-as-files-a-markdown-file-becomes-task-context-the-model-is-given) | 23 | skills as files: a markdown file becomes task context the model is given |
 | [`starter/chain_log.py`](starter.md#starterchain_logpy---an-append-only-jsonl-file-whose-records-are-chained-by-hash) | 79 | an append-only JSONL file whose records are chained by hash |
-| [`starter/dev_tools.py`](starter.md#starterdev_toolspy---coding-tools-for-a-project-directory-read-search-write-edit-and-run-commands) | 228 | coding tools for a project directory: read, search, write, edit and run commands |
+| [`starter/dev_tools.py`](starter.md#starterdev_toolspy---coding-tools-for-a-project-directory-read-search-write-edit-and-run-commands) | 286 | coding tools for a project directory: read, search, write, edit and run commands |
 | [`starter/effects.py`](starter.md#startereffectspy---record-the-file-changes-of-calls-that-do-not-record-their-own-writes) | 196 | record the file changes of calls that do not record their own writes |
-| [`starter/forge.py`](starter.md#starterforgepy---tools-an-agent-proposes-a-reviewer-approves-tests-prove-and-the-host-can-roll-back) | 533 | tools an agent proposes, a reviewer approves, tests prove and the host can roll back |
+| [`starter/forge.py`](starter.md#starterforgepy---tools-an-agent-proposes-a-reviewer-approves-tests-prove-and-the-host-can-roll-back) | 571 | tools an agent proposes, a reviewer approves, tests prove and the host can roll back |
 | [`starter/forge_execution.py`](starter.md#starterforge_executionpy---run-a-forged-tools-source-in-a-disposable-subprocess-and-read-back-its-json-result) | 131 | run a forged tool's source in a disposable subprocess and read back its JSON result |
 | [`starter/forge_report.py`](starter.md#starterforge_reportpy---what-a-proposed-tools-source-reaches-for-as-a-note-for-the-reviewer) | 54 | what a proposed tool's source reaches for, as a note for the reviewer |
 | [`starter/forge_runner.py`](starter.md#starterforge_runnerpy---standalone-script-a-forged-tool-runs-under) | 29 | standalone script a forged tool runs under |
@@ -900,7 +904,7 @@ the run options. Everything else is a parameter too:
 | [`state/elastic.py`](state.md#stateelasticpy---typed-elastic-node-requests-specs-spawn-records-and-the-admission-checks) | 353 | typed elastic-node requests, specs, spawn records and the admission checks |
 | [`state/graph.py`](state.md#stategraphpy---deterministic-wave-scheduler-and-authoritative-typed-run-state) | 1694 | deterministic wave scheduler and authoritative typed run state |
 | [`state/graph_models.py`](state.md#stategraph_modelspy---typed-node-edge-event-and-shared-state-contracts-for-the-run-graph) | 260 | typed node, edge, event and shared-state contracts for the run graph |
-| [`state/harness_coordinator.py`](state.md#stateharness_coordinatorpy---run-lifecycle-plan-validation-graph-start-wave-execution-approvals-cancel-and-recovery) | 428 | run lifecycle: plan validation, graph start, wave execution, approvals, cancel and recovery |
+| [`state/harness_coordinator.py`](state.md#stateharness_coordinatorpy---run-lifecycle-plan-validation-graph-start-wave-execution-approvals-cancel-and-recovery) | 433 | run lifecycle: plan validation, graph start, wave execution, approvals, cancel and recovery |
 | [`state/orchestration.py`](state.md#stateorchestrationpy---controller-state-machine-and-its-crash-safe-store) | 453 | controller state machine and its crash-safe store |
 | [`state/orchestration_models.py`](state.md#stateorchestration_modelspy---controller-phase-routing-rule-and-record-contracts) | 110 | controller phase, routing-rule and record contracts |
 | [`state/planning.py`](state.md#stateplanningpy---typed-plan-contracts-and-the-deterministic-plan-validator) | 496 | typed plan contracts and the deterministic plan validator |
@@ -913,27 +917,28 @@ the run options. Everything else is a parameter too:
 | [`tools/__init__.py`](tools.md#tools__init__py---package-marker-for-governed-tool-execution) | 3 | package marker for governed tool execution |
 | [`tools/approval_canary.py`](tools.md#toolsapproval_canarypy---measure-whether-the-person-approving-is-still-reading-by-showing-requests-that-must-be-refused) | 286 | measure whether the person approving is still reading, by showing requests that must be refused |
 | [`tools/approval_plan.py`](tools.md#toolsapproval_planpy---approve-a-bounded-plan-of-calls-once-so-each-call-inside-it-needs-no-prompt-of-its-own) | 445 | approve a bounded plan of calls once, so each call inside it needs no prompt of its own |
-| [`tools/approvals.py`](tools.md#toolsapprovalspy---typed-approval-gates-for-state-changing-actions) | 432 | typed approval gates for state-changing actions |
+| [`tools/approvals.py`](tools.md#toolsapprovalspy---typed-approval-gates-for-state-changing-actions) | 537 | typed approval gates for state-changing actions |
 | [`tools/approval_audit.py`](tools.md#toolsapproval_auditpy---approval-lifecycle-events-written-to-the-hash-chained-telemetry-ledger) | 55 | approval lifecycle events written to the hash-chained telemetry ledger |
-| [`tools/authorization.py`](tools.md#toolsauthorizationpy---the-capability-path-and-approval-check-every-governed-tool-call-passes) | 459 | the capability, path and approval check every governed tool call passes |
+| [`tools/authorization.py`](tools.md#toolsauthorizationpy---the-capability-path-and-approval-check-every-governed-tool-call-passes) | 568 | the capability, path and approval check every governed tool call passes |
 | [`tools/artifact_anchor.py`](tools.md#toolsartifact_anchorpy---signed-anchors-of-the-artifact-write-log-kept-outside-the-workspace) | 202 | signed anchors of the artifact write log, kept outside the workspace |
 | [`tools/artifact_locations.py`](tools.md#toolsartifact_locationspy---which-artifact-stores-a-run-wrote-to-and-which-folder-each-tracks) | 48 | which artifact stores a run wrote to and which folder each tracks |
 | [`tools/artifacts.py`](tools.md#toolsartifactspy---content-addressed-artifact-store-with-immutable-write-attribution-and-a-per-path-write-history) | 808 | content-addressed artifact store with immutable write attribution and a per-path write history |
 | [`tools/core/__init__.py`](tools.md#toolscore__init__py---public-surface-of-the-portable-core-tools) | 25 | public surface of the portable core tools |
-| [`tools/core/definitions.py`](tools.md#toolscoredefinitionspy---typed-declarations-of-the-governed-core-tool-set) | 454 | typed declarations of the governed core tool set |
-| [`tools/core/helpers.py`](tools.md#toolscorehelperspy---private-validation-http-and-isolated-regex-helpers-behind-the-core-tools) | 581 | private validation, HTTP and isolated-regex helpers behind the core tools |
+| [`tools/core/definitions.py`](tools.md#toolscoredefinitionspy---typed-declarations-of-the-governed-core-tool-set) | 497 | typed declarations of the governed core tool set |
+| [`tools/core/helpers.py`](tools.md#toolscorehelperspy---private-validation-http-and-isolated-regex-helpers-behind-the-core-tools) | 762 | private validation, HTTP and isolated-regex helpers behind the core tools |
 | [`tools/core/regex_worker.py`](tools.md#toolscoreregex_workerpy---standalone-regex-worker-run-in-an-isolated-interpreter) | 38 | standalone regex worker run in an isolated interpreter |
-| [`tools/core/services.py`](tools.md#toolscoreservicespy---portable-governed-tools-dispatcher-services-and-web-search) | 634 | portable governed tools: dispatcher, services and web search |
+| [`tools/core/services.py`](tools.md#toolscoreservicespy---portable-governed-tools-dispatcher-services-and-web-search) | 664 | portable governed tools: dispatcher, services and web search |
 | [`tools/decision_declaration.py`](tools.md#toolsdecision_declarationpy---what-an-agent-declares-before-a-consequential-call) | 156 | what an agent declares before a consequential call |
-| [`tools/decision_signatures.py`](tools.md#toolsdecision_signaturespy---decisions-a-decider-signs-with-their-own-key) | 102 | decisions a decider signs with their own key |
+| [`tools/decision_signatures.py`](tools.md#toolsdecision_signaturespy---decisions-a-decider-signs-with-their-own-key) | 114 | decisions a decider signs with their own key |
 | [`tools/delegation.py`](tools.md#toolsdelegationpy---delegated-sub-runs-on-isolated-git-worktrees) | 128 | delegated sub-runs on isolated git worktrees |
-| [`tools/delegation_receipts.py`](tools.md#toolsdelegation_receiptspy---signed-delegation-receipts:-authority-passed-on-narrowed-at-each-hop-checked-offline) | 475 | signed delegation receipts: authority passed on, narrowed at each hop, checked offline |
+| [`tools/delegation_receipts.py`](tools.md#toolsdelegation_receiptspy---signed-delegation-receipts:-authority-passed-on-narrowed-at-each-hop-checked-offline) | 477 | signed delegation receipts: authority passed on, narrowed at each hop, checked offline |
 | [`tools/elastic_requests.py`](tools.md#toolselastic_requestspy---agent-side-queue-and-tool-executor-for-elastic-spawn-requests) | 164 | agent-side queue and tool executor for elastic spawn requests |
 | [`tools/process_freeze.py`](tools.md#toolsprocess_freezepy---freeze-and-thaw-running-commands-in-place) | 187 | freeze and thaw running commands in place |
 | [`tools/os_sandbox.py`](tools.md#toolsos_sandboxpy---sandbox-backends-built-on-the-operating-systems-own-tools-bubblewrap-and-seatbelt) | 188 | sandbox backends built on the operating system's own tools: bubblewrap and Seatbelt |
 | [`tools/authorization_policy.py`](tools.md#toolsauthorization_policypy---which-class-of-decider-a-consequential-call-needs) | 234 | which class of decider a consequential call needs |
-| [`tools/escalation.py`](tools.md#toolsescalationpy---decide-which-calls-a-person-must-look-at-so-that-the-prompts-that-remain-are-worth-reading) | 252 | decide which calls a person must look at, so that the prompts that remain are worth reading |
-| [`tools/policy.py`](tools.md#toolspolicypy---deny-by-default-capability-policy) | 201 | deny-by-default capability policy |
+| [`tools/escalation.py`](tools.md#toolsescalationpy---decide-which-calls-a-person-must-look-at-so-that-the-prompts-that-remain-are-worth-reading) | 254 | decide which calls a person must look at, so that the prompts that remain are worth reading |
+| [`tools/path_patterns.py`](tools.md#toolspath_patternspy---path-patterns-whose-star-stays-inside-one-folder) | 37 | path patterns whose star stays inside one folder |
+| [`tools/policy.py`](tools.md#toolspolicypy---deny-by-default-capability-policy) | 214 | deny-by-default capability policy |
 | [`tools/registry.py`](tools.md#toolsregistrypy---capability-bound-harness-tool-registry-and-its-baseagent-executor) | 438 | capability-bound harness tool registry and its BaseAgent executor |
 | [`tools/requirement_proposal.py`](tools.md#toolsrequirement_proposalpy---propose-a-requests-requirements-and-open-questions-for-a-person-to-approve) | 259 | propose a request's requirements and open questions for a person to approve |
 | [`tools/requirement_support.py`](tools.md#toolsrequirement_supportpy---the-requirement-catalog-atoms-and-declared-support) | 390 | the requirement catalog, atoms and declared support |
@@ -941,14 +946,14 @@ the run options. Everything else is a parameter too:
 | [`tools/sandbox.py`](tools.md#toolssandboxpy---pluggable-execution-backends-for-registered-command-templates) | 330 | pluggable execution backends for registered command templates |
 | [`tools/sandbox_models.py`](tools.md#toolssandbox_modelspy---typed-configuration-for-sandbox-backends) | 63 | typed configuration for sandbox backends |
 | [`tools/sandbox_profile.py`](tools.md#toolssandbox_profilepy---a-digest-of-the-isolation-a-run-was-declared-to-execute-tools-under) | 83 | a digest of the isolation a run was declared to execute tools under |
-| [`tools/supervisor.py`](tools.md#toolssupervisorpy---registered-command-execution-with-timeout-bounded-output-and-process-tree-kill) | 491 | registered-command execution with timeout, bounded output and process-tree kill |
+| [`tools/supervisor.py`](tools.md#toolssupervisorpy---registered-command-execution-with-timeout-bounded-output-and-process-tree-kill) | 575 | registered-command execution with timeout, bounded output and process-tree kill |
 | [`tools/task_models.py`](tools.md#toolstask_modelspy---records-for-background-tasks) | 43 | records for background tasks |
 | [`tools/tasks.py`](tools.md#toolstaskspy---background-task-lifecycle-start-poll-stop) | 258 | background task lifecycle: start, poll, stop |
 | [`tools/tools.py`](tools.md#toolstoolspy---the-toolexecutor-protocol-and-two-deterministic-test-executors) | 101 | the ToolExecutor protocol and two deterministic test executors |
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 342 files, 1118 classes and 4402 functions (including methods and nested closures), each with a written description.*
+*Coverage: 347 files, 1131 classes and 4524 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

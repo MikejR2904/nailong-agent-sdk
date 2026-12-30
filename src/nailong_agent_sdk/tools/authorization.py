@@ -211,6 +211,15 @@ class CapabilityToolAuthorizer:
         foreign = self._foreign(approval)
         if foreign is not None:
             return self._denied(tool, context, capability, foreign, approval)
+        unproven = None if approval is None else scope.approvals.unproven(approval)
+        if approval is not None and unproven is not None:
+            return self._denied(
+                tool,
+                context,
+                capability,
+                f'Approval "{approval.approval_id}" is stored as approved, but {unproven}.',
+                approval,
+            )
         approval = self._unless_expired(approval, tool, context)
         approval = self._sufficient(approval, required, capability, digest)
         decision = scope.policy.evaluate(

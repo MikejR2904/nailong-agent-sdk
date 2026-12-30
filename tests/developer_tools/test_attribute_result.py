@@ -144,6 +144,11 @@ def test_without_an_audit_ledger_the_result_is_still_named_and_the_decision_says
     assert found.decision.note == "The run root has no audit ledger."
 
 
+def forget_noted_hashes(root):
+    for path in (root / ".agent-tool-results").rglob("*.hashes"):
+        path.unlink()
+
+
 def test_an_audit_ledger_without_the_request_says_so(tmp_path):
     record(tmp_path, three_lookups())
     journal = FileToolResultJournal(tmp_path)
@@ -153,6 +158,7 @@ def test_an_audit_ledger_without_the_request_says_so(tmp_path):
     (tmp_path / ".agent-tool-results" / f"{handle}.json").write_text(
         json.dumps(payload), encoding="utf-8"
     )
+    forget_noted_hashes(tmp_path)
     decision = attribute_result_defect(tmp_path, RUN, has_bad).first_defective.decision
     assert decision.relation == "unlinked"
     assert 'holds no tool-requested entry for call "ghost"' in decision.note
@@ -179,6 +185,9 @@ def test_a_journal_record_without_a_call_and_result_is_named(tmp_path):
     record(tmp_path, three_lookups())
     handle = FileToolResultJournal(tmp_path).handles_of(RUN)[0]
     (tmp_path / ".agent-tool-results" / f"{handle}.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match=f'"{handle}" was changed after it was recorded'):
+        attribute_result_defect(tmp_path, RUN, has_bad)
+    forget_noted_hashes(tmp_path)
     with pytest.raises(ValueError, match=rf'Journal record "{handle}" holds no call and result'):
         attribute_result_defect(tmp_path, RUN, has_bad)
 

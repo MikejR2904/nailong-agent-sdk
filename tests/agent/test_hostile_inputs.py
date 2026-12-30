@@ -242,7 +242,7 @@ def test_registry_executor_denials_surface_as_blocked_not_exceptions(tmp_path):
     )
 
 
-def test_governed_tool_timeout_via_supervisor_still_terminates_the_run(tmp_path):
+def test_a_governed_tool_that_times_out_in_the_supervisor_is_reported_to_the_agent(tmp_path):
     from nailong_agent_sdk.agent.base_agent import AgentWatchdogPolicy
     from nailong_agent_sdk.tools.supervisor import CommandTemplate
 
@@ -269,7 +269,6 @@ def test_governed_tool_timeout_via_supervisor_still_terminates_the_run(tmp_path)
         watchdog_policy=AgentWatchdogPolicy(tool_call_timeout_seconds=1.0),
     )
     result = arun(subject.run(task()))
-    assert result.failure is not None and result.failure.code == "WATCHDOG_TOOL_TIMEOUT", (
-        result.status,
-        result.reason,
-    )
+    assert result.status.value == "completed", result.reason
+    failed = next(e for e in result.events if e.type == "tool-completed")
+    assert failed.details["failure_code"] == "WATCHDOG_TOOL_TIMEOUT"

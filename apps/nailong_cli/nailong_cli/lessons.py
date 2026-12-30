@@ -8,6 +8,8 @@ whether it held; one failure marks it as disputed, with the case, so that it is 
 repeated. A lesson can also say for which values it was tested: a failure outside them marks a
 limit and does not upset it. When the result of a supporting turn is withdrawn, so is the lesson.
 An error that a check found can support a lesson too, for as long as the record says it was one.
+One error is enough when replays proved its cause; the lesson then says that it was seen once. A
+lesson can be tried on the failure it came from, before or after a person accepts it.
 """
 
 from __future__ import annotations
@@ -294,12 +296,25 @@ class Lessons:
                 "runs": list(runs_of(turn)),
             }
         same = sum(any(plan in answer for plan in plans) for answer in answers)
-        if not MIN_CASES <= len(checked) - same <= MAX_CASES:
+        proven = any(self._proven(case.error) for case in cases if case.error)
+        if not (1 if proven else MIN_CASES) <= len(checked) - same <= MAX_CASES:
             raise ValueError(
                 f"A lesson needs {MIN_CASES} to {MAX_CASES} different turns or errors that "
-                f"show it; got {len(checked) - same}. One case is a finding, not a lesson."
+                f"show it; got {len(checked) - same}. One case is a finding, not a lesson, unless "
+                "it is an error whose cause /causes proved."
             )
         return list(checked.values())
+
+    def _proven(self, error: str) -> bool:
+        return self.errors is not None and bool(self.errors.get(error).get("decided_by"))
+
+    def tried(self, ident: str, error: str, verdict: str, summary: str) -> dict[str, Any]:
+        """Keep what doing a failed task again with this lesson and without it showed."""
+
+        with self._locked():
+            state = self.get(ident)
+            self._write("tried", state["id"], error=error, verdict=verdict, summary=summary)
+        return self.get(ident)
 
     def _error_case(self, case: Case) -> tuple[str, dict[str, Any]]:
         if self.errors is None:
@@ -353,11 +368,14 @@ class Lessons:
             kind, ident = event["event"], event["id"]
             if kind == "proposed":
                 states[ident] = {"tested": {}, **event, "status": "proposed", "outcomes": []}
+                states[ident]["trials"] = []
                 del states[ident]["event"]
                 continue
             state = states[ident]
             if kind in {"held", "failed"}:
                 state["outcomes"].append({**event, "held": kind == "held"})
+            elif kind == "tried":
+                state["trials"].append(event)
             else:
                 state["status"] = kind
                 state["why"] = event.get("reason", "")
@@ -481,6 +499,8 @@ def _brief(state: dict[str, Any]) -> dict[str, Any]:
         "held_since": held,
         **({"failed_since": failed} if failed else {}),
         **({"does_not_hold_beyond": beyond} if beyond else {}),
+        **({"seen": "once"} if len(state["cases"]) == 1 else {}),
+        **({"tried_on_its_failure": state["trials"][-1]["summary"]} if state["trials"] else {}),
     }
 
 

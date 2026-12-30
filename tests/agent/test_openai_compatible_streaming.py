@@ -137,7 +137,7 @@ def test_streaming_error_chunks_http_errors_and_truncation(server):
     with pytest.raises(AgentSdkError) as truncated:
         arun(subject.stream_turn(model_context(), listener))
     assert truncated.value.code in {
-        "OPENAI_COMPATIBLE_RESPONSE_INVALID",
+        "OPENAI_COMPATIBLE_STREAM_INCOMPLETE",
         "OPENAI_COMPATIBLE_TRANSPORT_ERROR",
     }
 
@@ -164,3 +164,42 @@ def test_a_streaming_redirect_is_refused_like_the_blocking_transports(server):
         assert f"HTTP {status}" in str(redirected.value)
         assert "redirects are refused" in str(redirected.value)
         assert not isinstance(redirected.value, TransientProviderError)
+
+
+FULL_TEXT = {"choices": [{"delta": {"content": '{"type":"final","output":{"status":"complete"}}'}}]}
+TOOL_CALL = {
+    "choices": [
+        {
+            "delta": {
+                "tool_calls": [
+                    {"index": 0, "id": "c", "function": {"name": "echo", "arguments": "{}"}}
+                ]
+            }
+        }
+    ]
+}
+FINISHED = {"choices": [{"delta": {}, "finish_reason": "stop"}]}
+
+
+def streamed(server, chunks):
+    url, state = server
+    state["script"] = [{"sse": chunks}]
+    model = OpenAICompatibleAgentModel(
+        endpoint(url),
+        provider="fake",
+        model="fake-1",
+        streaming_transport=HttpxStreamingJsonTransport(),
+    )
+    return arun(model.stream_turn(model_context(), lambda _event: None))
+
+
+@pytest.mark.parametrize("chunk", [FULL_TEXT, TOOL_CALL])
+def test_a_stream_that_closes_without_an_end_is_a_connection_failure(server, chunk):
+    with pytest.raises(TransientProviderError, match="reply is incomplete") as caught:
+        streamed(server, [chunk])
+    assert caught.value.code == "OPENAI_COMPATIBLE_STREAM_INCOMPLETE"
+
+
+@pytest.mark.parametrize("ending", [FINISHED, "data: [DONE]"])
+def test_a_finish_reason_or_the_end_marker_completes_a_stream(server, ending):
+    assert streamed(server, [FULL_TEXT, ending]).turn.output == {"status": "complete"}

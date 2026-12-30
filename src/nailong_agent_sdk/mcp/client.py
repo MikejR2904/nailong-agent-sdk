@@ -12,6 +12,7 @@ here discovers or dials a server on its own.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from typing import Any
@@ -26,6 +27,7 @@ from mcp.types import (
     METHOD_NOT_FOUND,
     REQUEST_TIMEOUT,
     CallToolResult,
+    PaginatedRequestParams,
     ReadResourceResult,
 )
 
@@ -48,6 +50,32 @@ _logger = get_logger("mcp.client")
 
 class McpClientError(RuntimeError):
     pass
+
+
+async def _all_pages(
+    server: str, field_name: str, list_page: Callable[..., Awaitable[Any]]
+) -> list[Any]:
+    """Every item of a paged listing; a server that repeats a page cursor is refused."""
+
+    items: list[Any] = []
+    seen: set[str] = set()
+    cursor: str | None = None
+    while True:
+        page = await (
+            list_page()
+            if cursor is None
+            else list_page(params=PaginatedRequestParams(cursor=cursor))
+        )
+        items.extend(getattr(page, field_name))
+        cursor = page.next_cursor
+        if cursor is None:
+            return items
+        if cursor in seen:
+            raise McpClientError(
+                f'MCP server "{server}" repeated the page cursor "{cursor}" while listing its '
+                f"{field_name}, so the listing cannot be completed."
+            )
+        seen.add(cursor)
 
 
 class McpServerNotConnectedError(McpClientError):
@@ -305,7 +333,7 @@ class McpClientManager:
                 read_stream, write_stream = await _open_transport(stack, config, connection)
                 session = await stack.enter_async_context(ClientSession(read_stream, write_stream))
                 await session.initialize()
-                tool_result = await session.list_tools()
+                tools = await _all_pages(name, "tools", session.list_tools)
                 resources, resources_detail = await self._list_resources_best_effort(name, session)
         except TimeoutError as error:
             if not deadline.expired():
@@ -327,7 +355,7 @@ class McpClientManager:
                     description=tool.description or "",
                     input_schema=dict(tool.input_schema or {"type": "object", "properties": {}}),
                 )
-                for tool in tool_result.tools
+                for tool in tools
             ],
             resources=resources,
         )
@@ -346,7 +374,7 @@ class McpClientManager:
         """
 
         try:
-            resource_result = await session.list_resources()
+            listed = await _all_pages(name, "resources", session.list_resources)
         except Exception as error:
             if isinstance(error, MCPError) and error.code == METHOD_NOT_FOUND:
                 return [], None
@@ -358,7 +386,7 @@ class McpClientManager:
                 uri=str(resource.uri),
                 description=resource.description or "",
             )
-            for resource in resource_result.resources
+            for resource in listed
         ]
         return resources, None
 

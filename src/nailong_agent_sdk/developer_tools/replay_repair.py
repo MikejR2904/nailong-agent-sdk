@@ -253,11 +253,14 @@ async def continue_from(
     workspace_of: Callable[[Path], Path] | None = None,
     scratch: Path | None = None,
     answer: Answer | None = None,
+    paired: bool = False,
 ) -> ReplayArm | str:
     """How often the run passes when the turns before ``cut`` stand and a live model takes over.
 
     ``answer`` is what turn ``cut`` answers in place of asking the live model. The other arguments
-    are those of ``assess_replay_repair``. A text says why nothing was replayed.
+    are those of ``assess_replay_repair``. A text says why nothing was replayed. ``paired`` is for a
+    caller who compares this with replays that leave the turn as it was: they show by themselves
+    whether the failure comes back, so no fidelity report is asked for.
     """
 
     setup = _prepare(
@@ -276,6 +279,7 @@ async def continue_from(
         DEFAULT_STABILITY,
         NO_REDACTION,
         [],
+        paired,
     )
     if isinstance(setup, str):
         return setup
@@ -300,13 +304,14 @@ def _prepare(
     stability: StabilityRules,
     redaction: RedactionRules,
     notes: list[str],
+    paired: bool = False,
 ) -> _Setup | str:
     if repeats < 1:
         raise ValueError(f"repeats must be at least 1, got {repeats}.")
     recorded = load_recorded_run(run_root, run_id)
     if not recorded:
         raise ValueError(f'No model turn was recorded for run "{run_id}"; record the run first.')
-    refusal = _refusal(recorded, cut, fidelity, allow_effects, side_effects)
+    refusal = _refusal(recorded, cut, fidelity, allow_effects, side_effects, paired)
     if refusal is not None:
         return refusal
     calls = _calls_to_serve(run_root, run_id, recorded, cut, source_workspace, workspace_of, notes)
@@ -386,10 +391,11 @@ def _refusal(
     fidelity: FidelityReport | None,
     allow_effects: bool,
     side_effects: Mapping[str, SideEffectClass] | None,
+    paired: bool,
 ) -> str | None:
     if cut < 1 or cut > len(recorded):
         return f"cut {cut} is outside the {len(recorded)} recorded turn(s)."
-    if fidelity is None or not fidelity.passed:
+    if not paired and (fidelity is None or not fidelity.passed):
         return "replay fidelity was not established: " + (
             fidelity.summary if fidelity is not None else "no fidelity report was given."
         )

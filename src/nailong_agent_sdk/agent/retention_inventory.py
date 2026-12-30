@@ -21,6 +21,7 @@ from typing import Any
 from pydantic import Field
 
 from ..foundations.contracts import StrictModel
+from ..foundations.errors import AgentSdkError
 from ..foundations.hashing import sha256_hex
 from ..foundations.identifiers import file_safe_name
 from ..memory.context_projection import FileToolResultJournal
@@ -117,6 +118,7 @@ class RunRootInventory(StrictModel):
     protected_bytes: int = Field(default=0, ge=0)
     telemetry_database_bytes: int = Field(default=0, ge=0)
     tombstones: int = Field(default=0, ge=0)
+    tombstone_problem: str | None = None
     problems: list[RetentionProblem] = Field(default_factory=list)
 
     @property
@@ -303,10 +305,12 @@ def _assemble(
     )
     listed = ordered[:max_items]
     classes = [summaries[key] for key in sorted(summaries, key=lambda key: key.value)]
+    tombstone_problem = None
     try:
         tombstones = len(read_tombstones(root))
-    except Exception:
+    except (AgentSdkError, OSError, ValueError) as error:
         tombstones = 0
+        tombstone_problem = f"{type(error).__name__}: {error}"
     return RunRootInventory(
         run_root=str(root),
         evaluated_at=builder.moment.isoformat(),
@@ -323,6 +327,7 @@ def _assemble(
         ),
         telemetry_database_bytes=database_bytes,
         tombstones=tombstones,
+        tombstone_problem=tombstone_problem,
         problems=builder.problems,
     )
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 
 from .build import effort_parameters
+from .causes import CAUSE_COMMANDS, CAUSE_HELP
 from .custom_tools import reload_custom_tools, trust
 from .directories import add_directory
 from .extra_commands import EXTRA_COMMANDS, EXTRA_HELP
@@ -164,7 +165,12 @@ def _skill_install(state: ReplState, arguments: list[str]) -> bool:
 
 def reload_skills(state: ReplState) -> None:
     plugin = {item.name: item for item in state.parts.skills if item.source == "plugin"}
-    state.parts.skills[:] = load_skills(state.project, state.home, plugin)
+    state.parts.skills[:] = load_skills(
+        state.project,
+        state.home,
+        plugin,
+        lambda problem: state.console.line(state.console.style(f"  {problem}", "yellow")),
+    )
     state.mode_dirty = True
 
 
@@ -467,6 +473,7 @@ WORKFLOW_HELP = {
     **MEMORY_HELP,
     **TOKEN_HELP,
     **LESSON_HELP,
+    **CAUSE_HELP,
     **MODEL_HELP,
     **LIVE_HELP,
     **EXTRA_HELP,
@@ -500,6 +507,7 @@ WORKFLOW_COMMANDS = {
     **MEMORY_COMMANDS,
     **TOKEN_COMMANDS,
     **LESSON_COMMANDS,
+    **CAUSE_COMMANDS,
     **MODEL_COMMANDS,
     **LIVE_COMMANDS,
     **EXTRA_COMMANDS,

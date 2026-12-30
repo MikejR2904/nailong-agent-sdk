@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from nailong_agent_sdk.agent.orchestrator import Orchestrator
-from nailong_agent_sdk.agent.retention import RetentionPolicy, prune_run_root
+from nailong_agent_sdk.agent.retention import RetentionPolicy, prune_run_root, tombstone_path
 from nailong_agent_sdk.agent.retention_inventory import (
     Disposition,
     Ownership,
@@ -327,3 +327,11 @@ def test_archive_entries_no_snapshot_references_are_reported_and_referenced_ones
     memory = by_id(inventory, ResourceClass.SEMANTIC_MEMORY)
     assert "snapshots" in memory and memory["snapshots"].disposition is Disposition.PROTECTED
     assert json.loads((tmp_path / ".agent-memory" / "episodes.json").read_text("utf-8")) is not None
+
+
+def test_a_tombstone_log_that_cannot_be_read_is_reported_and_not_counted_as_empty(tmp_path):
+    path = tombstone_path(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not json\n", encoding="utf-8")
+    inventory = inventory_run_root(tmp_path, POLICY)
+    assert inventory.tombstones == 0 and inventory.tombstone_problem

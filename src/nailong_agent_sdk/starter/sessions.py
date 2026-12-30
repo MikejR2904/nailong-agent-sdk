@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..agent.base_agent.types import CancellationToken
 from ..foundations.contracts import SkillContext
+from ..memory.context_projection import ContextProjectionPolicy
 from .session_store import SessionStore, validate_session_id
 from .turn_notes import TurnNote
 from .work_record import WORK_KEY, WorkRecord, work_record
@@ -20,8 +21,8 @@ from .work_record import WORK_KEY, WorkRecord, work_record
 if TYPE_CHECKING:
     from .agent import Agent, Answer
 
-DEFAULT_HISTORY_TURNS = 20
-DEFAULT_HISTORY_CHARS = 8_000
+DEFAULT_HISTORY_TURNS = 200
+SMALLEST_HISTORY_CHARS = 8_000
 DEFAULT_WHOLE_TURNS = 2
 _PROMPT_CHARS = 600
 _ANSWER_CHARS = 1_200
@@ -30,6 +31,13 @@ _TOOL_CHARS = 160
 _TOOLS_PER_TURN = 8
 NOTE_WORTH_CHARS = 1_200
 _EMPTY_PROMPT_CHARS = 160
+
+
+def history_room(context: ContextProjectionPolicy | None) -> int:
+    """How many characters of earlier turns fit well in a context: about a quarter of it."""
+
+    policy = context or ContextProjectionPolicy()
+    return max(SMALLEST_HISTORY_CHARS, policy.context_token_budget)
 
 
 class Session:

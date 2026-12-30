@@ -168,9 +168,10 @@ The deterministic specification pipeline. `preprocessing.py` parses a manifest o
 - **class `GroundedRetrievalService`** *(class)* - Retrieves ranked references, caches safely and resolves only local source facts.
   - `GroundedRetrievalService.__init__(index: RetrievalIndex, *, cache: RetrievalCache | None=None, cache_ttl_seconds: int=300, telemetry_sink: RetrievalTelemetrySink | None=None) -> None` - Stores the index, optional cache and TTL (>= 1) and sink.
   - `GroundedRetrievalService.index_snapshot(snapshot_id: str, trees: Iterable[DocumentTree]) -> int` - Builds retrieval documents from trees and upserts them; returns the count. · *No in-package callers (public API, entry point, or protocol hook).*
-  - `GroundedRetrievalService.retrieve(query: RetrievalQuery, *, failure_mode: RetrievalFailureMode=RetrievalFailureMode.FALLBACK_LEXICAL) -> RetrievalResult` - Cache lookup by query digest, else search and validate; on backend failure either re-raise (REJECT) or return an UNAVAILABLE result carrying `Type: message`. A cache read or write failure never fails the request: it is reported in `RetrievalResult.cache_warning`. · *No in-package callers (public API, entry point, or protocol hook).*
+  - `GroundedRetrievalService.retrieve(query: RetrievalQuery, *, failure_mode: RetrievalFailureMode=RetrievalFailureMode.FALLBACK_LEXICAL) -> RetrievalResult` - Cache lookup by query digest, else search and validate; on backend failure either re-raise (REJECT) or fall back to word search over the snapshots indexed by this service, carrying the failure as `Type: message` (UNAVAILABLE when the snapshot was not indexed here). A cache read or write failure never fails the request: it is reported in `RetrievalResult.cache_warning`. · *No in-package callers (public API, entry point, or protocol hook).*
   - `GroundedRetrievalService.resolve(result: RetrievalResult, trees: Iterable[DocumentTree]) -> ResolvedRetrieval` - Keeps a candidate only if a local node matches its document, node id and source hash with an identical source ref and category; others are listed as rejected.
   - `GroundedRetrievalService._record(query: RetrievalQuery, result: RetrievalResult) -> None` - Forwards to the telemetry sink if configured. · *Called within this file by:* `specifications/retrieval.py::GroundedRetrievalService.retrieve`
+  - `GroundedRetrievalService._fall_back(query: RetrievalQuery, failure: str) -> RetrievalResult` - The word-search result for a failed backend, or an UNAVAILABLE one. · *Called within this file by:* `specifications/retrieval.py::GroundedRetrievalService.retrieve`
 - `specification_retrieval_documents(snapshot_id: str, trees: Iterable[DocumentTree]) -> list[RetrievalDocument]` - One deterministic `RetrievalDocument` per node with non-empty text (`_node_text`), sorted by document and node id. · *Called by:* `specifications/retrieval.py::GroundedRetrievalService.index_snapshot`
 - `_node_text(node: DocumentNode) -> str` - Indexable text of a node: its content, plus the JSON of its resolved structure when a vision result was accepted. · *Called by:* `specifications/retrieval.py::specification_retrieval_documents`
 - `_validated_result(query: RetrievalQuery, result: RetrievalResult) -> RetrievalResult` - Checks the query digest, keeps candidates for the right snapshot and categories, sorts them and truncates to the limit. · *Called by:* `specifications/retrieval.py::GroundedRetrievalService.retrieve`
@@ -189,7 +190,7 @@ The deterministic specification pipeline. `preprocessing.py` parses a manifest o
 
 **Contents**
 
-- **class `RetrievalStatus`** *(enum; bases: StrEnum)* - retrieved, cache-hit or unavailable.
+- **class `RetrievalStatus`** *(enum; bases: StrEnum)* - retrieved, cache-hit, fell-back (word search answered for a failed backend) or unavailable.
   - members: `RETRIEVED`, `CACHE_HIT`, `UNAVAILABLE`
 - **class `RetrievalFailureMode`** *(enum; bases: StrEnum)* - fallback-lexical (default) or reject.
   - members: `FALLBACK_LEXICAL`, `REJECT`

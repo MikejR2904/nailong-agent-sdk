@@ -13,8 +13,8 @@ from collections.abc import Callable
 from typing import Any
 
 from ..foundations.contracts import ToolCall, ToolExecutionResult, ToolResultHandle
-from ..foundations.errors import AgentSdkError
-from ..foundations.hashing import estimate_tokens, model_canonical_json
+from ..foundations.errors import AgentSdkError, mask_known_keys
+from ..foundations.hashing import canonical_hash, estimate_tokens, model_canonical_json
 from .project_state_models import (
     MAX_ARTIFACTS,
     MAX_BLOCKERS,
@@ -151,8 +151,11 @@ class ProjectStateReducer:
             "tool_call_id": call.id,
             "tool_name": call.name,
             "status": result.status,
-            "error": _bounded_text(result.error, 1_024),
-            "output_summary": _bounded_value(result.output, output_summary_max_chars),
+            "error": _bounded_text(mask_known_keys(result.error), 1_024),
+            "output_summary": _bounded_value(
+                mask_known_keys(result.output), output_summary_max_chars
+            ),
+            "arguments_sha256": canonical_hash({"tool": call.name, "arguments": call.arguments}),
         }
         if artifact is not None:
             payload["artifact"] = artifact
@@ -230,6 +233,9 @@ class ProjectStateReducer:
                         "the controller or a human."
                     )
                 artifacts = _upsert(artifacts, "relative_path", recorded)
+            same_call = _call_evidence(payload.get("arguments_sha256"))
+            if same_call and action_status in {"blocked", "succeeded"}:
+                blocked = [item for item in blocked if not _blocks_call(item, same_call[0])]
             if action_status == "blocked":
                 blocked = _upsert(
                     blocked,
@@ -238,7 +244,7 @@ class ProjectStateReducer:
                         blocker_id=f"tool:{transition.action_id}",
                         subject_id=str(payload.get("tool_name", transition.action_id)),
                         reason=str(payload.get("error") or "Tool reported a blocked requirement."),
-                        evidence=transition.evidence,
+                        evidence=[*transition.evidence, *same_call],
                     ),
                 )
 
@@ -365,7 +371,7 @@ class ProjectStateReducer:
             project_id, "artifacts", artifacts, MAX_ARTIFACTS, "relative_path", _always_closed
         )
         blocked = _within_capacity(
-            project_id, "blocked", blocked, MAX_BLOCKERS, "blocker_id", _never_closed
+            project_id, "blocked", blocked, MAX_BLOCKERS, "blocker_id", _is_tool_blocker
         )
         work_items = _within_capacity(
             project_id, "work_items", work_items, MAX_WORK_ITEMS, "work_item_id", _is_closed_work
@@ -469,6 +475,30 @@ def _upsert[T](items: list[T], key: str, value: T) -> list[T]:
 _CLOSED_WORK_STATUSES = frozenset(
     {WorkItemStatus.COMPLETED, WorkItemStatus.FAILED, WorkItemStatus.CANCELLED}
 )
+
+
+_CALL_EVIDENCE_KIND = "tool-call"
+
+
+def _call_evidence(digest: Any) -> list[StateEvidence]:
+    if not isinstance(digest, str) or not digest:
+        return []
+    return [
+        StateEvidence(
+            evidence_id=f"call:{digest[:16]}", kind=_CALL_EVIDENCE_KIND, content_hash=digest
+        )
+    ]
+
+
+def _blocks_call(blocker: ProjectBlocker, call: StateEvidence) -> bool:
+    return any(
+        item.kind == _CALL_EVIDENCE_KIND and item.content_hash == call.content_hash
+        for item in blocker.evidence
+    )
+
+
+def _is_tool_blocker(blocker: ProjectBlocker) -> bool:
+    return blocker.blocker_id.startswith("tool:")
 
 
 def _always_closed(_item: object) -> bool:

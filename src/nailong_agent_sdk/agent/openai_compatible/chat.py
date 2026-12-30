@@ -19,7 +19,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from ...foundations.contracts import AgentTurn, ModelBinding
 from ...foundations.detached import run_detached
-from ...foundations.errors import AgentSdkError, InvalidModelOutputError
+from ...foundations.errors import AgentSdkError, InvalidModelOutputError, TransientProviderError
 from ...foundations.hashing import estimate_tokens
 from ..cost_model import shared_prefix_tokens
 from ..model import (
@@ -52,6 +52,7 @@ from ..provider_context import (
 )
 from ..wire_log import WireExchange, wire_answered, wire_sent
 from .transport import (
+    STREAM_END,
     AsyncJsonHttpTransport,
     HttpxStreamingJsonTransport,
     JsonHttpTransport,
@@ -59,6 +60,7 @@ from .transport import (
     StreamingJsonHttpTransport,
     UrlLibJsonTransport,
     provider_error_detail,
+    stated_provider_error,
 )
 
 _AGENT_TURN_ADAPTER: TypeAdapter[AgentTurn] = TypeAdapter(AgentTurn)
@@ -295,6 +297,9 @@ class OpenAICompatibleAgentModel(AgentModel):
                 payload=payload,
                 timeout_seconds=self._endpoint.timeout_seconds,
             ):
+                if chunk == STREAM_END:
+                    accumulator.end()
+                    continue
                 chunks.append(chunk)
                 for event in accumulator.consume(chunk):
                     await _emit(on_delta, event)
@@ -310,6 +315,12 @@ class OpenAICompatibleAgentModel(AgentModel):
             )
             raise
         wire_answered(exchange, chunks)
+        if not accumulator.ended:
+            raise TransientProviderError(
+                "OPENAI_COMPATIBLE_STREAM_INCOMPLETE",
+                f"The stream closed after {len(chunks)} chunk(s) without a finish_reason or the "
+                "[DONE] marker, so the reply is incomplete and was not used.",
+            )
         response = accumulator.finalize()
         result = self._turn_response_from(response)
         await _emit(on_delta, ModelStreamCompleted(usage=result.usage))
@@ -326,7 +337,14 @@ class OpenAICompatibleAgentModel(AgentModel):
         return binding
 
     def _turn_response_from(self, response: Mapping[str, Any]) -> ModelTurnResponse:
-        turn = _agent_turn_from_chat_response(response, self._text_answer, self._prompted)
+        try:
+            turn = _agent_turn_from_chat_response(response, self._text_answer, self._prompted)
+        except AgentSdkError as error:
+            try:
+                error.usage = _provider_usage(response)
+            except AgentSdkError as unreadable:
+                error.add_note(f"Its usage could not be read: {unreadable}")
+            raise
         usage = _provider_usage(response)
         return ModelTurnResponse(
             turn=turn,
@@ -849,7 +867,7 @@ def _raise_for_incomplete_completion(response: Mapping[str, Any]) -> None:
         if isinstance(response.get(field), str)
     } | ({"finish_reason": finish_reason} if isinstance(finish_reason, str) else {})
     if finish_reason == "length":
-        raise AgentSdkError(
+        raise InvalidModelOutputError(
             "OPENAI_COMPATIBLE_RESPONSE_TRUNCATED",
             'The provider stopped at its output limit (finish_reason "length") before the '
             "turn was complete; raise max_tokens in the model binding parameters or ask for "
@@ -863,11 +881,13 @@ def _raise_for_incomplete_completion(response: Mapping[str, Any]) -> None:
             if raw_error is not None
             else "the provider gave no detail"
         )
-        raise AgentSdkError(
+        failure = stated_provider_error(
             "OPENAI_COMPATIBLE_PROVIDER_ERROR",
             f'The provider ended the turn with finish_reason "error": {detail}',
-            identity,
+            raw_error,
         )
+        failure.details = identity
+        raise failure
     if finish_reason == "content_filter":
         raise AgentSdkError(
             "OPENAI_COMPATIBLE_RESPONSE_FILTERED",
@@ -884,10 +904,11 @@ def _provider_error_message(error: Any) -> str:
 
 def _chat_message(response: Mapping[str, Any]) -> Mapping[str, Any]:
     if "error" in response and not response.get("choices"):
-        raise AgentSdkError(
+        raise stated_provider_error(
             "OPENAI_COMPATIBLE_PROVIDER_ERROR",
             "Provider returned an error instead of a completion: "
             f"{_provider_error_message(response['error'])}",
+            response["error"],
         )
     choices = response.get("choices")
     if not isinstance(choices, list) or not choices or not isinstance(choices[0], Mapping):
@@ -989,6 +1010,14 @@ class _ChatStreamAccumulator:
         self._response_model: str | None = None
         self._reasoning_parts: dict[str, list[str]] = {}
         self._reasoning_details: list[Any] = []
+        self._end_marked = False
+
+    def end(self) -> None:
+        self._end_marked = True
+
+    @property
+    def ended(self) -> bool:
+        return self._end_marked or self._finish_reason is not None
 
     def flush(self) -> list[ModelTextDelta | ModelReasoningDelta]:
         return [_text_event(reasoning, text) for reasoning, text in self._splitter.flush()]
@@ -1002,10 +1031,11 @@ class _ChatStreamAccumulator:
     ) -> list[ModelTextDelta | ModelReasoningDelta | ModelToolCallDelta]:
         events: list[ModelTextDelta | ModelReasoningDelta | ModelToolCallDelta] = []
         if "error" in chunk and not chunk.get("choices"):
-            raise AgentSdkError(
+            raise stated_provider_error(
                 "OPENAI_COMPATIBLE_PROVIDER_ERROR",
                 "Provider reported an error in the middle of the stream: "
                 f"{_provider_error_message(chunk['error'])}",
+                chunk["error"],
             )
         if isinstance(chunk.get("id"), str):
             self._response_id = chunk["id"]

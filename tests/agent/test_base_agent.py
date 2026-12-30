@@ -286,7 +286,7 @@ def test_verification_gate_outcomes():
             [final()],
             definition_=definition(gate=gate_id),
             verification_gates=registry,
-            watchdog_policy=watchdog,
+            watchdog_policy=watchdog or AgentWatchdogPolicy(verification_corrections=0),
         )
         return arun(subject.run(task()))
 

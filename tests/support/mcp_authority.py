@@ -163,9 +163,9 @@ def tool_classification(run_root):
     recorded = {}
     original = _shared.McpContext._offloaded
 
-    def spy(self, function, name, exclusive, operation):
+    def spy(self, function, name, exclusive, operation, waits=False):
         recorded[name] = operation
-        return original(self, function, name, exclusive, operation)
+        return original(self, function, name, exclusive, operation, waits)
 
     _shared.McpContext._offloaded = spy
     try:

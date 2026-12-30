@@ -53,6 +53,7 @@ from .telemetry_models import (
 
 DEFAULT_MAX_PAYLOAD_CHARS = 8_388_608
 RUN_GATES = 64
+_PAYLOAD_IN_EVENT = "{}"
 _EVENT_TIME = "json_extract(event_json, '$.occurred_at_utc')"
 _EVENT_STATUS = "json_extract(event_json, '$.status')"
 _EVENT_TYPE = "(CASE WHEN json_valid(event_json) THEN json_extract(event_json, '$.event_type') END)"
@@ -1119,7 +1120,7 @@ def _row_of(event: TelemetryEvent) -> tuple[object, ...]:
         event.severity.value,
         event.integrity_hash,
         event.previous_event_hash,
-        canonical_json(event.payload),
+        _PAYLOAD_IN_EVENT,
         event.model_dump_json(),
     )
 

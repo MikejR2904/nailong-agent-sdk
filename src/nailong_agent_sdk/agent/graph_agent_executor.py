@@ -23,6 +23,7 @@ from ..state.elastic import ELASTIC_REQUEST_TOOL_NAME
 from ..state.graph_models import (
     AGENT_RUN_DIAGNOSTIC_PREFIX,
     FAILURE_CODE_DIAGNOSTIC_PREFIX,
+    NODE_CANCELLATION,
     GraphNode,
     GraphNodeExecutionContext,
     GraphNodeKind,
@@ -204,7 +205,7 @@ class GraphAgentExecutor:
                 episode_store_factory=binding.episode_store_factory,
                 telemetry_context=graph_node_telemetry_context(node, task, binding, context),
             )
-            result = await agent.run(task)
+            result = await agent.run(task, NODE_CANCELLATION.get())
         except Exception as error:
             return GraphNodeResult(
                 status=GraphNodeStatus.FAILED,

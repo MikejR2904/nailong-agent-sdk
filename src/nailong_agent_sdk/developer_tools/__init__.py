@@ -94,6 +94,17 @@ from .diagnose import (
     RunDiagnosis,
     diagnose_run,
 )
+from .fault_set import (
+    FaultFinding,
+    FaultRole,
+    NamedFault,
+    SettledFault,
+    corrected_turn,
+    do_again,
+    name_faults,
+    read_faults,
+    settle_faults,
+)
 from .inspect import (
     EvidenceMismatch,
     EvidenceVerification,
@@ -238,6 +249,15 @@ __all__ = [
     "ArtifactTrace",
     "AuthorizationRef",
     "BlameProof",
+    "FaultFinding",
+    "FaultRole",
+    "NamedFault",
+    "SettledFault",
+    "corrected_turn",
+    "do_again",
+    "name_faults",
+    "read_faults",
+    "settle_faults",
     "BlameReport",
     "ProofVerdict",
     "prove_blame",

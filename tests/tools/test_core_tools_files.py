@@ -70,7 +70,7 @@ def test_read_file_binary_oversize_directory_messages(tmp_path):
     binary = run(call(executor, "read_file", path="bin.dat"))
     assert binary.status == "failed" and "not valid UTF-8" in binary.error
     big = run(call(executor, "read_file", path="big.txt"))
-    assert big.status == "failed" and "read-byte limit" in big.error
+    assert big.status == "failed" and "Line 1 is longer than the 512000 bytes" in big.error
     folder = run(call(executor, "read_file", path="dir"))
     assert folder.status == "failed" and "regular file" in folder.error
     missing = run(call(executor, "read_file", path="nope.txt"))

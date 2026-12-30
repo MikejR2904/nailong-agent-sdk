@@ -42,13 +42,20 @@ def request_decision_message(request: ApprovalRequest, approved: bool, identifie
 
 
 def call_decision_message(
-    tool: str, arguments: Mapping[str, Any], call_id: str, approved: bool, identifier: str
+    tool: str,
+    arguments: Mapping[str, Any],
+    call_id: str,
+    approved: bool,
+    identifier: str,
+    *,
+    run_id: str,
 ) -> bytes:
-    """The bytes a decider signs to decide one tool call directly."""
+    """The bytes a decider signs to decide one tool call of one run directly."""
 
     return jcs_bytes(
         {
             "kind": "tool-call",
+            "run_id": run_id,
             "tool": tool,
             "arguments_digest": canonical_hash({"tool": tool, "arguments": dict(arguments)}),
             "call_id": call_id,
@@ -85,9 +92,14 @@ class ApproverKeys:
     )
 
     def problem(self, source: DecisionSource | None, message: bytes) -> str | None:
-        """None when the decision needs no signature or carries a valid one; else why not."""
+        """None when the decision needs no signature or carries a valid one; else why not.
 
-        if source is None or source.authority not in self.must_sign:
+        A decision that does not say who made it is refused, since it could be a person's.
+        """
+
+        if source is None:
+            return "the decision does not say who made it, so no key can confirm it"
+        if source.authority not in self.must_sign:
             return None
         who = source.identifier
         if who is None:

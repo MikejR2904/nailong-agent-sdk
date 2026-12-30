@@ -361,7 +361,7 @@ def test_projection_preview_truncation_flags_and_error_text():
     assert (
         big.handle.truncated
         and big.preview["kind"] == "truncated-json-preview"
-        and len(big.preview["preview"]) == 64
+        and len(big.preview["preview"]) + len(big.preview["preview_end"]) == 64
     )
     small = projector.project_tool_result(
         call, ToolExecutionResult(status="failed", error="e" * 200), journal

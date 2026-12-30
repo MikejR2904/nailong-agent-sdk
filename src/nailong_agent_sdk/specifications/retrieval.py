@@ -362,9 +362,13 @@ class GroundedRetrievalService:
         self._cache = cache
         self._cache_ttl_seconds = cache_ttl_seconds
         self._telemetry_sink = telemetry_sink
+        self._lexical = DeterministicLexicalRetrievalIndex()
+        self._lexical_snapshots: set[str] = set()
 
     def index_snapshot(self, snapshot_id: str, trees: Iterable[DocumentTree]) -> int:
         documents = specification_retrieval_documents(snapshot_id, trees)
+        self._lexical.upsert(documents)
+        self._lexical_snapshots.add(snapshot_id)
         self._index.upsert(documents)
         return len(documents)
 
@@ -402,12 +406,7 @@ class GroundedRetrievalService:
         except Exception as error:
             if failure_mode is RetrievalFailureMode.REJECT:
                 raise
-            result = RetrievalResult(
-                status=RetrievalStatus.UNAVAILABLE,
-                query_digest=query.query_digest,
-                backend=self._index.backend_name,
-                failure_reason=f"{type(error).__name__}: {error}",
-            )
+            result = self._fall_back(query, f"{type(error).__name__}: {error}")
         if self._cache is not None and result.status is RetrievalStatus.RETRIEVED:
             try:
                 self._cache.set(cache_key, result, self._cache_ttl_seconds)
@@ -417,6 +416,27 @@ class GroundedRetrievalService:
             result = result.model_copy(update={"cache_warning": "; ".join(warnings)})
         self._record(query, result)
         return result
+
+    def _fall_back(self, query: RetrievalQuery, failure: str) -> RetrievalResult:
+        """Search by shared words when the snapshot was indexed here; else say unavailable."""
+
+        if query.snapshot_id not in self._lexical_snapshots:
+            return RetrievalResult(
+                status=RetrievalStatus.UNAVAILABLE,
+                query_digest=query.query_digest,
+                backend=self._index.backend_name,
+                failure_reason=failure,
+            )
+        return _validated_result(
+            query,
+            RetrievalResult(
+                status=RetrievalStatus.FELL_BACK,
+                query_digest=query.query_digest,
+                candidates=self._lexical.search(query),
+                backend=self._lexical.backend_name,
+                failure_reason=failure,
+            ),
+        )
 
     def resolve(self, result: RetrievalResult, trees: Iterable[DocumentTree]) -> ResolvedRetrieval:
         local: dict[tuple[str, str, str], DocumentNode] = {}

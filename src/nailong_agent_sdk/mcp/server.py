@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -36,7 +37,7 @@ from .security import (
     ServerConfigurationError,
     load_http_service_settings,
 )
-from .tool_groups import TOOL_GROUPS
+from .tool_groups import TOOL_GROUPS, ToolGroup
 
 SERVER_NAME = PACKAGE_NAME
 SERVER_VERSION = package_version()
@@ -51,8 +52,13 @@ def create_mcp_server(
     audit_max_payload_chars: int | None = None,
     authority: McpAuthorityPolicy | None = None,
     checkpointer: RunHeadCheckpointer | None = LOCAL_ANCHOR,  # type: ignore[assignment]
+    extra_groups: Sequence[ToolGroup] = (),
 ) -> MCPServer:
-    """Build the BaseAgent and typed harness MCP surface without a network listener."""
+    """Build the BaseAgent and typed harness MCP surface without a network listener.
+
+    ``extra_groups`` add the host's own tools. They register through ``McpContext.tool`` as the
+    built-in groups do, so the same credentials decide who may call them.
+    """
 
     # Defer MCP initialization so ordinary SDK imports do not create runtime
     # stores or require the optional server implementation.
@@ -135,7 +141,7 @@ def create_mcp_server(
         ),
     )
 
-    for register in TOOL_GROUPS:
+    for register in (*TOOL_GROUPS, *extra_groups):
         register(server, ctx)
     server.middleware.append(ToolArgumentGuard(server))
 
@@ -167,7 +173,7 @@ def __dir__() -> list[str]:
     return sorted({*globals(), "mcp"})
 
 
-def main() -> None:
+def main(extra_groups: Sequence[ToolGroup] = ()) -> None:
     """Run the Python agent runtime as a bearer-authenticated Streamable HTTP service."""
 
     try:
@@ -189,6 +195,7 @@ def main() -> None:
             audit_max_payload_chars=settings.audit_max_payload_chars,
             authority=settings.authority_policy(),
             checkpointer=settings.checkpointer() or LOCAL_ANCHOR,
+            extra_groups=extra_groups,
         )
     except (AgentSdkError, OSError, ValueError) as error:
         print(f"nailong-agent-sdk MCP server cannot start: {error}", file=sys.stderr)

@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from nailong_agent_sdk.agent.base_agent import AgentWatchdogPolicy
 from nailong_agent_sdk.agent.verification import (
     MAX_ALL_OF_MEMBERS,
     MAX_EVIDENCE_CHARS,
@@ -23,7 +24,11 @@ from tests.support.agents import agent, arun, definition, final, task
 
 def run_gate(registry, gate_id, **kwargs):
     subject, _ = agent(
-        [final()], definition_=definition(gate=gate_id), verification_gates=registry, **kwargs
+        [final()],
+        definition_=definition(gate=gate_id),
+        verification_gates=registry,
+        watchdog_policy=AgentWatchdogPolicy(verification_corrections=0),
+        **kwargs,
     )
     return arun(subject.run(task("verify-run")))
 

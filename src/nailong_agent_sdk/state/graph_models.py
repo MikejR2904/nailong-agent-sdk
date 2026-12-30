@@ -10,7 +10,9 @@ rather than conversation (updated framework design, p. 60).
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from enum import StrEnum
 from typing import Any
 
@@ -152,6 +154,27 @@ class GraphEdge(StrictModel):
                 f'graph edge endpoints must be distinct; both are "{self.parent_node_id}"'
             )
         return self
+
+
+class NodeCancellation:
+    """Tells the nodes running in one wave that their run was cancelled.
+
+    An executor that starts an agent passes it on as the agent's cancellation token, so the agent
+    ends its own record as cancelled before its task is stopped."""
+
+    def __init__(self) -> None:
+        self._cancelled = threading.Event()
+
+    def cancel(self) -> None:
+        self._cancelled.set()
+
+    def is_cancelled(self) -> bool:
+        return self._cancelled.is_set()
+
+
+NODE_CANCELLATION: ContextVar[NodeCancellation | None] = ContextVar(
+    "nailong_node_cancellation", default=None
+)
 
 
 class GraphNodeResult(StrictModel):

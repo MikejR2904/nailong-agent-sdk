@@ -181,6 +181,10 @@ def test_a_journal_that_does_not_match_the_recorded_turns_is_not_served_from(rec
     for path in (run_root / ".agent-tool-results").glob("result-1.json"):
         path.write_text(path.read_text().replace('"write_draft"', '"write_other"'))
     calls, reason = served_calls_before(run_root, "t1", turns, 2)
+    assert calls is None and "was changed after it was recorded" in reason
+    for path in (run_root / ".agent-tool-results").rglob("*.hashes"):
+        path.unlink()
+    calls, reason = served_calls_before(run_root, "t1", turns, 2)
     assert calls is None and "not the calls the recorded turns made" in reason
 
 

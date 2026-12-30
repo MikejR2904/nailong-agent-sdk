@@ -4,6 +4,7 @@ An answer tells the story of the agent that wrote it. An error is told by the ch
 result or by the withdrawal of one already used, both of which stand in the signed record. They are
 kept here so that lessons can be drawn from them. An error counts for as long as the record agrees:
 when the result is found right after all, the error is taken back and so is what rests on it.
+Replays can add the cause: the turns that decided the outcome, as `/causes` proved it.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from .storage import append_durably, exclusive
 
 MAX_TEXT = 1_000
 SHOWN = 3
-FIELDS = ("request", "task", "reason", "wrong_text", "began_in", "reached", "fix")
+FIELDS = ("request", "task", "reason", "wrong_text", "began_in", "reached", "cause", "fix")
 
 
 class PastErrors:
@@ -70,6 +71,13 @@ class PastErrors:
                 same = state["plan"] == plan and state["task"] == task
                 if same and "fixed_by" not in state and state["run_id"] != run_id:
                     self._write("fixed", state["id"], fixed_by=run_id, fix=answer[:MAX_TEXT])
+
+    def explained(self, ident: str, cause: str, decided_by: list[int]) -> None:
+        """Replays proved which turns of the run made the result wrong."""
+
+        with self._locked():
+            self.get(ident)
+            self._write("explained", ident, cause=cause[:MAX_TEXT], decided_by=decided_by)
 
     def get(self, ident: str) -> dict[str, Any]:
         states = self._states()

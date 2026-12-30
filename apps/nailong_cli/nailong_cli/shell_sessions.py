@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from nailong_agent_sdk.foundations.text import join_ends
 from nailong_agent_sdk.starter import FunctionTool, tool
 from nailong_agent_sdk.tools.os_sandbox import (
     BubblewrapSandbox,
@@ -330,7 +331,8 @@ class ShellSessions:
         data = text.encode("utf-8")
         cut = max(0, len(data) - MAX_OUTPUT_BYTES)
         if cut:
-            text = data[:MAX_OUTPUT_BYTES].decode("utf-8", "ignore")
+            half = MAX_OUTPUT_BYTES // 2
+            text = join_ends(data[:half], data[-half:], cut)
         return text, int(found.group(1)), found.group(2), cut
 
     @staticmethod

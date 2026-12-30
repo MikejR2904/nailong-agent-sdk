@@ -284,7 +284,13 @@ def main(
     home: Path | None = None,
     cwd: Path | None = None,
     keys: KeySource | None = None,
+    extend: Callable[[Parts], None] | None = None,
+    drive: Callable[[ReplState], None] | None = None,
 ) -> int:
+    """Run the command line. A program that shows a session itself passes ``extend``, which may
+    change the parts before the agent is built, and ``drive``, which takes the place of the prompt.
+    """
+
     args = parser().parse_args(argv)
     if args.completion:
         sys.stdout.write(completion_script(args.completion, parser()))
@@ -385,6 +391,8 @@ def main(
             console.error(str(error))
             return EXIT_USAGE
         config, setup, parts, user_commands, plugin_names = built
+        if extend is not None:
+            extend(parts)
         builder = AgentBuilder(parts)
         try:
             parts.mcp_groups = _connect(runner, config)
@@ -457,6 +465,9 @@ def main(
         )
         try:
             _lifecycle(state, "session_start")
+            if drive is not None:
+                drive(state)
+                return EXIT_OK
             if args.review is not None:
                 return _review(state, args)
             if args.prompt is not None:
@@ -591,6 +602,10 @@ def _only_setup(console: Console, home: Path, environ: dict[str, str]) -> int:
         return EXIT_USAGE
     console.line("Run nailong to start.")
     return EXIT_OK
+
+
+def _asking(config: CliConfig, parameters: Mapping[str, Any] | None) -> CliConfig:
+    return replace(config, parameters={**config.parameters, **(parameters or {})})
 
 
 def _first_run(args, console, environ, home, project, worktree, model_factory):
@@ -740,7 +755,7 @@ def _context(
         ),
         todos=TodoList(),
         memory=load_memory(config.project, home, config.instruction_files),
-        skills=load_skills(config.project, home, bundle.skills),
+        skills=load_skills(config.project, home, bundle.skills, console.error),
         sandbox_kwargs=sandbox_kwargs,
         spending=Spending(config.max_budget_usd),
         forge=_forge(args, console, config.project / PROJECT_DIRECTORY / "forge"),
@@ -771,11 +786,10 @@ def _context(
         json_schema=schema,
         system_append=args.system_prompt_append,
         fallbacks=[
-            model_factory(replace(config, model=name), environ) for name in config.fallback_models
+            model_factory(config.with_model(name), environ) for name in config.fallback_models
         ],
         model_for=lambda name, parameters=None: model_factory(
-            replace(config, model=name, parameters={**config.parameters, **(parameters or {})}),
-            environ,
+            _asking(config.with_model(name), parameters), environ
         ),
         exporter=TelemetryExport(
             console, config.workspace, config.otlp_endpoint, environ, include=config.otlp_include

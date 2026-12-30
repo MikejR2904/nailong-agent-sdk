@@ -37,6 +37,7 @@ class Console:
         self.chooser: Chooser | None = None
         self.remote_approval: Callable[[dict[str, str]], bool] | None = None
         self.remote_cancel: threading.Event | None = None
+        self.remote_question: Callable[[str], str | None] | None = None
         self.reading = 0
         self.typeahead = False
         self._typed = ""

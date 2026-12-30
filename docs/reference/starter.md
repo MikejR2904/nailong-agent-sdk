@@ -73,13 +73,13 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Agent.__init__(self, *, model: ModelSetup, instructions: str, tools: Sequence[FunctionTool | ToolGroup]=(), fallbacks: Sequence[ModelSetup]=(), output: dict[str, Any] | type[BaseModel] | None=None, approve: Approver | None=None, recoverable_refusals: bool=False, before_tool: Sequence[BeforeTool]=(), after_tool: Sequence[AfterTool]=(), check: OutputCheck | None=None, on_stream: ModelStreamListener | None=None, skills: Sequence[SkillContext]=(), max_steps: int=12, deadline_seconds: float | None=None, model_turn_timeout_seconds: float | None=None, tool_timeout_seconds: float | None=None, context: ContextProjectionPolicy | None=None, memory: Callable[[], InMemoryEpisodeStore] | None=None, history_limit: int | None=None, prices: PriceTable | None=None, workspace: Path=DEFAULT_WORKSPACE, evidence: EvidenceProfile | None=None, services: AgentRuntimeServices | None=None, name: str='agent') -> None` - Builds the tool box, the model (a failover chain when `fallbacks` is given), the optional hooks, output check, skills, watchdog limits, context policy, memory factory, history limit and price table, then opens the durable stores below `workspace` (with `evidence` applied) unless `services` is given, and the session store beside them. `recoverable_refusals` runs the before-hooks inside the executor and returns refusals and declined approvals as failed results, so the model can adapt and the run goes on (an interactive application wants this); the default keeps the core's behaviour, where a refusal ends the run as blocked. Passing both `services` and `evidence` raises `ValueError`. `max_steps` becomes the termination policy's iteration limit. `authorization_policy=` makes every call that may write need a decider of the class the policy names (the toolbox enforces it and records each decision, signed with the run-head key when the services have one); `effects=` takes an `EffectRecorder`, and each call's report becomes a `tool.effects` telemetry event. `checkpoint_interval_seconds=` signs a checkpoint once a run has started and then at that interval, so a run that is killed can still be checked; None (the default) takes one only when the run ends.
   - `Agent.name(self) -> str` - Property: the agent's name, used in task ids and session records.
   - `Agent.definition(self) -> AgentDefinition` - Property: the `AgentDefinition` built from the agent's settings and its tools as they are now, so tools a forge activated since the last run are included.
-  - `Agent.session(self, name: str | None=None, *, history_turns: int=DEFAULT_HISTORY_TURNS, history_chars: int=DEFAULT_HISTORY_CHARS, whole_turns: int=DEFAULT_WHOLE_TURNS) -> Session` - Starts a new, empty session under this agent (a generated id when no name is given); an existing id raises `SESSION_EXISTS`.
-  - `Agent.resume(self, name: str, *, history_turns: int=DEFAULT_HISTORY_TURNS, history_chars: int=DEFAULT_HISTORY_CHARS, whole_turns: int=DEFAULT_WHOLE_TURNS) -> Session` - Opens an existing session after verifying its hash chain; raises `SESSION_NOT_FOUND` or `CHAIN_LOG_BROKEN` naming the session and line.
+  - `Agent.session(self, name: str | None=None, *, history_turns: int=DEFAULT_HISTORY_TURNS, history_chars: int | None=None, whole_turns: int=DEFAULT_WHOLE_TURNS) -> Session` - Starts a new, empty session under this agent (a generated id when no name is given); an existing id raises `SESSION_EXISTS`.
+  - `Agent.resume(self, name: str, *, history_turns: int=DEFAULT_HISTORY_TURNS, history_chars: int | None=None, whole_turns: int=DEFAULT_WHOLE_TURNS) -> Session` - Opens an existing session after verifying its hash chain; raises `SESSION_NOT_FOUND` or `CHAIN_LOG_BROKEN` naming the session and line.
   - `Agent.sessions(self) -> list[str]` - The ids of the sessions saved in this workspace.
   - `Agent.latest_session(self) -> str | None` - The id of the session written most recently, or none when there are no sessions.
   - `Agent.delete_session(self, session_id: str) -> None` - Deletes a saved session's log for good; raises `SESSION_NOT_FOUND` naming the saved sessions when there is none by that id. The caller decides whether to ask first and which session is in use.
   - `Agent.has_check(self) -> bool` *(property)* - Whether an output check must accept an answer before a run completes.
-  - `Agent.run(self, prompt: str, *, input: dict[str, Any] | None=None, criteria: Sequence[str]=(), skills: Sequence[SkillContext]=(), session: str | None=None, resume_from: Answer | None=None, cancellation: CancellationToken | None=None) -> Answer` - Runs one prompt as a `ScopedAgentTask` with a new id on a new `BaseAgent` from the runtime services; `input`, `criteria`, `skills`, `session`, `resume_from` and `cancellation` pass through. Raises only what `BaseAgent.run` raises.
+  - `Agent.run(self, prompt: str, *, input: dict[str, Any] | None=None, criteria: Sequence[str]=(), skills: Sequence[SkillContext]=(), session: str | None=None, resume_from: Answer | None=None, cancellation: CancellationToken | None=None, run_id: str | None=None) -> Answer` - Runs one prompt (under `run_id` when a replay needs the recorded name) as a `ScopedAgentTask` with a new id on a new `BaseAgent` from the runtime services; `input`, `criteria`, `skills`, `session`, `resume_from` and `cancellation` pass through. Raises only what `BaseAgent.run` raises.
   - `Agent.stream(self, prompt: str, *, input: dict[str, Any] | None=None, criteria: Sequence[str]=(), skills: Sequence[SkillContext]=(), session: str | None=None, resume_from: Answer | None=None, cancellation: CancellationToken | None=None) -> AsyncIterator[ModelStreamEvent | Answer]` - Runs like `run` but yields each model stream event (`ModelTextDelta`, `ModelToolCallDelta`, `ModelStreamCompleted`) as it arrives and the `Answer` last. A model that cannot stream yields only the `Answer`. Leaving the loop early cancels the run.
   - `Agent.stream.listener(event: ModelStreamEvent) -> None` - Passes each event to the `on_stream` callback, then to the queue the generator reads.
   - `Agent.stream.drive() -> Answer` - Runs the task in the background and always signals the generator when it ends, so the loop cannot hang.
@@ -139,6 +139,8 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `ChainedLog.append(self, record: dict[str, Any], *, new: bool=False) -> dict[str, Any]` - Seals the record with the previous hash and its own, then writes and syncs one line; `new=True` creates the file and fails if it exists.
   - `ChainedLog.read(self) -> list[dict[str, Any]]` - Every record in order, verified; raises `CHAIN_LOG_BROKEN` naming the log, the line and what is wrong (not JSON, does not follow, content does not match its hash).
   - `ChainedLog._last_hash(self) -> str` - The hash of the newest record, or the genesis value for an empty log.
+  - `ChainedLog._repair_tail() -> None` - Before an append, moves a last line that a crash cut off into `<name>.torn`, so the log goes on from its last whole record.
+- `_torn_length(text: str) -> int` - How many characters at the end belong to a line that was never finished; 0 for a whole log.
   - `ChainedLog._broken(self, line_number: int, why: str) -> AgentSdkError` - The error for a failed verification.
 - `_digest(record: dict[str, Any]) -> str` - The SHA-256 of a record's RFC 8785 form.
 - `_seal(record: dict[str, Any]) -> dict[str, Any]` - The record with its hash added.
@@ -208,10 +210,11 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Forge.reject(self, proposal_id: str, reason: str, by: str='host') -> dict[str, Any]` - Ends a pending proposal with a reason.
   - `Forge.rollback(self, name: str, version: int, by: str='host') -> None` - Makes an earlier activated version the active one again; refuses a version that was never active.
   - `Forge.retire(self, name: str, by: str='host') -> None` - Removes a tool from the active set; its versions stay on disk.
-  - `Forge.call(self, name: str, arguments: dict[str, Any]) -> Any` - Runs an active tool after checking its stored source against the approved hash and the arguments against its schema.
+  - `Forge.call(self, name: str, arguments: dict[str, Any]) -> Any` - Runs an active tool after checking its entry and source against the event log and the arguments against its schema.
   - `Forge.listing(self) -> dict[str, Any]` - The active tools and the ids of proposals waiting for review.
   - `Forge.pending(self) -> list[ToolProposal]` - The proposals no one has decided.
-  - `Forge.verify(self) -> dict[str, int]` - Verifies the event log's chain and every active source hash; returns counts or raises.
+  - `Forge.verify(self) -> dict[str, int]` - Verifies the event log's chain and, against it, every active entry and source; returns counts or raises.
+  - `Forge._require_approved(self, name: str, entry: dict[str, Any], events: list[dict[str, Any]]) -> None` - Refuses a tool whose version, entry or source is not what the chained event log last made active (`FORGE_ENTRY_CHANGED`, `FORGE_SOURCE_CHANGED`). The log is chained, not signed, so rewriting the whole log is not detected here.
   - `Forge._check(self, name: str, description: str, schema: dict[str, Any], source: str, tests: Any) -> None` - Refuses a malformed proposal before anything is stored: name, description, size, schema, parseable source with a top-level `run`, and well-formed tests whose arguments match the schema.
   - `Forge._record(self, name: str, description: str, schema: dict[str, Any], source: str, tests: list[dict[str, Any]], reason: str) -> ToolProposal` - Assigns the id and version, builds the diff and code note, writes the proposal and logs it.
   - `Forge._run_tests(self, proposal: ToolProposal) -> list[dict[str, Any]]` - Runs each test in the sandbox and returns the failures (an error, or expected against got).
@@ -445,10 +448,11 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 ### `starter/sessions.py` - sessions: continue a conversation across runs and processes, or fork it
 
-**Role in the workflow.** A `Session` runs the agent with the session id as the project and gives the model a bounded digest of earlier turns (`session_history` in the task input): each turn's prompt, status, answer and a few tool summaries, newest kept first within `history_turns` and `history_chars`, with the number left out stated. It is a deterministic digest, not a model summary and not a transcript. The turn is recorded after the run ends, so a run that crashes leaves no record. `fork` branches from any turn; the branches do not affect each other.
+**Role in the workflow.** A `Session` runs the agent with the session id as the project and gives the model a bounded digest of earlier turns (`session_history` in the task input): each turn's prompt, status, answer and a few tool summaries, newest kept first within `history_turns` (200) and `history_chars` (about a quarter of the context, and never less than 8,000), with the number left out stated. It is a deterministic digest, not a model summary and not a transcript. The turn is recorded after the run ends, so a run that crashes leaves no record. `fork` branches from any turn; the branches do not affect each other.
 
 **Contents**
 
+- `history_room(context: ContextProjectionPolicy | None) -> int` - How many characters of earlier turns fit well in a context: about a quarter of it.
 - **class `Session`** - A named conversation on one agent.
   - `Session.__init__(self, agent: Agent, store: SessionStore, session_id: str, history_turns: int, history_chars: int, whole_turns: int=DEFAULT_WHOLE_TURNS) -> None` - Takes the agent, the store, the id and the two history bounds, each at least 1.
   - `Session.turns(self) -> list[dict[str, Any]]` - Property: the recorded turns, verified.
@@ -486,13 +490,19 @@ A wrapper over the existing parts for a caller who wants a working agent without
 **Contents**
 
 - **class `SkillDefinition`** *(dataclass)* - One skill: name, description, body, path, source label, folder, manual-only flag, allowed tools, argument hint and the bundled files (at most 50, relative paths).
-- `parse_frontmatter(text: str, label: str) -> tuple[dict[str, Any], str]` - Splits a `---` header from the body; understands `key: value`, `[a, b]` and `- item` lists and true/false; an unclosed header or a line that is not `key: value` raises naming `label` and the line.
+- `parse_frontmatter(text: str, label: str) -> tuple[dict[str, Any], str]` - Splits a `---` header from the body; reads it as YAML with values kept as text (folded text, lists, nested values, true/false), or line by line when it is not valid YAML; an unclosed header or a line that is not `key: value` raises naming `label` and the line.
+- `_yaml_header(text: str) -> dict[str, Any] | None` - The header read as YAML with every value kept as text, or None when it is not YAML or uses aliases.
+- `_flag(value: Any) -> Any` - `true` and `false` as booleans, other text trimmed, anything else unchanged.
+- `_plain_header(lines: Sequence[str], label: str) -> dict[str, Any]` - Reads `key: value` lines one by one, for headers whose text YAML refuses, such as a description with a colon in it.
+- `_hint(value: Any) -> str | None` - The argument hint as text; a list becomes `[a] [b]`.
 - `_scalar(text: str) -> str` - Trims a value and removes one pair of matching quotes.
 - `_value(text: str) -> Any` - Turns a header value into a list, a boolean or a string.
 - `_words(value: Any) -> tuple[str, ...]` - Splits `allowed-tools` into entries, keeping `Tool(pattern)` entries whole.
 - `load_skill_definition(path: Path, source: str) -> SkillDefinition` - Reads and validates one skill file (not empty, at most 20,000 characters, valid name, description of at most 1,024 characters).
-- `discover_skills(roots: Sequence[tuple[str, Path]]) -> list[SkillDefinition]` - Finds folder and single-file skills in each root; a later root overrides an earlier one with the same name; returns them sorted by name.
-- `render_skill(definition: SkillDefinition, arguments: str='') -> str` - The text to give the model: `$ARGUMENTS` and `$1` to `$9` replaced, `ARGUMENTS:` appended when the body does not use them, and the skill folder and its bundled files listed.
+- `discover_skills(roots: Sequence[tuple[str, Path]], on_problem: Callable[[str], None] | None=None) -> list[SkillDefinition]` - A file that is not a readable skill is left out and reported to `on_problem` (a log warning without one). Finds folder and single-file skills in each root; a later root overrides an earlier one with the same name; returns them sorted by name.
+- `render_skill(definition: SkillDefinition, arguments: str='') -> str` - The text to give the model: `$ARGUMENTS` and `$1` to `$9` replaced (a number without an argument is left as it is), `ARGUMENTS:` appended when the body does not use them, and the skill folder and its bundled files listed.
+- `split_arguments(text: str) -> list[str]` - The words of an argument text, a quoted phrase as one. A backslash is kept and text with a lone quote, such as an apostrophe, is split at its spaces.
+- `render_skill.fill(found: re.Match[str]) -> str` - The text for one placeholder; `$3` stays as it is when there is no third argument.
 - `skill_file_text(definition: SkillDefinition, relative: str) -> str` - Reads a bundled file; a path that leaves the folder, a missing file or a single-file skill raises naming the choices.
 - `skill_context_of(definition: SkillDefinition, arguments: str='') -> SkillContext` - The rendered text as a run context with a version that follows its content.
 
@@ -614,7 +624,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 **Contents**
 
-- **class `ApprovalRequest`** - The tool name and the arguments of a call that needs approval.
+- **class `ApprovalRequest`** - The tool name and the arguments of a call that needs approval, with the run and call ids a signed decision covers.
 - **class `Refusal`** - What an `approve=` callback returns to say no and why: it is false in a condition, and its `reason` is added to the declined result the model reads.
 - **class `Decision`** - An `approve=` answer that names who decided: `approved`, a `DecisionSource` (class of decider, identity, rule) and a `reason`. The toolbox records it with the call; a bare `bool` or `Refusal` is recorded as unattributed.
   - `Decision.__bool__(self) -> bool` - True when it approves.
@@ -627,6 +637,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Toolbox._collect(self) -> list[ToolDefinition]` - The declarations of the function tools followed by those of each group.
   - `Toolbox._unique(found: list[ToolDefinition]) -> list[ToolDefinition]` - Returns the declarations after checking that no tool name appears twice.
   - `Toolbox.execute(self, tool: ToolDefinition, context: ToolInvocationContext) -> ToolExecutionResult` - Runs the guards (a refusal returns a result with the refusal status), then a function tool or a group's tool (after approval when either requires it), or returns a failed result naming a tool the agent was not given.
+- `Toolbox.execute.note_effects() -> None` - Records the files the call changed, once, whether it returned, raised, was stopped, or ended after it was given up on.
   - `Toolbox._group_for(self, name: str) -> ToolGroup | None` - The group that currently declares a tool name, or none.
   - `Toolbox._refusal(self, name: str, arguments: dict[str, Any], context: ToolInvocationContext) -> ToolExecutionResult | None` - None when the call may run; otherwise a `blocked` result for a missing callback or a declined call. The callback may be sync or async. Each answer is recorded through the `approvals` sink (`granted`, `rejected`, or `denied` when there is no callback); a grant that cannot be recorded refuses the call and names the error.
   - `Toolbox._required(self, name: str, arguments: dict[str, Any], function: FunctionTool | None) -> Requirement | None` - The class the authorization policy needs for a call that may write, from the tool's name, its declared side-effect class and target arguments (both unknown for a tool group such as MCP tools, so rules on them possibly match); None without a policy.
@@ -949,7 +960,9 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 - **class `FunctionTool`** - A declared function: its `ToolDefinition`, the function, the argument model and whether each call needs approval.
   - `FunctionTool.name(self) -> str` - Property: the declared tool name.
-  - `FunctionTool.run(self, call_arguments: dict[str, Any]) -> ToolExecutionResult` - Validates the arguments with the argument model, calls the function (a thread for sync, awaited for async) and returns its JSON-safe value, or a failed result naming the exception.
+  - `FunctionTool.run(self, call_arguments: dict[str, Any], on_late_end: Callable[[], None] | None=None) -> ToolExecutionResult` - Validates the arguments with the argument model, calls the function (a thread for sync, awaited for async) and returns its JSON-safe value, or a failed result naming the exception.
+  - `FunctionTool._changes_things() -> bool` - Whether the tool may change something, by its side-effect class.
+  - `FunctionTool._in_the_way(scope: str) -> list[str]` - Labels of the same agent's abandoned calls this call has to wait for: the same tool, or any that may change things when this one may too.
 - `writer_manifest(tool_name: str) -> dict[str, Any]` - The writer of a file a tool saves: the agent, run, call and iteration of the call the toolbox is running (held in a context variable that reaches detached threads), or only the tool outside a call.
 - `tool(function: Callable[..., Any] | None=None, *, name: str | None=None, description: str | None=None, read_only: bool=False, needs_approval: bool=False) -> Any` - Decorator, bare or with `name=`, `description=`, `read_only=` and `needs_approval=`. Raises `ValueError` for a missing description or a variadic parameter, naming the function.
 - `tool.build(target: Callable[..., Any]) -> FunctionTool` - Builds the `FunctionTool` for one function: description, argument model, schema and the read-only or action declaration.

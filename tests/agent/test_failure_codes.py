@@ -1,4 +1,4 @@
-from nailong_agent_sdk.agent.base_agent import BaseAgent, ToolHookDecision
+from nailong_agent_sdk.agent.base_agent import AgentWatchdogPolicy, BaseAgent, ToolHookDecision
 from nailong_agent_sdk.agent.model import ScriptedModel
 from nailong_agent_sdk.agent.verification import (
     CallableVerificationGate,
@@ -93,7 +93,12 @@ def test_a_gate_rejection_names_the_gate_the_verifier_and_the_output_digest():
             )
         ),
     )
-    subject, _ = agent([final()], definition_=definition(gate="sum"), verification_gates=registry)
+    subject, _ = agent(
+        [final()],
+        definition_=definition(gate="sum"),
+        verification_gates=registry,
+        watchdog_policy=AgentWatchdogPolicy(verification_corrections=0),
+    )
     result = arun(subject.run(task()))
     assert_typed(result, "VERIFICATION_GATE_REJECTED", FAILED)
     assert result.reason == "total is 3 but the lines sum to 4"
@@ -110,7 +115,12 @@ def test_a_rejection_without_a_reason_still_reads_as_a_rejection():
     registry.register(
         "quiet", CallableVerificationGate(lambda context: VerificationDecision(False))
     )
-    subject, _ = agent([final()], definition_=definition(gate="quiet"), verification_gates=registry)
+    subject, _ = agent(
+        [final()],
+        definition_=definition(gate="quiet"),
+        verification_gates=registry,
+        watchdog_policy=AgentWatchdogPolicy(verification_corrections=0),
+    )
     result = arun(subject.run(task()))
     assert_typed(result, "VERIFICATION_GATE_REJECTED", FAILED)
     assert result.reason == "Deterministic verification gate rejected output."

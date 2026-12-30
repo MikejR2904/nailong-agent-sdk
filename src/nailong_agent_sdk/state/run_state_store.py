@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,7 +26,7 @@ from ..foundations.atomic_io import (
     unique_temporary_path,
 )
 from ..foundations.errors import AgentSdkError
-from ..foundations.hashing import strict_canonical_json
+from ..foundations.hashing import canonical_hash, canonical_json, sha256_hex, strict_canonical_json
 from ..foundations.identifiers import (
     is_valid_identifier,
     reserve_sequential_identifier,
@@ -33,6 +34,7 @@ from ..foundations.identifiers import (
 )
 from ..foundations.record_locks import RecordLocks
 from .coordination_records import RunRecord, _hash_run
+from .graph_models import GraphNodeResult
 
 
 def _replace_with_retry(temporary: Path, target: Path, *, attempts: int = 5) -> None:
@@ -146,6 +148,50 @@ class RunStateStore:
 
     def fingerprint(self, run_id: str) -> Fingerprint | None:
         return file_fingerprint(self._record_path(run_id))
+
+    def peek_cancelled(self, run_id: str) -> bool:
+        """Whether the record on disk is marked cancelled, without taking it as read: a later save
+        still notices that another writer changed it."""
+
+        text = read_text_retrying(self._record_path(run_id))
+        return bool(json.loads(text).get("cancelled"))
+
+    def keep_result(self, run_id: str, node_id: str, result: GraphNodeResult) -> None:
+        """Write down one node's result before its wave is committed, so a crash cannot lose it."""
+
+        self._require_writable("keep_result")
+        body = {"node_id": node_id, "result": result.model_dump(mode="json")}
+        target = self._kept_path(run_id) / f"{sha256_hex(node_id)[:32]}.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = unique_temporary_path(target)
+        text = canonical_json({**body, "sha256": canonical_hash(body)})
+        _write_json_atomic_candidate(temporary, text)
+        _replace_with_retry(temporary, target)
+
+    def kept_results(self, run_id: str) -> dict[str, GraphNodeResult]:
+        """The results written down for a wave that was never committed. One that is damaged is
+        left out, so its node counts as interrupted."""
+
+        found: dict[str, GraphNodeResult] = {}
+        for path in sorted(self._kept_path(run_id).glob("*.json")):
+            try:
+                body = json.loads(path.read_text(encoding="utf-8"))
+                claimed = body.pop("sha256")
+                if claimed == canonical_hash(body):
+                    result = GraphNodeResult.model_validate(body["result"])
+                    found[str(body["node_id"])] = result
+            except (OSError, ValueError, KeyError, AttributeError):
+                continue
+        return found
+
+    def drop_kept_results(self, run_id: str) -> None:
+        self._require_writable("drop_kept_results")
+        directory = self._kept_path(run_id)
+        if directory.is_dir():
+            shutil.rmtree(directory)
+
+    def _kept_path(self, run_id: str) -> Path:
+        return self._root / f"{validate_identifier(run_id, 'Run id')}.kept"
 
     def approvals_path(self, run_id: str) -> Path:
         return self._root / f"{validate_identifier(run_id, 'Run id')}.approvals.json"

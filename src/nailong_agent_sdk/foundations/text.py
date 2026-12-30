@@ -16,6 +16,7 @@ Examples:
 
 from __future__ import annotations
 
+import codecs
 import re
 
 _NEWLINE = re.compile(r"\r\n|\r|\n")  # matches Windows \r\n, Mac \r, and Unix \n
@@ -30,6 +31,36 @@ def split_lines(text: str, *, keepends: bool = False) -> list[str]:
     if lines and lines[-1] == "":
         lines.pop()
     return lines
+
+
+def same_line_ends(text: str, old: str, new: str) -> tuple[str, str]:
+    """The two texts of an edit with ``old`` and ``new`` using the line ends of ``text``.
+
+    A model writes line ends as ``\\n``, so its text would never match a file with Windows line
+    ends, and its replacement would leave the file with both. A file that already has both is
+    matched exactly first, and with Windows line ends when that finds nothing."""
+
+    plain_old, plain_new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
+    windows_old, windows_new = plain_old.replace("\n", "\r\n"), plain_new.replace("\n", "\r\n")
+    ends, windows = text.count("\n"), text.count("\r\n")
+    if ends == 0:
+        return old, new
+    if windows == 0:
+        return plain_old, plain_new
+    if windows == ends or (old not in text and windows_old in text):
+        return windows_old, windows_new
+    return old, new
+
+
+def join_ends(head: bytes, tail: bytes, omitted: int) -> str:
+    """The start and the end of an output as text, with a line saying what was left out between."""
+
+    if omitted <= 0:
+        return (head + tail).decode("utf-8", errors="replace")
+    start = codecs.getincrementaldecoder("utf-8")(errors="replace").decode(head)
+    first = next((i for i, byte in enumerate(tail[:4]) if byte & 0xC0 != 0x80), 0)
+    end = tail[first:].decode("utf-8", errors="replace")
+    return f"{start}\n[... {omitted} bytes left out here ...]\n{end}"
 
 
 def scrub_surrogates(text: str) -> str:

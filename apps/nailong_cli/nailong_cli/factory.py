@@ -290,6 +290,8 @@ class AgentBuilder:
 
     async def _ask_user(self, question: str) -> str | None:
         console = self.parts.console
+        if not console.interactive and console.remote_question is not None:
+            return await asyncio.to_thread(console.remote_question, question)
         if not console.interactive:
             raise ValueError(
                 "Nobody is at the terminal to answer (this run is not interactive). Do not ask "
@@ -522,7 +524,7 @@ class AgentBuilder:
         extra = {"temperature": spec["temperature"]} if "temperature" in spec else None
         chosen = setup
         if parts.model_for is not None and (spec.get("model") or extra):
-            chosen = parts.model_for(spec.get("model") or parts.config.model, extra)
+            chosen = parts.model_for(spec.get("model") or parts.config.model_ref, extra)
         denied = PermissionRules(
             [
                 Rule("deny", (tool,), pattern, f"agent {name}")
