@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import re
 import threading
 import time
@@ -131,7 +132,7 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
         Span(turn["trace_id"], turn["span_id"], turn["event_id"], agent_id="main") if turn else None
     )
     try:
-        with watcher:
+        with watcher, parts.spending.ends_with(token.cancel):
             answer = state.runner.run(_run_listening(state, expanded.text, images, token, span))
     except KeyboardInterrupt:
         token.cancel()
@@ -151,7 +152,10 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
         state.parts.skill_scope.clear()
         release_pause(state)
         keep_unread_messages(state, watcher.leftover)
-    if token.is_cancelled():
+    if token.is_cancelled() and parts.spending.used_up:
+        answer = dataclasses.replace(answer, reason=parts.spending.told())
+        console.line(console.style(parts.spending.told(), "yellow"))
+    elif token.is_cancelled():
         console.line(console.style("Interrupted (Esc).", "yellow"))
     if turn is not None:
         parts.events.end(turn, "cancelled" if token.is_cancelled() else str(answer.status))

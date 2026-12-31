@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from decimal import Decimal
 
-from nailong_agent_sdk.agent.cost_model import PriceTable, TokenPrice
+from nailong_agent_sdk.agent.cost_model import CallCost, PriceTable, TokenPrice
+from nailong_agent_sdk.agent.model import ProviderUsage
 from nailong_agent_sdk.starter import Answer, ModelSetup
 
 from .config import CliConfig
@@ -27,19 +30,60 @@ def price_table(config: CliConfig, setup: ModelSetup) -> PriceTable | None:
     return PriceTable({(setup.provider, setup.name): price})
 
 
+def paid_for(usage: ProviderUsage, cost: CallCost | None) -> Decimal | None:
+    """What a call cost: what the provider says it charged, else what the price table gives."""
+
+    if usage.reported_cost:
+        return Decimal(str(usage.reported_cost))
+    if cost is not None:
+        return cost.total
+    return None if usage.reported_cost is None else Decimal(0)
+
+
 class Spending:
+    """What was spent, counted at each model call, so that the budget also ends a turn that is
+    under way. The call that reaches it is still paid for."""
+
     def __init__(self, budget: float | None) -> None:
         self.budget = Decimal(str(budget)) if budget is not None else None
         self.total = Decimal(0)
         self.turns_without_price = 0
         self._lock = threading.Lock()
+        self._counted: dict[str, bool] = {}
+        self._stops: list[Callable[[], None]] = []
+
+    @property
+    def used_up(self) -> bool:
+        return self.budget is not None and self.total >= self.budget
+
+    def on_usage(self, run_id: str, usage: ProviderUsage, cost: CallCost | None) -> None:
+        paid = paid_for(usage, cost)
+        with self._lock:
+            self._counted[run_id] = self._counted.get(run_id, True) and paid is not None
+            self.total += paid or 0
+            stops = list(self._stops) if self.used_up else []
+        for stop in stops:
+            stop()
+
+    @contextmanager
+    def ends_with(self, stop: Callable[[], None]) -> Iterator[None]:
+        """Call ``stop`` when the budget is used up while this is open."""
+
+        self._stops.append(stop)
+        try:
+            yield
+        finally:
+            self._stops.remove(stop)
 
     def add(self, answer: Answer) -> None:
+        """Count a run that has ended. The calls that were counted as they came are not again."""
+
         with self._lock:
-            if answer.cost is None:
+            priced = self._counted.pop(answer.result.task_id, None)
+            if priced is None and answer.cost is not None:
+                self.total += Decimal(answer.cost["total"])
+            elif not priced:
                 self.turns_without_price += 1
-                return
-            self.total += Decimal(answer.cost["total"])
 
     def add_cost(self, cost: Decimal | None) -> None:
         """Count a model call made outside an agent's run; None is a call without a price."""
@@ -51,11 +95,14 @@ class Spending:
                 self.total += cost
 
     def check(self) -> None:
-        if self.budget is not None and self.total >= self.budget:
-            raise BudgetReached(
-                f"The budget of {self.budget} is used up ({self.total} spent); raise "
-                "max_budget_usd or start a new run."
-            )
+        if self.used_up:
+            raise BudgetReached(self.told())
+
+    def told(self) -> str:
+        return (
+            f"The budget of {self.budget} is used up ({self.total} spent); raise "
+            "max_budget_usd or start a new run."
+        )
 
     def lines(self, last: Answer | None) -> list[str]:
         lines = [f"  spent this run: {self.total}"]

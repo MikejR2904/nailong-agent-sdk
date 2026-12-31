@@ -171,3 +171,32 @@ def test_planning_mode_does_not_offer_custom_tools(project, home):
         interactive=True,
     )
     assert "shout" not in tool_names(setup.model.calls[0])
+
+
+def test_a_tool_file_that_was_switched_off_is_not_loaded(project, home):
+    path = user_tools(home) / "shout.py"
+    write(path, SHOUT)
+    assert custom_tools.state_of(home, "user", path) == "on"
+    custom_tools.switch_off(home, path)
+    found = custom_tools.load_custom_tools(project, home)
+    assert (found.tools, found.notices, found.untrusted) == ([], [], [])
+    custom_tools.trust(home, path)
+    assert [item.name for item in custom_tools.load_custom_tools(project, home).tools] == ["shout"]
+
+
+def test_a_file_of_the_user_that_changed_after_it_was_trusted_waits(project, home):
+    path = user_tools(home) / "shout.py"
+    write(path, SHOUT)
+    custom_tools.trust(home, path)
+    write(path, SHOUT + "\n# other\n")
+    assert custom_tools.state_of(home, "user", path) == "changed"
+    assert custom_tools.load_custom_tools(project, home).untrusted == [path]
+
+
+def test_a_file_says_which_folders_its_tools_write_to(project, home):
+    write(user_tools(home) / "a.py", SHOUT)
+    write(user_tools(home) / "b.py", 'WRITES = ["docs/"]\n' + SHOUT.replace("shout", "report"))
+    write(user_tools(home) / "c.py", 'WRITES = "docs"\n' + SHOUT.replace("shout", "wrong"))
+    found = custom_tools.load_custom_tools(project, home)
+    assert found.writes == {"shout": None, "report": ("docs",)}
+    assert 'WRITES must be a list of folders such as ["docs"]' in found.notices[0]

@@ -117,6 +117,8 @@ class Parts:
     spending: Spending
     forge: Forge | None = None
     mcp_groups: list[McpTools] = field(default_factory=list)
+    # Put around every tool of the user and every MCP group, by a program that adds to nailong.
+    around_tools: Callable[[Any], Any] | None = None
     hooks_before: list[Any] = field(default_factory=list)
     hooks_after: list[Any] = field(default_factory=list)
     lifecycle: LifecycleHooks | None = None
@@ -246,6 +248,7 @@ class AgentBuilder:
             on_stream=self._on_stream(),
             output=parts.json_schema,
             prices=price_table(parts.config, setup),
+            on_usage=parts.spending.on_usage,
             max_steps=parts.config.max_steps,
             invalid_output_retries=parts.config.invalid_output_retries,
             model_turn_timeout_seconds=parts.config.model_timeout_seconds or None,
@@ -494,7 +497,8 @@ class AgentBuilder:
         if not planning:
             tools.append(notebook_tools(project, protected=PROTECTED))
             tools.append(patch_tool(project, PROTECTED, record_writes=parts.config.workspace))
-            tools.extend(parts.mcp_groups)
+            around = parts.around_tools or (lambda item: item)
+            tools.extend(around(group) for group in parts.mcp_groups)
             if parts.forge is not None:
                 tools.append(parts.forge)
             if parts.background is not None:
@@ -565,6 +569,7 @@ class AgentBuilder:
             before_tool=before,
             after_tool=after,
             prices=price_table(parts.config, chosen),
+            on_usage=parts.spending.on_usage,
             model_turn_timeout_seconds=parts.config.model_timeout_seconds or None,
             tool_timeout_seconds=parts.config.tool_timeout_seconds or None,
             max_steps=spec.get("steps") or parts.config.max_steps,
@@ -667,7 +672,8 @@ class AgentBuilder:
                     )
                 )
                 continue
-            kept.append(item)
+            around = self.parts.around_tools
+            kept.append(item if around is None else around(item))
         return kept
 
     def _subagents(self, setup: ModelSetup) -> list[FunctionTool]:

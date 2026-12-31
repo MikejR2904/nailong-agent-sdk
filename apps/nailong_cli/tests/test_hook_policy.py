@@ -142,3 +142,13 @@ def test_require_sandbox_can_only_be_set_by_the_user_not_a_project(project, home
     (project / ".nailong" / "config.toml").write_text("require_sandbox = true\n", encoding="utf-8")
     config = load_config(project, home=home)
     assert config.require_sandbox is False and "require_sandbox" in config.ignored_project_keys
+
+
+def test_a_hook_that_is_switched_off_does_not_run(project, home):
+    from nailong_cli.config import load_config
+    from tests.conftest import write_user_config
+
+    off = '[[hooks]]\nevent = "pre_tool"\ncommand = "exit 1"\nenabled = false\n'
+    write_user_config(home, off + '[[hooks]]\nevent = "post_tool"\ncommand = "echo"\n')
+    found = load_config(project, home=home, environ={"TEST_KEY": "k"})
+    assert [hook["event"] for hook in found.hooks] == ["post_tool"]

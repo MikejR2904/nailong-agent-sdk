@@ -40,7 +40,7 @@ up) the user's hooks and MCP servers.
 | Subagents | cannot write authoritative memory or decide discoveries; background ones run only what their user-level `allow` list pre-approves | `test_a_subagent_cannot_write_...`, `test_agent_files.py` |
 | Shared state | writes are locked across processes, atomic, revisioned; a dead writer's lock is released at once; edits to one file are claimed per task | `test_multiprocess.py`, `test_plan_durability.py` |
 | Audit trail | each run's event log is hash-chained; an edited or removed line is found | `test_events.py`, `--health` |
-| Spend | `max_budget_usd` stops the next turn; retries are bounded | `test_cost*`, `test_plan_durability.py` |
+| Spend | `max_budget_usd` stops a turn after the call that reaches it, counting what the provider says it charged; retries are bounded | `test_spending.py`, `test_plan_durability.py` |
 
 ## Findings from the evaluation
 

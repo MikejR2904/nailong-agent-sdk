@@ -35,9 +35,10 @@ def edited(
     values: Mapping[str, Any] | None = None,
     tables: Mapping[TablePath, Mapping[str, Any] | None] | None = None,
     rules: list[dict[str, str]] | None = None,
+    hooks: list[dict[str, Any]] | None = None,
 ) -> str:
     """``text`` with these top-level values and whole tables. None takes one away. ``rules``
-    replaces every ``[[rules]]`` entry."""
+    replaces every ``[[rules]]`` entry, and ``hooks`` every ``[[hooks]]`` entry."""
 
     wanted = tomllib.loads(text)
     parts = _split(text.splitlines())
@@ -52,12 +53,15 @@ def edited(
         if table is not None:
             header = ".".join(_key(name) for name in path)
             parts.append((path, _block(f"[{header}]", table)))
-    if rules is not None:
-        parts = [part for part in parts if part[0] != ("[[rules]]",)]
-        parts += [(("[[rules]]",), _block("[[rules]]", rule)) for rule in rules]
-        wanted.pop("rules", None)
-        if rules:
-            wanted["rules"] = [dict(rule) for rule in rules]
+    for name, entries in (("rules", rules), ("hooks", hooks)):
+        if entries is None:
+            continue
+        header = f"[[{name}]]"
+        parts = [part for part in parts if part[0] != (header,)]
+        parts += [((header,), _block(header, entry)) for entry in entries]
+        wanted.pop(name, None)
+        if entries:
+            wanted[name] = [dict(entry) for entry in entries]
     new = "\n".join(line for _, lines in parts for line in lines).strip("\n") + "\n"
     try:
         same = _filled(tomllib.loads(new)) == _filled(wanted)

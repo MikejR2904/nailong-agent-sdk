@@ -189,3 +189,17 @@ def test_the_price_comes_with_the_list_where_the_service_says_it(monkeypatch):
         "output_per_million": 1.2,
     }
     assert offers["b"] is None and offers["c"] is None
+
+
+def test_hooks_are_replaced_and_the_rest_stays(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text(
+        '# mine\nmodel = "m"\n\n[[hooks]]\nevent = "pre_tool"\ncommand = "a"\n', "utf-8"
+    )
+    hooks = [{"event": "post_tool", "command": "b", "enabled": False}]
+    change(path, hooks=hooks)
+    text = path.read_text("utf-8")
+    assert text.startswith("# mine\n")
+    assert tomllib.loads(text) == {"model": "m", "hooks": hooks}
+    change(path, hooks=[])
+    assert "hooks" not in tomllib.loads(path.read_text("utf-8"))

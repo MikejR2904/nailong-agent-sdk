@@ -190,6 +190,7 @@ async def _read(state: ReplState, question: str) -> str:
         workspace=config.workspace,
         evidence=parts.evidence,
         prices=price_table(config, state.setup),
+        on_usage=parts.spending.on_usage,
         name="failure-reader",
         authorization_policy=parts.policy,
     ) as reader:

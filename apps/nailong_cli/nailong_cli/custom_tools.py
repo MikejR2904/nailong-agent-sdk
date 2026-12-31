@@ -14,8 +14,10 @@ from pathlib import Path
 from nailong_agent_sdk.starter import FunctionTool, tool
 
 from .config import PROJECT_DIRECTORY
+from .storage import atomic_write
 
 TRUST_FILE = "trusted-tools.json"
+OFF = "off"
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 TEMPLATE = '''"""A tool for nailong: the agent calls `{name}` and gets what it returns."""
 
@@ -25,7 +27,7 @@ from nailong_agent_sdk.starter import tool
 @tool
 def {name}(text: str) -> str:
     """Say in one sentence what this does and when to use it; the model reads this."""
-    return text.upper()
+    return text.upper()  # PROJECT is the folder of the project, as a Path
 '''
 
 
@@ -35,6 +37,8 @@ class CustomTools:
     notices: list[str] = field(default_factory=list)
     untrusted: list[Path] = field(default_factory=list)
     sources: dict[str, str] = field(default_factory=dict)
+    # The folders each file says its tools write to, in WRITES. None when it does not say.
+    writes: dict[str, tuple[str, ...] | None] = field(default_factory=dict)
 
 
 def tool_folders(project: Path, home: Path) -> list[tuple[str, Path]]:
@@ -67,21 +71,56 @@ def _trusted(home: Path) -> dict[str, str]:
 
 
 def trust(home: Path, path: Path) -> str:
-    known = _trusted(home)
     digest = file_hash(path)
-    known[str(path.resolve())] = digest
-    target = trust_path(home)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(known, indent=2), encoding="utf-8")
+    _note(home, path, digest)
     return digest
 
 
-def _import(path: Path) -> object:
+def switch_off(home: Path, path: Path) -> None:
+    """Load the file no more, until it is trusted again."""
+
+    _note(home, path, OFF)
+
+
+def forget(home: Path, path: Path) -> None:
+    _note(home, path, None)
+
+
+def state_of(home: Path, source: str, path: Path) -> str:
+    """Whether a tool file is loaded: on, off, changed since it was trusted, or new. A file in the
+    folder of the user that was never decided on is on, because only the user puts files there."""
+
+    known = _trusted(home).get(str(path.resolve()))
+    if known is None:
+        return "on" if source == "user" else "new"
+    if known == OFF:
+        return OFF
+    return "on" if known == file_hash(path) else "changed"
+
+
+def _note(home: Path, path: Path, value: str | None) -> None:
+    known = _trusted(home)
+    known.pop(str(path.resolve()), None)
+    if value is not None:
+        known[str(path.resolve())] = value
+    atomic_write(trust_path(home), json.dumps(known, indent=2))
+
+
+def read_tools(path: Path, project: Path) -> tuple[list[FunctionTool], tuple[str, ...] | None]:
+    """Run the file and give its tools, and the folders it says they write to. In the file,
+    ``PROJECT`` is the folder of the project."""
+
+    module = _import(path, project)
+    return _collect(module, path), _writes(module, path)
+
+
+def _import(path: Path, project: Path) -> object:
     name = f"nailong_custom_tool_{hashlib.sha256(str(path).encode()).hexdigest()[:10]}"
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise ImportError(f"{path} cannot be loaded as a Python module.")
     module = importlib.util.module_from_spec(spec)
+    module.__dict__["PROJECT"] = project
     sys.modules[name] = module
     try:
         spec.loader.exec_module(module)
@@ -108,32 +147,37 @@ def _collect(module: object, path: Path) -> list[FunctionTool]:
     )
 
 
+def _writes(module: object, path: Path) -> tuple[str, ...] | None:
+    named = getattr(module, "WRITES", None)
+    if named is None:
+        return None
+    if not isinstance(named, list | tuple) or any(not isinstance(item, str) for item in named):
+        raise ValueError(f'{path}: WRITES must be a list of folders such as ["docs"].')
+    return tuple(item.strip("/") for item in named)
+
+
 def load_custom_tools(project: Path, home: Path) -> CustomTools:
     result = CustomTools()
-    known = _trusted(home)
     taken: dict[str, Path] = {}
     for source, folder in tool_folders(project, home):
         for path in sorted(folder.glob("*.py")) if folder.is_dir() else []:
             if path.name.startswith("_"):
                 continue
-            if source == "project":
-                digest = known.get(str(path.resolve()))
-                if digest is None:
-                    result.untrusted.append(path)
-                    result.notices.append(
-                        f"{path} is not loaded: a project tool file is code, so read it and run "
-                        "/trust-tools to allow it."
-                    )
-                    continue
-                if digest != file_hash(path):
-                    result.untrusted.append(path)
-                    result.notices.append(
-                        f"{path} changed since you trusted it, so it is not loaded; read it and "
-                        "run /trust-tools again."
-                    )
-                    continue
+            state = state_of(home, source, path)
+            if state == OFF:
+                continue
+            if state != "on":
+                result.untrusted.append(path)
+                result.notices.append(
+                    f"{path} is not loaded: a project tool file is code, so read it and run "
+                    "/trust-tools to allow it."
+                    if state == "new"
+                    else f"{path} changed since you trusted it, so it is not loaded; read it and "
+                    "run /trust-tools again."
+                )
+                continue
             try:
-                loaded = _collect(_import(path), path)
+                loaded, writes = read_tools(path, project)
             except BaseException as error:
                 if isinstance(error, KeyboardInterrupt | SystemExit):
                     raise
@@ -162,6 +206,7 @@ def load_custom_tools(project: Path, home: Path) -> CustomTools:
                 )
                 result.tools.append(guarded)
                 result.sources[item.name] = f"{source}: {path}"
+                result.writes[item.name] = writes
     return result
 
 
@@ -184,6 +229,14 @@ def create_tool_file(project: Path, home: Path, name: str, *, user: bool) -> Pat
 def reload_custom_tools(state: object) -> None:
     from .turns import switch_agent
 
-    state.parts.custom_tools = load_custom_tools(state.project, state.home)  # type: ignore[attr-defined]
+    parts = state.parts  # type: ignore[attr-defined]
+    found = load_custom_tools(state.project, state.home)  # type: ignore[attr-defined]
+    before = parts.custom_tools
+    for item in before.tools if before is not None else []:
+        source = before.sources.get(item.name, "")
+        if not source.startswith(("user: ", "project: ")) and item.name not in found.sources:
+            found.tools.append(item)
+            found.sources[item.name] = source
+    parts.custom_tools = found
     switch_agent(state)  # type: ignore[arg-type]
     state.mode_dirty = False  # type: ignore[attr-defined]

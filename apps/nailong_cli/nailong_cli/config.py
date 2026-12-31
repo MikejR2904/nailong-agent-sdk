@@ -85,6 +85,7 @@ DEFAULTS: dict[str, Any] = {
     "diagnostics_on_edit": False,
     "lsp_on_edit": False,
     "instruction_files": (),
+    "skills_off": (),
     "small_model": "",
     "offline": False,
     "api_key_env": "",
@@ -204,6 +205,7 @@ class CliConfig:
     diagnostics_on_edit: bool
     lsp_on_edit: bool
     instruction_files: tuple[str, ...]
+    skills_off: tuple[str, ...]
     small_model: str
     otlp_endpoint: str | None
     offline: bool
@@ -440,6 +442,7 @@ def load_config(
         lsp_on_edit=bool(merged["lsp_on_edit"]),
         lsp=dict(merged.get("lsp", {})),
         instruction_files=tuple(merged["instruction_files"]),
+        skills_off=tuple(merged["skills_off"]),
         small_model=str(merged["small_model"]),
         variants=tables["variants"],
         keybinds=tables["keybinds"],
@@ -453,7 +456,7 @@ def load_config(
         evidence_profile=str(merged["evidence_profile"]),
         max_budget_usd=merged.get("max_budget_usd"),
         project=project,
-        hooks=tuple(merged.get("hooks", ())),
+        hooks=tuple(hook for hook in merged.get("hooks", ()) if hook.get("enabled", True)),
         mcp_servers=dict(merged.get("mcp", {})),
         agents=tables["agents"],
         prices=tables["prices"],
@@ -572,6 +575,9 @@ def _validate(values: dict[str, Any], tables: dict[str, dict[str, Any]]) -> None
         raise ConfigError(
             f"instruction_files must be a list of file names or globs, not {listed!r}."
         )
+    off = values["skills_off"]
+    if not isinstance(off, list | tuple) or any(not isinstance(item, str) for item in off):
+        raise ConfigError(f"skills_off must be a list of skill names, not {off!r}.")
     for name in ("model_timeout_seconds", "tool_timeout_seconds", "run_deadline_seconds"):
         seconds = values[name]
         if isinstance(seconds, bool) or not isinstance(seconds, int | float) or seconds < 0:

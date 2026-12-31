@@ -42,6 +42,7 @@ def ask_small_model[Reply: BaseModel](
         workspace=config.workspace,
         evidence=parts.evidence,
         prices=price_table(config, setup),
+        on_usage=parts.spending.on_usage,
         name=name,
         authorization_policy=parts.policy,
     ) as writer:

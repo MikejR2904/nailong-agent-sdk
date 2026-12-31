@@ -395,7 +395,7 @@ def main(
             extend(parts)
         builder = AgentBuilder(parts)
         try:
-            parts.mcp_groups = _connect(runner, config)
+            parts.mcp_groups = _connect(runner, config, console if extend is not None else None)
         except (ConnectionError, ValueError, AgentSdkError) as error:
             console.error(str(error))
             return EXIT_USAGE
@@ -658,6 +658,7 @@ def _context(
     )
     bundle = load_plugins(plugin_directories(home, args.plugin_dir))
     mcp = {**load_managed(home), **config.mcp_servers, **bundle.mcp}
+    mcp = {name: spec for name, spec in mcp.items() if spec.get("enabled", True)}
     for path in args.mcp_config:
         mcp.update(table_from_json_file(path))
     extra_dirs = _extra_dirs([*config.add_dirs, *map(str, args.add_dir)])
@@ -755,7 +756,11 @@ def _context(
         ),
         todos=TodoList(),
         memory=load_memory(config.project, home, config.instruction_files),
-        skills=load_skills(config.project, home, bundle.skills, console.error),
+        skills=[
+            skill
+            for skill in load_skills(config.project, home, bundle.skills, console.error)
+            if skill.name not in config.skills_off
+        ],
         sandbox_kwargs=sandbox_kwargs,
         spending=Spending(config.max_budget_usd),
         forge=_forge(args, console, config.project / PROJECT_DIRECTORY / "forge"),
@@ -873,10 +878,24 @@ def _label(config: CliConfig, parts: Parts) -> str:
     return choose_sandbox(config, parts.extra_dirs)[1]
 
 
-def _connect(runner: asyncio.Runner, config: CliConfig) -> list[McpTools]:
+def _connect(
+    runner: asyncio.Runner, config: CliConfig, console: Console | None = None
+) -> list[McpTools]:
+    """The tools of the MCP servers. With a console, a server that does not connect is told of and
+    left out, instead of ending the session."""
+
     if not config.mcp_servers:
         return []
-    return [runner.run(connect_mcp(servers_from_table(config.mcp_servers)))]
+    servers = servers_from_table(config.mcp_servers)
+    if console is None:
+        return [runner.run(connect_mcp(servers))]
+    found = []
+    for one in servers:
+        try:
+            found.append(runner.run(connect_mcp([one])))
+        except (ConnectionError, ValueError, AgentSdkError) as error:
+            console.error(str(error))
+    return found
 
 
 def _shutdown(

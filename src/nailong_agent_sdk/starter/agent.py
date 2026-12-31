@@ -22,7 +22,7 @@ from ..agent.base_agent.types import (
     MessageInbox,
     PauseGate,
 )
-from ..agent.cost_model import PriceTable
+from ..agent.cost_model import PriceTable, UsageListener
 from ..agent.evidence_profile import EvidenceProfile
 from ..agent.model import AgentModel, FailoverAgentModel, ModelStreamEvent, ModelStreamListener
 from ..agent.periodic_checkpoints import PeriodicCheckpoints
@@ -131,6 +131,7 @@ class Agent:
         memory: Callable[[], InMemoryEpisodeStore] | None = None,
         history_limit: int | None = None,
         prices: PriceTable | None = None,
+        on_usage: UsageListener | None = None,
         workspace: Path = DEFAULT_WORKSPACE,
         evidence: EvidenceProfile | None = None,
         services: AgentRuntimeServices | None = None,
@@ -191,6 +192,7 @@ class Agent:
         self._memory = memory
         self._history_limit = history_limit
         self._prices = prices
+        self._on_usage = on_usage
         self._sessions = SessionStore(self.services.run_root)
         self._instructions = instructions
         self.inbox = MessageInbox()
@@ -510,6 +512,7 @@ class Agent:
             on_model_stream=listener,
             episode_history_limit=self._history_limit,
             price_table=self._prices,
+            on_usage=self._on_usage,
             inbox=self.inbox,
             pause=self.pause,
             recording=self._recording,

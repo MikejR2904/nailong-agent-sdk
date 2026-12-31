@@ -721,7 +721,7 @@ nailong -p PROMPT                run once, print the answer, exit
 | `--allow RULE`, `--disallow RULE` | per-run permission rules |
 | `--allow-unsandboxed` | permit commands with no sandbox |
 | `--max-turns N` | most model steps in one turn (default 30) |
-| `--max-budget-usd USD` | stop when spending reaches this (needs prices) |
+| `--max-budget-usd USD` | stop when spending reaches this (needs prices, or a provider that says what it charged) |
 | `--system-prompt-append TEXT` | extra instructions for this run |
 | `--json-schema FILE` | make the final answer match a JSON Schema |
 | `--image FILE` | attach an image (repeatable) |
@@ -886,7 +886,10 @@ own folder load at start. A **project** file is code someone else may have put t
 imported until you run `/trust-tools`, which shows the file and asks; the answer is remembered by
 the file's hash, so any edit makes it wait for approval again. Every custom tool asks for approval
 when the agent calls it (unless the author marked it `read_only=True`), and plan mode does not
-offer them. A file that fails to import is named at startup with the error and the rest still
+offer them. In the file, `PROJECT` is the folder of the project, as a `Path`. `WRITES = ["docs"]` says which folders its
+tools write to; the command keeps this and leaves it to a program around it to hold the tool to it.
+The value `"off"` for a file in `trusted-tools.json` keeps it from loading without a notice, and a file of
+your own folder that you once trusted waits when it changes. A file that fails to import is named at startup with the error and the rest still
 load. For something that needs its own process, an MCP server is the better home.
 
 **Subagents.** Besides `[agents.NAME]` in your settings, a subagent can be a Markdown file in
@@ -937,7 +940,9 @@ a running session keeps it until restart). `/mcp preset browser` adds the Playwr
 server (`npx` fetches its package the first time it runs), which gives the agent a browser to
 click and read pages with. Tools of a server can be limited in its table with
 `allow_tools = ["read"]` or `deny_tools = ["delete"]` (the tool names without the `mcp__server__`
-prefix); anything else is refused with a message naming the setting.
+prefix); anything else is refused with a message naming the setting. `enabled = false` in the table
+keeps a server from starting, and in a `[[hooks]]` entry keeps the hook from running. `skills_off =
+["NAME"]` leaves out a skill.
 
 **Hooks.** Shell commands the CLI runs around the agent, set in your **user** file only (a hook is
 a program, so a project cannot add one):
@@ -1371,7 +1376,8 @@ output_per_million = 15.0
 ```
 
 `/cost` then shows spending this run; the status line shows the total; `--max-budget-usd 2` stops
-the next turn once spending reaches the limit. A model with no price is counted as unpriced and
+after the model call that reaches the limit, also in the middle of a turn. What the provider says it
+charged counts before the price table. A model with no price is counted as unpriced and
 `/cost` says which setting to add. `--effort` and `--param` pass provider parameters through.
 
 ## 17. Troubleshooting

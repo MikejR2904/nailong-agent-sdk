@@ -10,7 +10,7 @@ prompt prefix more reusable can be valued before any provider call is made.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from os.path import commonprefix
@@ -148,6 +148,9 @@ def price_usage(usage: ProviderUsage, price: TokenPrice) -> CallCost:
         price,
         cached_reported=usage.cached_input_tokens is not None,
     )
+
+
+UsageListener = Callable[[str, ProviderUsage, CallCost | None], None]
 
 
 @dataclass

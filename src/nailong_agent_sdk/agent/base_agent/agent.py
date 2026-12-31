@@ -91,7 +91,7 @@ from ...tools.tools import (
     ToolExecutor,
     ToolInvocationContext,
 )
-from ..cost_model import PriceTable, RunCostLedger, price_usage
+from ..cost_model import CallCost, PriceTable, RunCostLedger, UsageListener, price_usage
 from ..definition_digest import definition_digests
 from ..model import (
     UNREPORTED_CANCELLATION,
@@ -178,6 +178,7 @@ class BaseAgent:
         on_model_stream: ModelStreamListener | None = None,
         episode_history_limit: int | None = None,
         price_table: PriceTable | None = None,
+        on_usage: UsageListener | None = None,
         tool_authorizer: ToolAuthorizer | None = None,
         require_tool_authorization: bool | None = None,
         recover_from_unknown_tools: bool = False,
@@ -227,6 +228,7 @@ class BaseAgent:
         self._episode_store_factory = episode_store_factory or InMemoryEpisodeStore
         self._episode_history_limit = episode_history_limit
         self.price_table = price_table
+        self._on_usage = on_usage
         self._rehydrated_tokens = 0
         self.cost_ledger = RunCostLedger()
         self._active_memory: InMemoryEpisodeStore | None = None
@@ -2081,8 +2083,15 @@ class BaseAgent:
     def _record_cost(
         self, telemetry_context: TelemetryContext, usage: ProviderUsage, iteration: int
     ) -> None:
+        cost = self._priced(telemetry_context, usage, iteration)
+        if self._on_usage is not None:
+            self._on_usage(telemetry_context.run_id, usage, cost)
+
+    def _priced(
+        self, telemetry_context: TelemetryContext, usage: ProviderUsage, iteration: int
+    ) -> CallCost | None:
         if self.price_table is None:
-            return
+            return None
         binding = self.definition.model_binding
         details = {"iteration": iteration, "request_id": usage.request_id}
         try:
@@ -2099,10 +2108,10 @@ class BaseAgent:
                         f"{error.code}: {error.message}",
                         details=details,
                     )
-            return
+            return None
         self.cost_ledger.record(cost)
         if self.telemetry is None:
-            return
+            return cost
         values = {
             "model.cost": float(cost.total),
             "model.cache_savings": float(cost.savings),
@@ -2117,6 +2126,7 @@ class BaseAgent:
                 unit,
                 details={**details, "kind": "derived-from-provider-usage"},
             )
+        return cost
 
     def _record_request_diagnostics(
         self, task_id: str, telemetry_context: TelemetryContext, iteration: int
