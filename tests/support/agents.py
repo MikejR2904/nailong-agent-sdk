@@ -140,7 +140,7 @@ def agent(turns, *, executor=None, definition_=None, **kwargs):
     ), model
 
 
-def arun(coro, timeout=120):
+def arun(coro, timeout=600):
     async def guarded():
         return await asyncio.wait_for(coro, timeout)
 

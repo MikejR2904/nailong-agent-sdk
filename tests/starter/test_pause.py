@@ -12,7 +12,17 @@ def setup():
 
 
 def resume_after(agent, seconds):
-    threading.Timer(seconds, agent.pause.resume).start()
+    """Resumes that long after the run has begun to wait, however slow its start was."""
+
+    wait, timers = agent.pause.wait_until_resumed, []
+
+    async def waits(cancellation=None):
+        if not timers:
+            timers.append(threading.Timer(seconds, agent.pause.resume))
+            timers[0].start()
+        return await wait(cancellation)
+
+    agent.pause.wait_until_resumed = waits
 
 
 def test_a_paused_run_waits_where_it_is_and_carries_on_when_resumed(tmp_path):
@@ -29,10 +39,10 @@ def test_a_paused_run_waits_where_it_is_and_carries_on_when_resumed(tmp_path):
 
 def test_time_spent_paused_does_not_count_against_the_run_deadline(tmp_path):
     agent = Agent(
-        model=setup(), instructions="Help.", workspace=tmp_path / "w", deadline_seconds=1.0
+        model=setup(), instructions="Help.", workspace=tmp_path / "w", deadline_seconds=5.0
     )
     agent.pause.pause()
-    resume_after(agent, 1.6)
+    resume_after(agent, 5.5)
     answer = asyncio.run(agent.run("Go"))
     agent.close()
     assert answer.ok, answer.reason

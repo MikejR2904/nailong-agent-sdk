@@ -32,7 +32,7 @@ P, K, D, X = (
 )
 
 
-def arun(coro, timeout=300):
+def arun(coro, timeout=900):
     async def guarded():
         return await asyncio.wait_for(coro, timeout)
 

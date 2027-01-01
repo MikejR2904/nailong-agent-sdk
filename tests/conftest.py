@@ -1,6 +1,13 @@
 import pytest
 
+from tests.support.ci_options import do_not_wait_for_the_disk, keep_part
 from tests.support.processes import run_python
+
+do_not_wait_for_the_disk()
+
+
+def pytest_collection_modifyitems(config, items):
+    keep_part(config, items)
 
 
 @pytest.fixture(autouse=True)
