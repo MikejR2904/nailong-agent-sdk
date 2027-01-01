@@ -53,6 +53,8 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install --group dev -e ".[langgraph]" "langchain-core>=1.4,<2"
       - run: python -m pytest -m "not docker" -rfEs --durations=15 --junitxml=sdk-report.xml
+      - if: failure()
+        run: python .github/scripts/name_failures.py sdk-report.xml
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -83,8 +85,10 @@ jobs:
       - name: Test the CLI and report coverage
         working-directory: apps/nailong_cli
         run: |
-          python -m coverage run --source=nailong_cli -m pytest -rfEs --durations=15
+          python -m coverage run --source=nailong_cli -m pytest -rfEs --durations=15 --junitxml=../../cli-report.xml
           python -m coverage report --skip-empty
+      - if: failure()
+        run: python .github/scripts/name_failures.py cli-report.xml
 
   package:
     name: build and install the wheels
