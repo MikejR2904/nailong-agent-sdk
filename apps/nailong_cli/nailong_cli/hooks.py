@@ -34,9 +34,9 @@ LIFECYCLE_EVENTS = (
     "pre_compact",
 )
 SAFE_ENVIRONMENT = (
-    "PATH", "PATHEXT", "SYSTEMROOT", "SystemRoot", "COMSPEC", "WINDIR", "TEMP", "TMP",
-    "TMPDIR", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "USER", "USERNAME", "LANG",
-    "LC_ALL", "TERM", "TZ",
+    "PATH", "PATHEXT", "SYSTEMROOT", "SystemRoot", "SYSTEMDRIVE", "COMSPEC", "WINDIR",
+    "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "USER", "USERNAME",
+    "LANG", "LC_ALL", "TERM", "TZ",
 )  # fmt: skip
 
 

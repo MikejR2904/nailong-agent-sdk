@@ -41,7 +41,7 @@ class EnvironmentPolicy(StrictModel):
 
 def default_native_environment() -> EnvironmentPolicy:
     names = (
-        ["SYSTEMROOT", "WINDIR", "PATH", "PATHEXT", "COMSPEC", "TEMP", "TMP"]
+        ["SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "PATH", "PATHEXT", "COMSPEC", "TEMP", "TMP"]
         if os.name == "nt"
         else ["PATH", "LANG", "LC_ALL", "TMPDIR"]
     )

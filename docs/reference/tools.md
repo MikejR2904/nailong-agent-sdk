@@ -1016,7 +1016,7 @@ Everything between a model's tool request and the real world. `tools.py` defines
 - **class `EnvironmentPolicy`** *(pydantic model; bases: StrictModel)* - An explicit environment allowlist plus literal overrides; the host environment is never inherited implicitly.
   - fields: `allowed_variable_names`, `literal_variables`
   - `EnvironmentPolicy.resolve() -> dict[str, str]` - Returns only the named host variables that exist, plus the literal overrides.
-- `default_native_environment() -> EnvironmentPolicy` - Allowlist-only environment for the native sandbox: `SYSTEMROOT`, `WINDIR`, `PATH`, `PATHEXT`, `COMSPEC`, `TEMP`, `TMP` on Windows and `PATH`, `LANG`, `LC_ALL`, `TMPDIR` elsewhere. · *Called by:* `tools/sandbox.py::NativeSandbox.run`
+- `default_native_environment() -> EnvironmentPolicy` - Allowlist-only environment for the native sandbox: `SYSTEMROOT`, `SYSTEMDRIVE`, `WINDIR`, `PATH`, `PATHEXT`, `COMSPEC`, `TEMP`, `TMP` on Windows and `PATH`, `LANG`, `LC_ALL`, `TMPDIR` elsewhere. · *Called by:* `tools/sandbox.py::NativeSandbox.run`
 - **class `DockerSandboxOptions`** *(pydantic model; bases: StrictModel)* - Container settings: image, network disabled (default), read-only root (default), memory/cpu limits, extra binds and four opt-in hardening settings that are off unless set: `drop_capabilities`, `no_new_privileges`, `pids_limit` and `user`.
   - fields: `image`, `network_disabled`, `read_only_root`, `memory_bytes`, `cpu_limit`, `extra_binds`
 
