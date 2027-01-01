@@ -102,13 +102,11 @@ The store could already restore archived episodes with their archived prerequisi
 
 - The cached-input counter is read from `prompt_tokens_details.cached_tokens`; other providers' fields are not
   parsed, and cache-write charges are not modelled.
-- The effect on real provider cache hits is unmeasured. It needs live calls to compare `cached_input_tokens`
-  before and after, which has not been done.
+- The effect on real cache hits was measured on one provider and one model only (section 7).
 - Reordering the volatile keys and removing the duplicate tool text change what the model reads, not what it is
   told; whether answer quality is unaffected is also unmeasured.
-- Cache-aware compaction trades utility for prefix reuse using a tolerance the host chooses; its real effect on
-  provider cache hits is unmeasured. The tool-result cache and the retrieval changes are tested offline only.
-- Nothing here has been run against a live model.
+- Cache-aware compaction trades utility for prefix reuse using a tolerance the host chooses; on the one
+  provider measured it changed nothing (section 7). The tool-result cache and the retrieval changes are tested offline only.
 
 ## 7. Measured on a real provider
 

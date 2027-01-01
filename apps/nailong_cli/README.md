@@ -7,17 +7,17 @@ hooks, MCP servers, subagents, plugins, images, background commands, extra direc
 worktree per session, `/compact`, an undo for what it changes, and reviewed creation of its own
 tools. There is no login or account: you bring an API key and everything runs locally.
 
-**New here? Read [`docs/cli-guide.md`](../../docs/cli-guide.md), a task-by-task guide.**
+**New here? Read the [CLI guide](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/cli-guide.md), which goes task by task.** What it has and lacks
+next to Claude Code and Codex is in [the comparison](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/cli-parity.md).
 
-It implements the baseline that Claude Code and Codex share; see
-[`docs/cli-parity.md`](../../docs/cli-parity.md) for what is built, partly built and not built, and
-[`docs/interactive-cli.md`](../../docs/interactive-cli.md) for the design. It is tested end to end
-with scripted models and **has not been run against a live model yet**.
+## Install
+
+Requires Python 3.12 or newer. Neither package is on PyPI yet, so install from a checkout of the
+repository:
 
 ```bash
-cd apps/nailong_cli
-uv sync
-uv run nailong --help
+uv tool install --editable apps/nailong_cli   # from the repository root
+nailong --setup                               # choose a model service and save your key
 ```
 
 ## Configure
@@ -87,7 +87,7 @@ offline = true                     # refuse any setting that reaches beyond your
 ```
 
 No key is needed unless you set `api_key_env`. `offline` (or `--offline`) is read only from your
-user file, so a project cannot switch it off. See [`docs/local-models.md`](../../docs/local-models.md)
+user file, so a project cannot switch it off. See [`docs/local-models.md`](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/local-models.md)
 for what the server must offer and what `offline` does and does not guarantee.
 `invalid_output_retries` (default 2) is how many times in a row the model is asked again after an
 unusable reply.
@@ -152,10 +152,11 @@ Inside, type a message, or:
 
 ## Known limits
 
-- Not yet run against a live model. The model's replies are JSON turns, so the live view extracts
-  the `answer` text as it streams; with a custom `--json-schema` it prints at the end instead.
-- bubblewrap and Seatbelt are tested on the command lines they build, not run; background jobs,
-  worktrees and the prompt_toolkit prompt were not exercised in a real terminal here.
+- It has done real work with a few hosted models through OpenRouter, mostly small ones. Self-hosted
+  model servers were tested only as local stand-ins.
+- With a custom `--json-schema` the answer prints at the end instead of as it streams.
+- bubblewrap and Docker run for real in CI on Linux. Seatbelt on macOS has never been run.
+- Windows has no sandbox of its own here; Docker is the only way to isolate commands there.
 - A shell command can still edit `.nailong/config.toml` unless a sandbox keeps it read-only.
   Saved rules and hooks are outside the project, so such an edit cannot grant itself permission.
 - Deliberately absent: OAuth or any account, IDE integration, desktop, remote or cloud sessions,
@@ -163,6 +164,9 @@ Inside, type a message, or:
 
 ## Tests
 
+From `apps/nailong_cli` in the repository:
+
 ```bash
+uv sync
 uv run pytest
 ```

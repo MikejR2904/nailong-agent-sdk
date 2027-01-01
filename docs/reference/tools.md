@@ -19,7 +19,7 @@ Everything between a model's tool request and the real world. `tools.py` defines
 | [`tools/core/services.py`](#toolscoreservicespy---portable-governed-tools-dispatcher-services-and-web-search) | 501 | portable governed tools: dispatcher, services and web search |
 | [`tools/decision_signatures.py`](#toolsdecision_signaturespy---decisions-a-decider-signs-with-their-own-key) | 102 | decisions a decider signs with their own key |
 | [`tools/delegation.py`](#toolsdelegationpy---delegated-sub-runs-on-isolated-git-worktrees) | 128 | delegated sub-runs on isolated git worktrees |
-| [`tools/delegation_receipts.py`](#toolsdelegation_receiptspy---signed-delegation-receipts:-authority-passed-on-narrowed-at-each-hop-checked-offline) | 475 | signed delegation receipts: authority passed on, narrowed at each hop, checked offline |
+| [`tools/delegation_receipts.py`](#toolsdelegation_receiptspy---signed-delegation-receipts-authority-passed-on-narrowed-at-each-hop-checked-offline) | 475 | signed delegation receipts: authority passed on, narrowed at each hop, checked offline |
 | [`tools/elastic_requests.py`](#toolselastic_requestspy---agent-side-queue-and-tool-executor-for-elastic-spawn-requests) | 164 | agent-side queue and tool executor for elastic spawn requests |
 | [`tools/os_sandbox.py`](#toolsos_sandboxpy---sandbox-backends-built-on-the-operating-systems-own-tools-bubblewrap-and-seatbelt) | 188 | sandbox backends built on the operating system's own tools: bubblewrap and Seatbelt |
 | [`tools/escalation.py`](#toolsescalationpy---decide-which-calls-a-person-must-look-at-so-that-the-prompts-that-remain-are-worth-reading) | 252 | decide which calls a person must look at, so that the prompts that remain are worth reading |

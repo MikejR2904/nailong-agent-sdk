@@ -2,9 +2,9 @@
 
 Compared against the public documentation of Claude Code (CLI reference, commands, memory,
 permissions) and the Codex CLI at the time of writing. "Built" means implemented in
-`apps/nailong_cli` and tested with scripted models. A small live-model run has been made
-(`openai/gpt-4o-mini` through OpenRouter); see `docs/cli-review-2026-11-06.md` for what was checked
-against Claude Code, Codex and OpenCode and what still differs.
+`apps/nailong_cli` and tested with scripted models. The checks behind this
+page are in [history/cli-review-2026-11-06.md](history/cli-review-2026-11-06.md); what has run with real
+models is in the guide's [known limits](cli-guide.md#known-limits).
 
 ## Built
 

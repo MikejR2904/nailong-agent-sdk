@@ -12,11 +12,11 @@ from __future__ import annotations
 import importlib
 import inspect
 import json
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from ..foundations.atomic_io import replace_atomic, unique_temporary_path
 from ..foundations.contracts import StrictModel
+from ..foundations.version import package_version as installed_version
 
 
 class PublicApiSymbol(StrictModel):
@@ -44,7 +44,7 @@ def build_public_api_catalog() -> PublicApiCatalog:
     symbols = [_describe_symbol(name, getattr(package, name)) for name in sorted(package.__all__)]
     return PublicApiCatalog(
         package_name="nailong-agent-sdk",
-        package_version=_package_version(),
+        package_version=installed_version(),
         symbols=symbols,
     )
 
@@ -79,10 +79,3 @@ def _describe_symbol(name: str, value: object) -> PublicApiSymbol:
         module=str(getattr(value, "__module__", "nailong_agent_sdk")),
         documentation=documentation.splitlines()[0] if documentation else None,
     )
-
-
-def _package_version() -> str:
-    try:
-        return version("nailong-agent-sdk")
-    except PackageNotFoundError:
-        return "uninstalled-source-tree"

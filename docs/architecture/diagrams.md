@@ -1,7 +1,7 @@
 # nailong-agent-sdk - architecture diagrams
 
-Every diagram below was drawn from the source on branch `sdk_fix` (commit `5812431`), not from
-the reference docs alone. File names in the labels are real modules under
+Every diagram below was drawn from the source at commit `5812431`, not from the reference docs
+alone. Parts added since then, such as the adapters for other agent SDKs, are not in them. File names in the labels are real modules under
 `src/nailong_agent_sdk/`. Render with any Mermaid viewer (GitHub, VS Code "Markdown Preview
 Mermaid Support", mermaid.live).
 

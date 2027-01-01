@@ -12,18 +12,20 @@ It has two layers:
   multi-agent graphs, verification gates, an MCP server, and the evidence layer. Every starter
   object exposes it, so nothing is hidden when you outgrow the short path.
 
-Requires Python 3.12 or newer. Status: alpha (`0.1.0`).
+Requires Python 3.12 or newer. Status: alpha. The interface can still change between versions; what
+changed is in the [changelog](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/CHANGELOG.md).
 
 ## Install
 
+The packages are not on PyPI yet. From a checkout of this repository:
+
 ```bash
-pip install -e .                       # the SDK, from a checkout
+pip install -e .                              # the SDK
 uv tool install --editable apps/nailong_cli   # the `nailong` command, on PATH everywhere
 ```
 
-Both are built as wheels in CI and installed into a clean environment as a check. They are not on
-PyPI yet; `.github/workflows/release.yml` publishes them (SDK first, then the CLI) when a `v*` tag is
-pushed, once a PyPI trusted publisher is set up for each project.
+Extras, added as `pip install -e ".[NAME]"`: `langchain`, `langgraph`, `openai-agents`, `claude-agent`
+and `agent-hooks` connect agents built on other SDKs, and `otel` exports traces.
 
 ## A first agent
 
@@ -246,8 +248,8 @@ agent = Agent(..., tools=dev_tools(Path("my-project")), approve=ask_user)
     `default_os_sandbox()` picks the right one or returns `None`. Windows has no equivalent here;
     use Docker.
   - your own `sandbox=` backend (anything with the `SandboxBackend.run` shape).
-  The OS backends are unit-tested for the command line and profile they build; the tests that run
-  a real sandbox (`pytest -m os_sandbox`) only run on Linux or macOS and have not been run yet.
+  CI runs bubblewrap and Docker for real on Linux. Seatbelt is checked only for the profile it
+  builds, because no macOS machine has run it.
   They narrow what a command can reach; they are not a complete jail (no seccomp filter, and the
   command keeps your rights over what is left open).
 - On Windows a command is written to a temporary batch file so it runs as written.
@@ -290,9 +292,8 @@ What this does **not** do, so you know what you are relying on:
 - By default tests and calls run in a **Docker container**: no network, read-only root, the forge
   directory mounted read-only, all capabilities dropped, no new privileges, 64 processes, memory
   and CPU limits, an unprivileged user. It needs a reachable Docker daemon and an image with
-  `python` (`docker_image=`, default `python:3.12-slim`; pin yours by digest). This path is tested
-  here with a recording backend; the tests that start a real container (`pytest -m docker`) need
-  a running daemon and were not run on the machine that wrote them.
+  `python` (`docker_image=`, default `python:3.12-slim`; pin yours by digest). CI runs the
+  tests that start a real container (`pytest -m docker`); they need a running daemon.
 - `Forge(..., isolation="native")` runs tools as a subprocess with your user's rights; you must ask
   for it, and then the reviewer reading the code is the only control.
 - The code note shown to the reviewer is a reading aid, not a security check.
@@ -368,49 +369,49 @@ nailong-agent-sdk-dev --help
 ```
 
 The developer command inspects runs, finds where a failed one went wrong and verifies the
-evidence. How the evidence works, and what it does and does not protect against, is in
-[docs/standards-mapping.md](docs/standards-mapping.md).
+evidence. What the evidence does and does not protect against is in
+[docs/limits.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/limits.md) and [docs/threat-model.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/threat-model.md).
 
 ## A terminal app
 
-`apps/nailong_cli` is an interactive command line built on this layer: approvals before writes
-and commands, optional sandboxing, saved and forkable sessions and reviewed tool creation. See
-[apps/nailong_cli/README.md](apps/nailong_cli/README.md) and
-[docs/interactive-cli.md](docs/interactive-cli.md); [docs/cli-parity.md](docs/cli-parity.md); hosting your own model, including an offline mode: [docs/local-models.md](docs/local-models.md); building a team of agents: [docs/multi-agent-tutorial.md](docs/multi-agent-tutorial.md)
-compares it with Claude Code and Codex. It has not been run against a live model.
+`nailong` is an interactive command line built on this layer: approvals before writes and commands,
+optional sandboxing, saved and forkable sessions and reviewed tool creation. Start with
+[its README](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/apps/nailong_cli/README.md) and the [CLI guide](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/cli-guide.md).
 
 ## Going deeper
 
 | To | Read |
 |---|---|
-| find the file that owns a behaviour | [docs/where-things-live.md](docs/where-things-live.md) |
-| see every module, class and function | [docs/reference/README.md](docs/reference/README.md) |
-| understand the evidence layer against standards | [docs/standards-mapping.md](docs/standards-mapping.md) |
-| run several agents as a graph, add memory, expose an MCP server | the examples in `examples/` and the reference above |
+| see every guide | [docs/README.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/README.md) |
+| run an example without a key | [examples/README.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/examples/README.md) |
+| build a team of agents | [docs/multi-agent-tutorial.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/multi-agent-tutorial.md) |
+| use the records with another agent SDK | [docs/framework-observability.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/framework-observability.md) |
+| host your own model | [docs/local-models.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/local-models.md) |
+| find the file that owns a behaviour | [docs/where-things-live.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/where-things-live.md) |
+| see every module, class and function | [docs/reference/README.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/reference/README.md) |
+| compare the evidence layer with standards | [docs/standards-mapping.md](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/standards-mapping.md) |
 
 The starter layer only composes these parts. Reach the full objects through `agent.definition`,
 `agent.services` and `answer.result`.
 
 ## Limits
 
-- The starter layer has been tested with scripted models only. It has not been run against a live
-  provider yet, so the first live run is the real check of the prompt and the output format.
+- The test suites use scripted models and local servers. Real work was run through OpenRouter and
+  Fireworks with a handful of models, mostly small ones, so how another model behaves is not known.
 - Two adapters are built in: the Claude Messages API and OpenAI-style Chat Completions. A provider
   with neither needs an adapter that implements `AgentModel`; wrap it in `ModelSetup` to use it
-  with `Agent`. Neither adapter has been run against a paid live provider since the starter layer
-  was added; they are tested against a local server that returns each provider's documented
-  response shapes.
+  with `Agent`. The Claude adapter has been tested only against a local server that returns the
+  documented responses, not against the paid service.
 - HTTP errors from the Claude adapter carry `OPENAI_COMPATIBLE_*` codes and say "OpenAI-compatible
   provider", because both adapters share one JSON transport. The `ANTHROPIC_MESSAGES_*` codes
   cover everything after the response arrives.
 - `dev_tools` gives a shell and file editing but no web tool and no interactive terminal. Native
   command execution is supervised, not isolated.
-- Streaming is implemented for both adapters but only tested against a local server that sends
-  each provider's documented event format.
+- Streaming from the Claude adapter is likewise tested only against a local server.
 - Evidence signing keeps its key and anchors in your home directory by default
   (`NAILONG_ANCHOR_HOME`). That protects against edits to the workspace, not against a process
   that can also read that directory. See the threat model in the reference.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/MikejR2904/nailong-agent-sdk/blob/master/LICENSE).

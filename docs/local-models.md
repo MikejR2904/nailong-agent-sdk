@@ -8,7 +8,7 @@ servers that use a URL.
 
 **Status.** Tested against local fake servers that behave like these (no key, plain HTTP,
 streaming, reasoning blocks in the reply). **Not yet run against a real local model**: no runtime
-or GPU was available where this was written. Try your model with a one-line task first.
+or GPU was available, and hosted models were used instead. Try your model with a one-line task first.
 
 ## What your server must offer
 

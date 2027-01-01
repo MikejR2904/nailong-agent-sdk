@@ -7,7 +7,7 @@ prepare one mathematical formulation of the whole SDK for the paper. For each su
 the algorithm as it actually runs, written as mathematics, then what is wrong, what is shallow, and
 what the SDK does not answer.
 
-Sources read: the CA2 report (EE4002R, 19 pages), `docs/observability-formal-model.md`, and the
+Sources read: the CA2 report (EE4002R, 19 pages), `docs/research/observability-formal-model.md`, and the
 modules cited below. Not read in depth: OTLP export, MCP client, profiler, the CLI's UI code,
 semantic compaction internals, the optimization solvers beyond their contracts.
 

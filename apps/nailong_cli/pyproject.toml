@@ -4,11 +4,31 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nailong-cli"
-version = "0.1.0"
-description = "Interactive command line for nailong-agent-sdk: a coding agent with approvals, sandboxing, sessions and reviewed tool creation"
+dynamic = ["version"]
+description = "A coding agent in your terminal that asks before it changes anything and keeps a record you can verify"
+readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = ["nailong-agent-sdk", "prompt_toolkit>=3.0,<4", "rich>=13", "keyring>=25"]
+license-files = ["LICENSE"]
+authors = [{ name = "David Michael Indraputra" }]
+keywords = ["agent", "cli", "coding-agent", "llm", "mcp", "terminal"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development",
+]
+dependencies = ["nailong-agent-sdk>=0.1.0,<0.2", "prompt_toolkit>=3.0,<4", "rich>=13", "keyring>=25"]
+
+[project.urls]
+Homepage = "https://github.com/MikejR2904/nailong-agent-sdk"
+Documentation = "https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/README.md"
+Changelog = "https://github.com/MikejR2904/nailong-agent-sdk/blob/master/CHANGELOG.md"
+Issues = "https://github.com/MikejR2904/nailong-agent-sdk/issues"
 
 [project.scripts]
 nailong = "nailong_cli.cli:main"
@@ -31,8 +51,14 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
 
+[tool.hatch.version]
+path = "nailong_cli/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["nailong_cli"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["nailong_cli", "LICENSE", "README.md"]
 
 [tool.mypy]
 python_version = "3.12"

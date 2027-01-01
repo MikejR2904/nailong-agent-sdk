@@ -28,7 +28,9 @@ Run the type check for `--platform win32` as well when you touch platform-specif
 - Every failure message names the exact field, status or exception, not a generic wrapper.
 - Keep test modules topical and under about 500 lines; shared fixtures go in the folder's
   `conftest.py`, helpers in `tests/support`.
-- Do not change the package version in a feature change.
+- Do not change the package version in a feature change. How a version is released is in
+  `docs/operations.md`.
+- Add a line to the top version of `CHANGELOG.md` for anything a user would notice.
 - Repository files use CRLF line endings on Windows; do not rewrite whole files to change them.
 
 ## Tests that need a key

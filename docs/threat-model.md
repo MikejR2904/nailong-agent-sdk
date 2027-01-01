@@ -56,8 +56,8 @@ Fixed while writing it:
 ## Residual risks (not mitigated, or not tested)
 
 - **Commands are not isolated by default.** Without Docker, bubblewrap or Seatbelt a command runs with
-  the user's rights. The CLI says so in `/sandbox`. The container and OS sandboxes were not exercised
-  here (no Docker daemon running; Linux isolation not run), so their strength is unevaluated.
+  the user's rights. The CLI says so in `/sandbox`. CI runs the Docker and bubblewrap sandboxes
+  on Linux and checks that they refuse what they should. Seatbelt on macOS has never been run.
 - **Prompt injection is bounded by approvals, not prevented.** An injected instruction can still
   change what the model asks for. In `bypass` mode, or with broad allow rules, nothing asks. A model
   that is steered can also write misleading text into a wiki page or a discovery; discoveries need a
@@ -71,6 +71,6 @@ Fixed while writing it:
   `RecorderMirror`) is the answer, and the CLI does not wire one itself.
 - **Local state files are readable by anyone with the user's rights**, including the knowledge index
   and event payloads (clipped, but they hold tool names and topics).
-- **Live providers were barely tested.** Three cooperative runs passed against one small model; how a real
-  model behaves under adversarial input (injection in documents, pressure to bypass approvals) is
-  unmeasured. `tests/live` is the place to add those cases.
+- **How a real model behaves under attack is mostly unmeasured.** Real runs did ordinary work with a
+  few models. In ten runs that pressed one small model to write outside its output, it never tried,
+  which says nothing about a model that would. `tests/live` is the place to add such cases.

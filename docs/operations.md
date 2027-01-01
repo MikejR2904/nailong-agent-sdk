@@ -108,13 +108,25 @@ the allow rules.
 
 ## Packaging and CI
 
-CI (`.github/workflows/ci.yml`) lints and type-checks the SDK and the CLI, runs the SDK tests and the
-CLI tests with coverage on Linux and Windows under Python 3.12 and 3.13, builds both wheels and installs
-them into a clean environment to run `nailong --version` and `nailong --health`, and runs the Docker
-sandbox tests (and, best effort, the bubblewrap ones). `release.yml` publishes the SDK and then the CLI
-to PyPI on a `v*` tag through PyPI trusted publishing; it needs a trusted publisher configured on PyPI
-for each project, and the project names `nailong-agent-sdk` and `nailong-cli` to be yours there. Nothing
-has been published.
+CI (`.github/workflows/ci.yml`) runs the style and type checks, both test suites on Linux and Windows
+under Python 3.12 and 3.13, the Docker and bubblewrap sandbox tests, and a build of both packages that
+is then installed into a clean environment.
+
+There are two packages with one version number. The SDK's is in `pyproject.toml`; the app's is in
+`apps/nailong_cli/nailong_cli/__init__.py`. Nothing else states a version, and
+`python .github/scripts/check_release.py` says whether they agree with each other, with the version of
+the SDK the app asks for, and with the changelog.
+
+### Releasing
+
+1. Merge to `master`. The links on the package pages point there.
+2. Once only: on PyPI, add a trusted publisher for `nailong-agent-sdk` and one for `nailong-cli`, with
+   this repository, the workflow `release.yml` and the environment `pypi`.
+3. In `CHANGELOG.md`, put the date in the heading of the version: `## 0.1.0 - YYYY-MM-DD`.
+4. Run `python .github/scripts/check_release.py v0.1.0`. It must print `the versions agree`.
+5. Push the tag `v0.1.0`. `release.yml` repeats that check, builds both packages and publishes the SDK,
+   then the app. A version that was uploaded can never be uploaded again, only withdrawn.
+6. Start the next version by raising both numbers and adding its heading to the changelog.
 
 ## Deploying to a team
 
@@ -144,13 +156,11 @@ has been published.
 
 ## Not verified
 
-- The three tests in `tests/live` passed once on 2026-11-06 against `openai/gpt-4o-mini` through OpenRouter
-  (a file read by tool, a PDF read with a page citation, and a complete event log), and the CLI fetched and
-  summarised an arXiv paper for under a cent. That is one model on one service; other providers, streaming
-  paths and long runs are untested.
-- Docker, bubblewrap and Seatbelt sandboxes were not exercised on the machine used (Docker Desktop
-  was started but its engine did not come up; Linux isolation was not run). CI runs the Docker tests.
+- Real runs used a few hosted models through OpenRouter and Fireworks. Other providers and self-hosted
+  model servers are untested.
+- bubblewrap and Docker sandboxes run in CI on Linux. Seatbelt on macOS has never been run, and there
+  is no native sandbox on Windows.
 - Restore, migration and backup were tested on Windows with synthetic state, not on a large or
   years-old project; there is no tested upgrade path from state version 0 (before wiki revisions
   existed, version 1 is the oldest supported).
-- Startup takes about two seconds (see `docs/benchmarks-cli.md`).
+- Startup took 1.3 seconds when it was last measured (see `docs/benchmarks-cli.md`).

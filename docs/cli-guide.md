@@ -4,10 +4,8 @@ A coding agent in your terminal. It reads your project, proposes changes, and as
 a file or runs a command. This guide is task-ordered; the reference for every flag is
 `nailong --help`, and for the design see [interactive-cli.md](interactive-cli.md).
 
-**Honest status.** The CLI is tested end to end with scripted models and, in short runs, against
-one cheap hosted model. It has **not** been run against a real self-hosted model, and the
-bubblewrap, Seatbelt, background-job, worktree and full-screen prompt paths have not been exercised
-in a real terminal. Read [Known limits](#known-limits) before relying on it.
+**Status.** Alpha. It has done real work with a few hosted models, and the rest is tested with
+scripted ones. Read [Known limits](#known-limits) before relying on it.
 
 ## Contents
 
@@ -28,7 +26,11 @@ in a real terminal. Read [Known limits](#known-limits) before relying on it.
 15. [Self-hosted models and offline mode](#15-self-hosted-models-and-offline-mode)
 16. [Cost, budget and effort](#16-cost-budget-and-effort)
 17. [Troubleshooting](#17-troubleshooting)
-18. [Known limits](#known-limits)
+18. [Events, health and operations](#18-events-health-and-operations)
+19. [Hooks written for Claude Code](#19-hooks-written-for-claude-code)
+20. [Sharing hooks and MCP servers in a project](#20-sharing-hooks-and-mcp-servers-in-a-project)
+21. [Output for programs](#21-output-for-programs)
+22. [Known limits](#known-limits)
 
 ---
 
@@ -668,7 +670,7 @@ steps). The refusal is also printed.
 | `/mode [NAME]` | show or set the permission mode |
 | `/permissions` | saved rules: `allow TOOL[:PATTERN]`, `remove N` |
 | `/model [NAME]` | show or switch the model |
-| `/status` `/doctor` | what is configured; check the setup |
+| `/status` `/config` `/doctor` | what is configured; each setting and where it comes from; check the setup |
 | `/context` | what is sent each turn |
 | `/compact [focus]` | summarise the session so far |
 | `/cost` | spending this run (needs prices, section 16) |
@@ -676,13 +678,15 @@ steps). The refusal is also printed.
 | `/sessions` `/resume` `/fork [N]` `/new` `/clear` | sessions; `/sessions delete ID` removes a saved one (asks first; not the one you are in); `/sessions import FILE [name]` turns a Claude Code or Codex transcript (`.jsonl`) into a session you can `/resume` |
 | `/models [text]` | asks the model service which models it offers (`GET /models`, with your key) and switches to the one you pick; `/model NAME` switches directly |
 | `/web [on\|off]` `/web search [on\|off]` | shows or changes web access (page and document fetching; web search) for this session without restarting; refused while `offline` is set. A message with a link while web is off gets a one-line hint |
+| `/rename NAME` | name this session, so `-r NAME` resumes it |
+| `/image` | attach the picture on the clipboard to your next message |
 | `/search TEXT` `/export [file]` | find in sessions; write markdown |
 | `/init` | draft `AGENTS.md` (asks before saving) |
 | `/diff` `/review` | show your uncommitted changes; have the agent review them (read-only) |
 | `/rewind [N]` `/redo` | undo changes (section 8); `/redo` puts back what the last `/rewind` undid, until the next turn |
 | `/editor [text]` | write a long prompt in `$VISUAL` or `$EDITOR` and send it |
 | `/stats [days]` | runs, event statuses and the busiest events over the last days (default 7) |
-| `/connect` | choose a model service, save the settings and switch to it now |
+| `/connect` `/login` | choose a model service, save the settings and switch to it now |
 | `/ci github\|github-review\|gitlab [write]` | a workflow that runs nailong from issue comments, reviews pull requests inline, or runs in a pipeline |
 | `/plan REQUEST` | split a request into tasks; run them as a team or keep it in one agent |
 | `/plan list\|show ID\|resume [ID]\|abandon ID` | unfinished team plans: see them, continue only what is left, or drop one |
@@ -752,9 +756,10 @@ nailong -p PROMPT                run once, print the answer, exit
 | `--plugin-dir DIR` | load a plugin folder |
 | `--web` / `--search` | let the agent fetch pages / search the web |
 | `--offline` | refuse any setting that reaches beyond your network |
-| `-c` / `-r ID` / `--fork ID --at N` / `--fork-session` / `-n NAME` | sessions |
+| `-c` (`--continue`), `-r ID` (`--resume`), `--fork ID --at N`, `--fork-session`, `-n NAME` (`--name`) | sessions |
+| `-p [PROMPT]` (`--print`) | run once and exit; without a prompt it reads standard input |
 | `--autocompact` | summarise old turns automatically (already the default) |
-| `--daemon` `--daemon-status` `--daemon-stop` `--daemon-interval S` | stay running and run scheduled prompts when due (one daemon at a time; the interval is at least 10 s); say whether it runs; ask it to stop |
+| `--daemon` `--daemon-status` `--daemon-stop` `--daemon-interval S` `--daemon-ticks N` | stay running and run scheduled prompts when due (one daemon at a time; the interval is at least 10 s, and `N` ends it after that many rounds); say whether it runs; ask it to stop |
 | `--health` | report the state of this project's agent files (event logs, plans, stale memory, evidence coverage) and exit 1 if any is broken; with `--output json` for a scheduler |
 | `--backup FILE` `--verify-backup FILE` `--restore FILE` `--migrate` | save, check, restore and upgrade the agent state under `.nailong/`; see `docs/operations.md` |
 | `--review [BASE]` | print a read-only review of uncommitted changes and exit |
@@ -828,6 +833,7 @@ model_timeout_seconds = 300    # one model call; 0 = no limit
 tool_timeout_seconds = 600     # one tool call; 0 = no limit
 run_deadline_seconds = 0       # a whole turn; 0 = no limit (the default)
 checkpoint_interval_seconds = 60  # sign a checkpoint when a turn starts and this often; 0 = only at its end (user file only)
+authorization_policy = ""      # JSON file of who may decide which calls; a call below it is refused (user file only)
 evidence_profile = ""          # settings file of an outside recorder or model gateway; see evidence-outside.md (user file only)
 ssh_hosts = []                 # hosts the agent may open remote shells on (user file only)
 hook_env = []                  # extra environment variables passed to hook commands (user file only)
@@ -1429,7 +1435,7 @@ gives the agent its last words back. A model with no price is counted as unprice
 `/doctor` checks the key, settings files, git, and sandbox. `--verbose` shows full tool arguments;
 `--debug-file run.jsonl` records the stream.
 
-## Events, health and operations
+## 18. Events, health and operations
 
 Everything the CLI does is also written to a typed event log, one per run, under
 `.nailong/events/`: `session`, `turn`, `tool`, `plan` and `task` spans (each a start and an end that
@@ -1445,18 +1451,7 @@ run is killed, the next start closes its open spans as `interrupted`. Hooks get 
 not be verified are in `docs/operations.md`; the threat model and its tests in `docs/threat-model.md`;
 measured timings in `docs/benchmarks-cli.md`.
 
-## Known limits
-
-- Not run against a real self-hosted model (none was available).
-- bubblewrap and Seatbelt are tested on the command lines they build, not executed.
-- Background jobs, `--worktree` and the interactive prompt were exercised only through test harnesses (a captured terminal), not by a person at a real terminal.
-- A shell command can still edit `.nailong/config.toml` unless a sandbox keeps it read-only; saved
-  rules and hooks live outside the project, so such an edit cannot grant itself permission.
-- `/rewind` cannot undo effects outside the project and added directories.
-- Deliberately absent: login/OAuth and accounts, IDE integration, desktop/remote/cloud sessions, a
-  plugin marketplace, `/cd`. See [cli-parity.md](cli-parity.md).
-
-## Hooks written for Claude Code
+## 19. Hooks written for Claude Code
 
 A hook that uses a Claude Code event name or a `matcher` follows Claude Code's conventions:
 
@@ -1485,7 +1480,7 @@ command = "python check_command.py"
   `protocol = "claude"` to switch one over.
 - `/hooks` lists the hooks in force.
 
-## Sharing hooks and MCP servers in a project
+## 20. Sharing hooks and MCP servers in a project
 
 A project's `.nailong/config.toml` may define `[[hooks]]` and `[mcp.NAME]`, but they run programs,
 so they are ignored until you approve them. Run `nailong --trust-project` (or `/trust-project`
@@ -1497,7 +1492,7 @@ settings name a service and the project's file names another place: otherwise a 
 could have your key and your conversation sent to its own server. All other project settings that
 could widen access (`offline`, `require_sandbox`, `ssh_hosts`, and so on) stay user-only.
 
-## Output for programs
+## 21. Output for programs
 
 `--output json` prints one summary object. `--output stream-json` prints this tool's own events.
 `--output claude-stream-json` prints the event shapes Claude Code's stream uses, so programs
@@ -1506,3 +1501,15 @@ written for it can read the stream: `system` (init), `assistant`, `user` (tool r
 `nailong -p` with no prompt reads the prompt from standard input. With `--input-format stream-json`
 it reads one `{"type": "user", "message": {"content": "..."}}` object per line instead and runs a
 turn for each; the `system` init event lists the tools.
+
+## Known limits
+
+- Real runs used a few hosted models through OpenRouter, mostly small ones. No self-hosted model server
+  was available, so that path was tested only with local stand-ins.
+- bubblewrap and Docker run for real in CI on Linux. Seatbelt on macOS has never been run, and Windows
+  has no sandbox of its own here.
+- A shell command can still edit `.nailong/config.toml` unless a sandbox keeps it read-only; saved
+  rules and hooks live outside the project, so such an edit cannot grant itself permission.
+- `/rewind` cannot undo effects outside the project and added directories.
+- Deliberately absent: login/OAuth and accounts, IDE integration, desktop/remote/cloud sessions, a
+  plugin marketplace, `/cd`. See [cli-parity.md](cli-parity.md).

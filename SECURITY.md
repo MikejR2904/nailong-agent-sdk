@@ -20,4 +20,5 @@ need approval, but nothing detects an injected instruction.
 
 ## Supported versions
 
-Only the latest commit on the default branch is supported until a release is published.
+The latest release gets fixes. Until the first one is published, that is the latest commit on the
+default branch.

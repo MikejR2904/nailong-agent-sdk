@@ -5,7 +5,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | File | Lines | Role |
 |---|---:|---|
 | [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 442 | public surface of the developer utilities |
-| [`developer_tools/files_behind_result.py`](#developer_toolsfiles_behind_resultpy---which-files-a-rejected-tool-result-rests-on,-who-wrote-them-and-which-had-to-change) | 179 | which files a rejected tool result rests on, who wrote them and which had to change |
+| [`developer_tools/files_behind_result.py`](#developer_toolsfiles_behind_resultpy---which-files-a-rejected-tool-result-rests-on-who-wrote-them-and-which-had-to-change) | 179 | which files a rejected tool result rests on, who wrote them and which had to change |
 | [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 207 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -531,7 +531,6 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `build_public_api_catalog() -> PublicApiCatalog` - Imports the package and describes each `__all__` name in sorted order. · *Called by:* `developer_tools/catalog.py::write_public_api_catalog`, `developer_tools/cli.py::_catalog`
 - `write_public_api_catalog(path: Path) -> PublicApiCatalog` - Writes the catalogue as indented sorted JSON through a temporary file and returns it. · *Called by:* `developer_tools/cli.py::_catalog`
 - `_describe_symbol(name: str, value: object) -> PublicApiSymbol` - Classifies a value as class, function, module or its type name. · *Called by:* `developer_tools/catalog.py::build_public_api_catalog`
-- `_package_version() -> str` - Installed version of `nailong-agent-sdk`, or `uninstalled-source-tree`. · *Called by:* `developer_tools/catalog.py::build_public_api_catalog`
 
 ---
 

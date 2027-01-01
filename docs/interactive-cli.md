@@ -72,8 +72,8 @@ for approval, 130 interrupted. With no TTY, an action that needs approval is ref
 assumed, unless the rule for it is already in the project config.
 
 **Status.** `apps/nailong_cli` implements this page and the baseline that Claude Code and Codex
-share; [cli-parity.md](cli-parity.md) lists what is built, partly built and deliberately not built (accounts and OAuth among them: this is research tooling that runs locally with your own API key). It is tested
-with scripted models and has not been run against a live model.
+share; [cli-parity.md](cli-parity.md) lists what is built, partly built and deliberately not built (accounts and OAuth among them: this is research tooling that runs locally with your own API key). What has been run
+for real is in the guide's [known limits](cli-guide.md#known-limits).
 
 **Output.** Plain text that works in any terminal, including Windows; colour only on a TTY and
 off with `--no-color`. No cursor tricks that break when piped.

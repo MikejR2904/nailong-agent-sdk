@@ -5,17 +5,20 @@ build-backend = "hatchling.build"
 [project]
 name = "nailong-agent-sdk"
 version = "0.1.0"
-description = "Extensible Python BaseAgent runtime, grounded retrieval, governed orchestration, deterministic controller, profiling, verification gates, and MCP harness for the Agent-Assisted Design framework"
+description = "Run AI agents under permissions you choose, and keep a tamper-evident record of every step that others can verify"
+readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "David Michael Indraputra" }]
-keywords = ["agent", "asic", "eda", "mcp", "rtl", "verification"]
+keywords = ["agent", "audit", "llm", "mcp", "multi-agent", "observability", "provenance", "verification"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Software Development :: Libraries",
 ]
 dependencies = [
@@ -34,6 +37,12 @@ dependencies = [
   "starlette>=0.27",
   "uvicorn>=0.31.1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/MikejR2904/nailong-agent-sdk"
+Documentation = "https://github.com/MikejR2904/nailong-agent-sdk/blob/master/docs/README.md"
+Changelog = "https://github.com/MikejR2904/nailong-agent-sdk/blob/master/CHANGELOG.md"
+Issues = "https://github.com/MikejR2904/nailong-agent-sdk/issues"
 
 [project.scripts]
 nailong-agent-sdk-dev = "nailong_agent_sdk.developer_tools.cli:main"
@@ -106,6 +115,9 @@ select = ["E", "F", "I", "UP"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/nailong_agent_sdk"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src/nailong_agent_sdk", "CHANGELOG.md", "LICENSE", "README.md"]
 
 [tool.mypy]
 python_version = "3.12"

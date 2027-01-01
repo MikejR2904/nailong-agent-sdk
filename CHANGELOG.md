@@ -1,16 +1,37 @@
 # Changelog
 
-All notable changes are listed here. The project has not published a release yet; everything is
-under "Unreleased" until the first tag.
+All notable changes are listed here. Nothing has been published yet: 0.1.0 will be the first release,
+and its heading gets a date on that day.
 
-## Unreleased
+## 0.1.0 - not released
+
+The first version of two packages: `nailong-agent-sdk`, which runs agents under permissions you choose
+and keeps a record of every step that others can verify, and `nailong-cli`, a coding agent for the
+terminal built on it. The lists below are in order of work, newest first.
 
 ### CLI
+- Several model services by name, `SERVICE:MODEL` wherever a model is named, and settings edited in place.
+  A project's file can no longer send your key or your conversation to another address.
+- The context budget counts tokens as the provider does, and old results are dropped in groups so that
+  cached input stays usable.
+- Near the end of a money budget the agent is asked for its report. If the budget ends first, you are shown
+  where the work stands, taken from the record. A stop says who or what ended the run.
+- The agent can say what each possible cause of a problem would show before it checks, and results rule
+  causes out (`/inquiries`). `/trace` follows a wrong text back to where it came from.
+- Memory: the whole conversation is kept and searchable, older turns are sent as short checked notes, and a
+  handover is compared with what the receiving agent was given. `/lessons` draws general lessons from
+  several past cases; one counts only after you accept it. Files of what was learned are sealed, and
+  `/memory check` names any that something else changed.
+- `/plan` teams: each task's result is checked before it is used (`task_check`, `task_review`), each attempt
+  edits its own copy of the project, and `/reject` takes a result back and redoes only what used it.
+- Hooks get the run and call ids that name a call in the signed record.
+- Commands on Windows get `SYSTEMDRIVE`, so no folder named `%SystemDrive%` appears.
+- Nailong on the start screen (`startup_art`), where there is colour and room.
 - A user-only `evidence_profile` setting keeps the evidence with a recorder and a model gateway
   outside your account. `/verify` then reports a run that was erased here but is still held there,
   and compares the run's model calls with the gateway's. The CLI refuses to start when a service is
   down or `base_url` goes around the gateway. Setup steps are in `docs/evidence-outside.md`.
-- A built-in wiki pack, `ic-design`: 63 linked pages on the digital IC flow with Synopsys and
+- A built-in wiki pack, `ic-design`: 70 linked pages on the digital IC flow with Synopsys and
   Cadence tools (RTL coding, arithmetic architectures, verification, synthesis, DFT, place and
   route, signoff, tool guides, message pages, debug playbooks, a bibliography, a verification log
   against books and papers, and a page of research-driven optimizations). `/wiki packs` and `/wiki install ic-design` write it into the
@@ -44,6 +65,20 @@ under "Unreleased" until the first tag.
   hooks; `--input-format stream-json`; the init event lists the tools.
 
 ### SDK
+- Failure attribution. `trace_impact` lists every later run that received a bad file or answer.
+  `locate_failure` finds the turn after which going on no longer succeeds, `assess_blame` and `prove_blame`
+  test a blamed turn by putting it right and running again, and `check_cause` says whether an explanation is
+  true to the recorded turns. A failure is followed through files as well as answers.
+- One signed status per result (accepted, unknown or withdrawn), which files, findings, memory and later
+  tasks follow. `run_team` takes a check that accepts, rejects or cannot tell, and redoes only what a late
+  rejection reached.
+- `integrations/adaptation`: optional adapters that record, trace and stop agents on LangGraph, the OpenAI
+  Agents SDK, the Claude Agent SDK and Agent Hooks, and an import of OpenTelemetry traces.
+- A trace can end at a lesson, a past turn, a wiki page or a finding, and runs record which lessons they
+  were shown and built on.
+- Results that are incomplete are marked as such, permissions and approver keys are enforced, and runs
+  survive interruptions of the provider.
+- An id that LangChain made up is no longer recorded as the provider's.
 - `python -m nailong_agent_sdk.observability.model_gateway` runs a gateway that holds the provider
   key and keeps its own signed ledger of model requests and replies. A new `model-calls` check
   reports calls the run's record left out, invented or altered.
@@ -561,6 +596,8 @@ under "Unreleased" until the first tag.
 - Refusals can carry a reason to the model (`Refusal`).
 
 ### Project
+- The documentation has an [index](docs/README.md); dated audits and research notes have their own folders.
+- `.github/scripts/check_release.py` stops a release whose tag, packages and changelog disagree.
 - CI runs lint, types, SDK and CLI tests on Linux and Windows, a bubblewrap sandbox job, a Docker
   sandbox job and a wheel build.
 - Added `SECURITY.md`, `CONTRIBUTING.md` and this file.

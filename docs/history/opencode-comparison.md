@@ -8,7 +8,7 @@ discontinued. The providers page was truncated when read, so the provider count 
 claim ("75+") and was not counted.
 
 Status for `nailong`: **have** · **partial** · **missing** · **by decision** (see
-[cli-parity.md](cli-parity.md)).
+[cli-parity.md](../cli-parity.md)).
 
 ## 1. Where things live
 

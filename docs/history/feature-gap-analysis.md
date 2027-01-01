@@ -17,7 +17,7 @@ repository was not read. A dash (`-`) under a product means *not seen in the pag
 
 **Status key for `nailong`.** `have` · `partial` · `SDK only` (the SDK has it, the CLI does not
 expose it) · `missing` · `by decision` (left out on purpose; see
-[cli-parity.md](cli-parity.md)).
+[cli-parity.md](../cli-parity.md)).
 
 ## 1. Surfaces and distribution
 
