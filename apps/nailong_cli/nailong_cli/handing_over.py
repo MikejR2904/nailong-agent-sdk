@@ -79,6 +79,7 @@ def said_before(state: ReplState, limit: int = CONVERSATION_CHARS) -> str:
     if pieces and notice is not None:
         pieces.append(notice)
     pieces += inquiry_lines(state)
+    pieces += assumption_lines(state)
     return "\n\n".join(pieces)
 
 
@@ -97,6 +98,17 @@ def inquiry_lines(state: ReplState) -> list[str]:
         ]
         lines.append("\n".join(pieces))
     return lines
+
+
+def assumption_lines(state: ReplState) -> list[str]:
+    """What a plan would build on and nobody has tested, the most costly first."""
+
+    kept = state.parts.assumptions
+    return [
+        f"Taken for granted and not tested: {item['assumption']} Wrong if: {item['wrong_if']} "
+        "Plan a task that tests it before the tasks that build on it."
+        for item in (kept.to_test() if kept is not None else [])
+    ]
 
 
 def _noted(turn: dict[str, Any]) -> str:

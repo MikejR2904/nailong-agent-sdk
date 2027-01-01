@@ -125,6 +125,40 @@ most 2.6 points. With 40 inquiries 59 of 60 flows were faster with the quick fix
 The flows, the noise and the agent are invented. Whether a real model follows the advice, names the kinds of
 causes the same way each time and gains from it has not been measured.
 
+## Does it learn which assumptions to doubt?
+
+`python -m benchmarks.learning.assume`, 400 random flows, 1 January 2027, no model called, about ten seconds. A
+piece of work rests on six assumptions of ten kinds. A test costs 1 to 40 minutes, a wrong one that was not
+tested 10 to 240. The record holds 30 settled assumptions from each of five other flows. Whether kinds break
+at like rates in different flows is the premise, and a simulation cannot show it, so it is varied. The table
+gives minutes per piece of work, for the first piece in a new flow and for the mean of 15.
+
+| What decides which to test | rates all shared: first, mean | half shared | nothing shared |
+| --- | --- | --- | --- |
+| Test nothing | 144, 152 | 151, 155 | 165, 155 |
+| Test everything | 94, 92 | 89, 92 | 92, 91 |
+| Cost and damage only, no record | 52, 52 | 54, 52 | 57, 53 |
+| This flow's own record | 52, 47 | 54, 51 | 57, 48 |
+| Both records, kinds ignored | 52, 52 | 55, 54 | 57, 53 |
+| **Both records by kind, as in the app** | **43, 42** | **55, 50** | **59, 48** |
+| The same, other flows always trusted | 42, 42 | 54, 50 | 64, 50 |
+| True rates known | 39, 39 | 48, 46 | 42, 41 |
+
+- Most of the gain needs no learning. Weighing damage against the time of a test takes about 40% less time
+  than testing everything.
+- If kinds carry over fully, the record of other flows saves 19% (± 7 points) on the first piece of work in a
+  flow never seen. If they carry over by half it saves nothing there (-1% ± 5). If not at all it does no
+  clear harm (-3% ± 4).
+- The app works out from the record how far kinds carry over. Against always trusting other flows that
+  saves 8% (± 6) on the first piece when nothing is shared and costs 2% (± 2) when everything is.
+- A first version always trusted other flows and lost 11% on the first piece when nothing was shared. The
+  change was made on other random flows than these.
+
+So whether this helps with real projects depends on one fact that nobody has measured: do the same kinds of
+assumptions break in different chip flows? `/assumptions record` collects what is needed to find out. Here the
+agent also knows every assumption, its kind and its cost, and learns in the end whether each was wrong. Real
+agents will miss some and guess the rest.
+
 ## A planted lesson: which signal tells that it did harm?
 
 `planted.py` gives the agent one lesson that is right, wrong, too narrow or outdated, and compares four

@@ -20,6 +20,9 @@ from .shell_sessions import make_shell_sessions
 
 WRITES_PROSE = frozenset(
     {
+        "assumption_rely",
+        "assumption_state",
+        "assumption_test",
         "discovery_publish",
         "inquiry_close",
         "inquiry_observe",

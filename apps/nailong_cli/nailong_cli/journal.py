@@ -196,6 +196,7 @@ def project_journals(state_root: Path) -> list[Journal]:
             ("discoveries", "discoveries"),
             ("errors", "past errors"),
             ("inquiries", "inquiries"),
+            ("assumptions", "assumptions"),
         )
     ]
     found.append(Journal(state_root / "status" / "withdrawn.jsonl", "withdrawn results"))

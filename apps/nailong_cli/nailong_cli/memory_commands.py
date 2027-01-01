@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .journal import project_journals
+from .journal import Journal, project_journals
 from .memory import memory_text
 from .pins import MAX_PIN_CHARS
 from .state import ReplState
@@ -102,16 +102,24 @@ def _memory(state: ReplState, arguments: list[str]) -> bool:
     return True
 
 
+def _journals(state: ReplState) -> list[Journal]:
+    """Those of the project, and the one in the person's folder that all projects share."""
+
+    kept = state.parts.assumptions
+    shared = [] if kept is None else [kept.kinds_journal]
+    return [*project_journals(state.project / ".nailong"), *shared]
+
+
 def problems_kept(state: ReplState) -> list[str]:
     """Which files of what was learned were changed by something else, and are not used."""
 
-    found = [journal.problem() for journal in project_journals(state.project / ".nailong")]
+    found = [journal.problem() for journal in _journals(state)]
     return [problem for problem in found if problem]
 
 
 def _trust(state: ReplState) -> list[str]:
     lines = []
-    for journal in project_journals(state.project / ".nailong"):
+    for journal in _journals(state):
         kept = journal.trust()
         if kept is not None:
             count = len(journal.read())

@@ -13,6 +13,9 @@ READ_ONLY = frozenset({"read_file", "glob", "grep"})
 IDENTICAL_WRITES = frozenset({"write_file"})
 WHOLE_OR_NOTHING = frozenset({"write_file", "edit_file"})
 LEAVES_FILES_ALONE = READ_ONLY | {
+    "assumption_rely",
+    "assumption_state",
+    "assumption_test",
     "discovery_list",
     "discovery_read",
     "inquiry_close",

@@ -2,7 +2,8 @@
 
 A summary keeps what a turn said and loses where it came from. The turns stay in the session with
 the run that made each one, so what a withdrawal reaches can still be found after /compact. A
-turn that built on a lesson found wrong since, and did not test it, is followed the same way.
+turn that built on a lesson or an assumption found wrong since, and did not test it, is followed the
+same way.
 """
 
 from __future__ import annotations
@@ -51,6 +52,8 @@ class Doubts:
         withdrawn = status.withdrawn()
         lessons = state.parts.lessons
         doubtful = {} if lessons is None else lessons.doubtful()
+        if state.parts.assumptions is not None:
+            doubtful = {**state.parts.assumptions.doubtful(), **doubtful}
         now = (state.session.id, len(withdrawn), tuple(sorted(doubtful)))
         if now == self._known:
             return self._turns

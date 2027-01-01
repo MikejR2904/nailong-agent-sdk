@@ -31,6 +31,7 @@ from nailong_agent_sdk.tools.authorization_policy import AuthorizationPolicy
 from .agent_files import BackgroundAgents, ScopedApprover
 from .apply_patch import patch_tool
 from .approvals import Approver
+from .assumptions import Assumptions
 from .background import BackgroundJobs
 from .checkpoints import CheckpointStore
 from .claims import ArtifactClaims
@@ -156,6 +157,7 @@ class Parts:
     lessons: Lessons | None = None
     errors: PastErrors | None = None
     inquiries: Inquiries | None = None
+    assumptions: Assumptions | None = None
 
 
 def authorization_policy(config: CliConfig) -> AuthorizationPolicy | None:
@@ -399,6 +401,16 @@ class AgentBuilder:
                     "Kinds of causes looked at in this project before, the ones that were real "
                     f"most often first: {'; '.join(kinds)}. Use these names for kind when one fits."
                 )
+        if parts.assumptions is not None and mode != "explore":
+            pieces.append(
+                "Before work that would be costly to do again, ask what you take for granted that "
+                "nobody checked: units, whether the limits given are complete, what a tool's "
+                "output means, whether a test is like real use, whether a file is the current one. "
+                "Write down with assumption_state what could be wrong and would cost work, and "
+                "test it first when that is cheaper than the work it puts at risk. Name what "
+                "builds on one with assumption_rely. In your answer, tell the user which ones you "
+                "relied on and did not test. Small or obvious ones need no note."
+            )
         if parts.discoveries is not None:
             pieces.append(
                 "Publish a finding others should build on with discovery_publish (a claim plus the "
@@ -523,6 +535,8 @@ class AgentBuilder:
             tools.extend(parts.lessons.tools())
         if parts.inquiries is not None and mode != "explore":
             tools.extend(parts.inquiries.tools(results))
+        if parts.assumptions is not None and mode != "explore":
+            tools.extend(parts.assumptions.tools(results))
         if not planning and parts.custom_tools is not None:
             tools.extend(self._custom(tools))
         tools.extend(self._subagents(setup))

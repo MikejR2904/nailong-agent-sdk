@@ -28,6 +28,7 @@ from nailong_agent_sdk.starter import Answer, Forge, McpTools, ModelSetup, Sessi
 from . import __version__, acp, credentials, mcp_serve, schedule, server
 from .agent_files import load_agent_files
 from .approvals import NOT_SANDBOXED, Approver
+from .assumptions import Assumptions
 from .background import make_background
 from .build import (
     EFFORT_LEVELS,
@@ -75,6 +76,7 @@ from .notes import NotesStore
 from .past_errors import PastErrors
 from .permissions import PermissionStore, permissions_path
 from .pins import Pins
+from .places import user_directory
 from .plugins import load_plugins, plugin_directories
 from .post_edit import PostEdit, checkers_from_table
 from .recall import Recall
@@ -763,9 +765,18 @@ def _context(
     recall.lessons = lessons
     errors = PastErrors(config.project / ".nailong" / "errors", run_status)
     recall.errors = lessons.errors = errors
+    assumptions = Assumptions(
+        config.project / ".nailong" / "assumptions",
+        user_directory(home) / "assumptions",
+        session=lambda: recall.current(),
+        status=run_status,
+        events=events,
+        say=lambda text: console.line(console.style(f"  {text}", "yellow")),
+    )
     inquiries = Inquiries(
         config.project / ".nailong" / "inquiries",
         lessons=lessons,
+        assumptions=assumptions,
         withdrawn=recall.withdrawn,
         session=lambda: recall.current(),
         status=run_status,
@@ -811,6 +822,7 @@ def _context(
         lessons=lessons,
         errors=errors,
         inquiries=inquiries,
+        assumptions=assumptions,
         claims=ArtifactClaims(config.project / ".nailong" / "claims", config.project),
         pins=Pins(config.project, home),
         plans=PlanJournal(config.project / ".nailong" / "tasks"),

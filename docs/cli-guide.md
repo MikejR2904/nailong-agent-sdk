@@ -585,6 +585,30 @@ unless the goal itself needs it, such as running the tests. A result that was al
 the prediction confirms nothing, and the goal counts as reached only with words of a tool result that show
 it. `/inquiries` lists them and `/inquiries ID` shows what was predicted and what came out.
 
+**It questions what it takes for granted.** An inquiry tells apart the causes that somebody named. It cannot
+find what nobody doubted. So the agent writes down what it assumed without checking when work would be lost if
+it were wrong: a unit, that the limits it was given are complete, what the output of a tool means, that a test
+is like real use. Each assumption says what would show that it is wrong, how much work is lost then, and how
+long a test takes. It is settled by words of a tool result, compared by the program where a bound was given,
+or by you.
+
+`/assumptions find` has the small model read the last three turns for what the agent did not notice, which
+costs one call. Each find must quote the words it was read from. Figures in the last answer that stand in
+nothing the agent was given are listed without a model.
+
+- Which one to test first follows from how likely its kind is wrong, the work at risk and the time of the
+  test. Those worth a test come with your next message, and `/plan` puts the test before the work.
+- When no cause fits a result, the agent is asked what all its causes take for granted. Before it concludes it
+  is shown what it has not tested, and a conclusion names what it rests on.
+- When one turns out wrong, the turns that relied on it are marked, with what was built on them, and the agent
+  is told not to rely on them. It tells you what it would do again; you decide.
+- `/assumptions record` counts how often each of ten kinds was wrong. These counts are kept in `~/.nailong` for
+  all your projects, as the kind, the verdict and a code for the project, without any text. How far one
+  project foretells another is worked out from the counts, and your own project weighs more with time.
+
+An assumption that the agent does not state and the reader does not find stays hidden. The minutes are the
+agent's guesses, and without a bound the verdict is the agent's own; `/assumptions ID` shows which it was.
+
 **What was learned is sealed.** Lessons, past errors, inquiries, findings, withdrawn results and the steps of a
 plan are files under `.nailong`, one event a line. Each line carries a seal made with this computer's key over
 the event and the line before it, and the number of lines is also kept in your account outside the project. If
@@ -766,6 +790,7 @@ steps). The refusal is also printed.
 | `/lessons [find\|ID\|accept ID\|reject ID\|failed ID WHAT]` | general lessons drawn from several past cases |
 | `/trace WRONG TEXT` | where a wrong text in an answer came from |
 | `/inquiries [ID\|record]` | what the agent predicted, what came out and what it ruled out; `record` shows which checks tell most and how far its certainty can be relied on |
+| `/assumptions [find\|record\|ID]` `/assumptions broke\|held\|accept\|drop\|reopen ID [WHY]` | what was taken for granted and what rests on it; `find` lets the small model look for more in the last turns, `record` shows which kinds turn out wrong; the second form is your own say |
 | `/agents` | subagents (files and settings) and the ones running in the background |
 | `/mcp` | MCP servers and their tools; `/mcp add NAME COMMAND...`, `/mcp add NAME URL`, `/mcp preset browser`, `/mcp remove NAME` |
 | `/schedule` | prompts that run on a timetable: `list`, `add WHEN -- PROMPT`, `remove ID`, `install` |

@@ -46,6 +46,8 @@ POINT_EVENTS = {
     "discovery.rejected": ("id",),
     "inquiry.predicted": ("id", "prediction"),
     "inquiry.observed": ("id", "prediction"),
+    "assumption.stated": ("id",),
+    "assumption.settled": ("id",),
     "wiki.written": ("page", "revision"),
     "memory.compacted": ("turns",),
     "recovery.closed": ("event_type",),

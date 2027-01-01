@@ -8,6 +8,7 @@ from pathlib import Path
 
 from nailong_agent_sdk.foundations.errors import AgentSdkError
 
+from .assumption_commands import ASSUMPTION_COMMANDS, ASSUMPTION_HELP
 from .build import effort_parameters
 from .causes import CAUSE_COMMANDS, CAUSE_HELP
 from .custom_tools import reload_custom_tools, trust
@@ -471,6 +472,7 @@ WORKFLOW_HELP = {
     **MEMORY_HELP,
     **TOKEN_HELP,
     **LESSON_HELP,
+    **ASSUMPTION_HELP,
     **CAUSE_HELP,
     **MODEL_HELP,
     **LIVE_HELP,
@@ -505,6 +507,7 @@ WORKFLOW_COMMANDS = {
     **MEMORY_COMMANDS,
     **TOKEN_COMMANDS,
     **LESSON_COMMANDS,
+    **ASSUMPTION_COMMANDS,
     **CAUSE_COMMANDS,
     **MODEL_COMMANDS,
     **LIVE_COMMANDS,

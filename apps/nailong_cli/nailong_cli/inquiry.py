@@ -16,28 +16,35 @@ together say about how to investigate is counted in ``investigating``.
 
 from __future__ import annotations
 
-import inspect
 import json
-import re
-import time
-from collections import deque
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from nailong_agent_sdk.developer_tools.lineage_records import MEMORY_REF
-from nailong_agent_sdk.starter import FunctionTool, ToolEvent, tool
+from nailong_agent_sdk.starter import FunctionTool, tool
 from pydantic import BaseModel, Field
 
 from .discoveries import LOCK_STALE_SECONDS, LOCK_WAIT_SECONDS
 from .investigating import Experience, surprise, tested
 from .journal import Journal
+from .measured import (
+    Expected,
+    Results,
+    checked_bounds,
+    fits_bounds,
+    names_measure,
+    only_one_reading,
+    quoted,
+    say_bounds,
+)
 from .ranking import rank
 from .run_status import RunStatus, producing_run
 from .storage import exclusive
 
 if TYPE_CHECKING:
+    from .assumptions import Assumptions
     from .events import EventLog
     from .lessons import Lessons
 
@@ -46,18 +53,9 @@ MAX_CAUSES = 8
 MAX_TEXT = 500
 MAX_KIND = 60
 MAX_REASON = 2_000
-RESULTS_KEPT = 60
-RESULT_CHARS = 100_000
 EARLIER = 3
 ENOUGH_PREDICTIONS = 4
 MAIN = "main"
-NOT_A_RESULT = ("agent_", "discovery_", "inquiry_", "lesson_", "memory_", "notes_", "recall_")
-NOT_RESULTS = frozenset({"todo_write", "use_skill", "wiki_read", "wiki_search", "wiki_write"})
-_NO = re.compile(r"\b(?:no|not|never|without|0|zero)\s+$", re.IGNORECASE)
-_BEFORE = 12
-_WORD = re.compile(r"[a-z]{3,}")
-_STEM = 4
-_NUMBER = re.compile(r"[-+−]?\d[\d,]*(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
 
 class Cause(BaseModel):
@@ -68,79 +66,13 @@ class Cause(BaseModel):
     values: dict[str, float] | None = None
 
 
-class Expected(BaseModel):
-    cause: str = Field(description="The id of an open cause, such as c1.")
-    at_least: float | None = None
-    at_most: float | None = None
-    text: str = Field(default="", description="Exact words the result holds if this is it.")
-    not_text: str = Field(default="", description="Exact words it holds if this is not it.")
-    likely: float | None = Field(
-        default=None, ge=0, le=1, description="How likely the result is to hold this, 0 to 1."
-    )
-
-    def bounds(self) -> dict[str, Any]:
-        words = {"text": self.text.strip() or None, "not_text": self.not_text.strip() or None}
-        found = {"at_least": self.at_least, "at_most": self.at_most, **words}
-        return {name: value for name, value in found.items() if value is not None}
-
-
-class Results:
-    """The tool results one agent has seen, to tell what it knew when it predicted."""
-
-    def __init__(self) -> None:
-        self.count = 0
-        self._kept: deque[tuple[int, str, str]] = deque(maxlen=RESULTS_KEPT)
-        self._began: dict[str | None, float] = {}
-        self._took: dict[int, float] = {}
-
-    def before_tool(self, event: ToolEvent) -> None:
-        self._began[event.call_id] = time.monotonic()
-
-    def timed(self, approve: Callable[[Any], Any] | None) -> Callable[[Any], Any] | None:
-        """The same approver; the time a person takes to answer does not count as the check's."""
-
-        if approve is None:
-            return None
-
-        async def ask(request: Any) -> Any:
-            verdict = approve(request)
-            if inspect.isawaitable(verdict):
-                verdict = await cast(Awaitable[Any], verdict)
-            self._began[request.call_id] = time.monotonic()
-            return verdict
-
-        return ask
-
-    def after_tool(self, event: ToolEvent) -> None:
-        began = self._began.pop(event.call_id, None)
-        if event.tool.startswith(NOT_A_RESULT) or event.tool in NOT_RESULTS:
-            return
-        if event.result is None:
-            return
-        self.count += 1
-        if began is not None:
-            self._took[self.count] = time.monotonic() - began
-        text = " ".join(" ".join(_strings(event.result.output)).split())
-        self._kept.append((self.count, event.tool, text[:RESULT_CHARS]))
-
-    def text(self, number: int) -> str:
-        return next((text for kept, _, text in self._kept if kept == number), "")
-
-    def seconds(self, after: int, until: int) -> float:
-        """How long the tools ran that gave the results after one and up to another."""
-
-        return sum(self._took.get(number, 0.0) for number in range(after + 1, until + 1))
-
-    def holding(self, quote: str) -> list[tuple[int, str]]:
-        return [(number, name) for number, name, text in self._kept if quote in text]
-
-
 class Inquiries:
     def __init__(
         self,
         directory: Path,
         *,
         lessons: Lessons | None = None,
+        assumptions: Assumptions | None = None,
         withdrawn: Callable[[list[str]], str | None] = lambda runs: None,
         session: Callable[[], str | None] = lambda: None,
         events: EventLog | None = None,
@@ -151,6 +83,7 @@ class Inquiries:
         self._directory = directory
         self.journal = Journal(directory / "journal.jsonl", "inquiries")
         self._lessons = lessons
+        self._assumptions = assumptions
         self._withdrawn = withdrawn
         self._session = session
         self._events = events
@@ -164,6 +97,7 @@ class Inquiries:
         return Inquiries(
             self._directory,
             lessons=self._lessons,
+            assumptions=self._assumptions,
             withdrawn=self._withdrawn,
             session=self._session,
             events=self._events,
@@ -184,11 +118,13 @@ class Inquiries:
             ident = f"q-{len(self._states()) + 1:04d}"
             self._write("opened", ident, **body, causes=named, owner=self._owner)
         state = self.get(ident)
+        related = self._assumptions.related(goal) if self._assumptions is not None else []
         return {
             **self.brief(state),
             **_warned(named),
             **earlier,
             **self.experience().next_checks(state),
+            **({"assumptions_on_this": related} if related else {}),
         }
 
     def predict(
@@ -213,7 +149,7 @@ class Inquiries:
             for item in expected:
                 if item.cause not in opened:
                     raise ValueError(f'"{item.cause}" is not an open cause; open: {sorted(opened)}')
-                bounds[item.cause] = _checked(item)
+                bounds[item.cause] = checked_bounds(item.cause, item)
                 if item.likely is not None:
                     likely[item.cause] = item.likely
             if not bounds:
@@ -247,44 +183,27 @@ class Inquiries:
         """Compare a value that stands in a tool result with what was predicted. ``seen`` is how
         many results the agent had when it predicted."""
 
-        words = " ".join(quote.split())
-        found = results.holding(words) if words else []
-        after = [name for number, name in found if number > seen]
-        whole = results.text(found[-1][0]) if found else ""
-        if not after:
-            raise ValueError(
-                "The quote must be copied from the result of a tool you ran after the prediction. "
-                + (
-                    "This one is only in an earlier result."
-                    if found
-                    else "No result holds these words. Run the check yourself; the answer of "
-                    "another agent and your own notes do not count."
-                )
-            )
-        number = _number(value)
-        if value.strip() not in words and (
-            number is None or number not in {_number(item) for item in _NUMBER.findall(words)}
-        ):
-            raise ValueError(f'The value "{value}" does not stand in the quote.')
+        read = quoted(value, quote, results, seen)
         with self._locked():
             state = self._active(ident)
             item = _prediction(state, prediction)
             if "value" in item:
                 raise ValueError(f"{prediction} already has its result: {item['value']}.")
             fits = {
-                cause: _fits(bounds, number, whole) for cause, bounds in item["expected"].items()
+                cause: fits_bounds(bounds, read.number, read.whole)
+                for cause, bounds in item["expected"].items()
             }
-            _only_one_reading(item["expected"], fits, number, words, whole)
-            named = _names(item["measure"], words)
+            only_one_reading(item["expected"], fits, read)
+            named = names_measure(item["measure"], read.words)
             self._write(
                 "observed",
                 ident,
                 prediction=prediction,
                 value=value.strip()[:MAX_TEXT],
-                quote=words[:MAX_TEXT],
-                tool=after[-1],
-                known_before=len(after) < len(found),
-                seconds=round(results.seconds(seen, found[-1][0]), 2),
+                quote=read.words[:MAX_TEXT],
+                tool=read.tool,
+                known_before=read.known_before,
+                seconds=round(read.seconds, 2),
                 fits=fits,
                 names_measure=named,
             )
@@ -302,6 +221,7 @@ class Inquiries:
             **self.brief(now),
             **_advice(now),
             **self._hints(now),
+            **(self._questioned() if surprised or not self.brief(now)["open_causes"] else {}),
         }
 
     def revise(
@@ -395,6 +315,7 @@ class Inquiries:
             other, against = " ".join(other_cause.split()), " ".join(against_it.split())
             if causes:
                 self._challenged(state, causes, other, against, results)
+            untested = [item["id"] for item in self._untested()] if causes else []
             self._write(
                 "closed",
                 ident,
@@ -405,7 +326,11 @@ class Inquiries:
                 left_open=left_open.strip()[:MAX_TEXT],
                 other_cause=other[:MAX_TEXT],
                 against_it=against[:MAX_TEXT],
+                **({"untested": untested} if untested else {}),
             )
+        for name in untested:
+            if self._assumptions is not None:
+                self._assumptions.rely(name, [f"inquiry:{ident}"])
         return self._outcome(self.get(ident))
 
     def get(self, ident: str) -> dict[str, Any]:
@@ -468,6 +393,12 @@ class Inquiries:
             if not state["runs"] or self._withdrawn(sorted(state["runs"])) is None
         )
 
+    def _questioned(self) -> dict[str, Any]:
+        return {} if self._assumptions is None else self._assumptions.questioned()
+
+    def _untested(self) -> list[dict[str, Any]]:
+        return [] if self._assumptions is None else self._assumptions.untested_here()
+
     def _hints(self, state: dict[str, Any]) -> dict[str, Any]:
         known = self.experience()
         doubtful = [
@@ -484,6 +415,10 @@ class Inquiries:
 
         if not other:
             points = self.experience().against(state, causes)
+            points += [
+                f"{item['id']} was taken for granted and not tested: {item['text']}"
+                for item in self._untested()
+            ]
             raise ValueError(
                 "Before you conclude, try to prove yourself wrong. "
                 + (f"The record says: {' '.join(points)} " if points else "")
@@ -693,6 +628,7 @@ class Inquiries:
             **({"checks_that_told_nothing": nothing} if nothing else {}),
             **({"learned_about_scope": state["scope"]} if state["scope"] else {}),
             **({"left_open": state["left_open"]} if state.get("left_open") else {}),
+            **({"rests_on_untested": state["untested"]} if state.get("untested") else {}),
             **(
                 {"could_also_be": state["other_cause"]}
                 if state.get("other_cause") and not state["against_it"]
@@ -807,6 +743,7 @@ def _apply(state: dict[str, Any], event: dict[str, Any]) -> None:
             left_open=event["left_open"],
             other_cause=event.get("other_cause", ""),
             against_it=event.get("against_it", ""),
+            untested=event.get("untested", []),
         )
 
 
@@ -829,7 +766,7 @@ def _held(state: dict[str, Any], cause: str) -> bool:
 def _comparison(item: dict[str, Any], fits: dict[str, bool | None]) -> dict[str, str]:
     said = {True: "fits", False: "does not", None: "cannot be told from this result"}
     return {
-        cause: f"expected {_say_bounds(item['expected'][cause])}: {said[good]}"
+        cause: f"expected {say_bounds(item['expected'][cause])}: {said[good]}"
         for cause, good in fits.items()
     }
 
@@ -841,7 +778,7 @@ def prediction_lines(item: dict[str, Any]) -> list[str]:
     for cause, bounds in item["expected"].items():
         likely = item.get("likely", {}).get(cause)
         chance = "" if likely is None else f" (held {likely:.0%} likely)"
-        lines.append(f"  if {cause}: {_say_bounds(bounds)}{chance}")
+        lines.append(f"  if {cause}: {say_bounds(bounds)}{chance}")
     if "value" in item:
         late = " (known before the prediction)" if item["known_before"] else ""
         out = [name for name, fits in item["fits"].items() if fits is False]
@@ -854,10 +791,6 @@ def prediction_lines(item: dict[str, Any]) -> list[str]:
     else:
         lines.append(f"  dropped: {item['dropped']}" if "dropped" in item else "  no result yet")
     return lines
-
-
-def _say_bounds(bounds: dict[str, Any]) -> str:
-    return ", ".join(f"{name.replace('_', ' ')} {value}" for name, value in bounds.items())
 
 
 def _advice(state: dict[str, Any]) -> dict[str, str]:
@@ -889,88 +822,11 @@ def _advice(state: dict[str, Any]) -> dict[str, str]:
     return {"next": text}
 
 
-def _checked(item: Expected) -> dict[str, Any]:
-    bounds = item.bounds()
-    if not bounds:
-        raise ValueError(f"Give at_least, at_most or text for {item.cause}.")
-    if {"text", "not_text"} & set(bounds) and {"at_least", "at_most"} & set(bounds):
-        raise ValueError(f"Give {item.cause} either text or bounds, not both.")
-    if {"at_least", "at_most"} <= set(bounds) and bounds["at_least"] > bounds["at_most"]:
-        raise ValueError(f"For {item.cause}, at_least is above at_most.")
-    return bounds
-
-
-def _fits(bounds: dict[str, Any], number: float | None, result: str) -> bool | None:
-    """Whether the result is what the cause would lead to; None when that cannot be told."""
-
-    if {"text", "not_text"} & set(bounds):
-        good, against = _holds(result, bounds.get("text")), _holds(result, bounds.get("not_text"))
-        return None if good == against else good
-    if number is None:
-        raise ValueError("The prediction is a figure, so value must be a number.")
-    return bounds.get("at_least", number) <= number <= bounds.get("at_most", number)
-
-
-def _holds(result: str, words: str | None) -> bool:
-    """Whether whole words stand in a result and are not taken back by a no before them."""
-
-    if not words:
-        return False
-    text = r"\s+".join(re.escape(word) for word in words.split())
-    found = re.finditer(rf"(?<!\w){text}(?!\w)", result, re.IGNORECASE)
-    return any(
-        not _NO.search(result[max(0, item.start() - _BEFORE) : item.start()]) for item in found
-    )
-
-
-def _only_one_reading(
-    expected: dict[str, dict[str, Any]],
-    fits: dict[str, bool | None],
-    number: float | None,
-    quote: str,
-    result: str,
-) -> None:
-    """Refuse a quote with several figures when another one of them would decide otherwise."""
-
-    if number is None:
-        return
-    for other in {_number(item) for item in _NUMBER.findall(quote)} - {None, number}:
-        if {cause: _fits(bounds, other, result) for cause, bounds in expected.items()} != fits:
-            raise ValueError(
-                f"The quote also holds {other:g}, which would decide otherwise than {number:g}. "
-                "Quote only the words that say what your figure is, and the figure."
-            )
-
-
-def _names(measure: str, quote: str) -> bool:
-    """Whether a quote with words in it has one of the measure's."""
-
-    said = {word[:_STEM] for word in _WORD.findall(quote.lower())}
-    return not said or bool(said & {word[:_STEM] for word in _WORD.findall(measure.lower())})
-
-
-def _number(text: str) -> float | None:
-    found = _NUMBER.search(text)
-    return None if found is None else float(found[0].replace(",", "").replace("−", "-"))
-
-
 def _short(name: str, text: str, most: int = MAX_TEXT) -> str:
     clean = " ".join(text.split())
     if not 1 <= len(clean) <= most:
         raise ValueError(f"{name} must be 1 to {most} characters; it has {len(clean)}.")
     return clean
-
-
-def _strings(value: Any) -> Iterator[str]:
-    if isinstance(value, dict):
-        for name, item in value.items():
-            yield str(name)
-            yield from _strings(item)
-    elif isinstance(value, list | tuple):
-        for item in value:
-            yield from _strings(item)
-    elif value is not None:
-        yield str(value)
 
 
 __all__ = ["Cause", "Expected", "Inquiries", "Results", "follow", "prediction_lines"]
