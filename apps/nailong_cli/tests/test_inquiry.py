@@ -106,7 +106,11 @@ def test_the_goal_counts_as_reached_only_with_proof_and_nothing_left_unsaid(work
     work.saw("slack 4 ps")
     with pytest.raises(ValueError, match=r"Still open: causes \['c2'\]"):
         work.store.close(ident, ["c1"], "Late.", work.results, "slack 4 ps")
-    done = work.store.close(ident, ["c1"], "Late.", work.results, "slack 4 ps", "c2 is small")
+    with pytest.raises(ValueError, match="try to prove yourself wrong"):
+        work.store.close(ident, ["c1"], "Late.", work.results, "slack 4 ps", "c2 is small")
+    rest = ("slack 4 ps", "c2 is small", "A wrong unit")
+    done = work.store.close(ident, ["c1"], "Late.", work.results, *rest)
+    assert done["could_also_be"] == "A wrong unit"
     assert done["goal_reached"] and done["causes_found"] == ["The memory is late."]
     with pytest.raises(ValueError, match="is closed"):
         work.store.predict(ident, "a", "b", LAUNCH)
@@ -117,7 +121,7 @@ def test_a_later_inquiry_starts_from_what_helped_before(tmp_path):
     work = Work(tmp_path, withdrawn=lambda runs: "wrong" if bad else None)
     ident = work.open()
     work.test(ident, LAUNCH, "52", "launch 52 ps")
-    work.store.close(ident, ["c2"], "Long nets.", work.results)
+    work.store.close(ident, ["c2"], "Long nets.", work.results, other_cause="The clock.")
     again = work.store.open("Close timing on FIR", "slack is 0", CAUSES)
     (earlier,) = again["earlier_inquiries"]
     assert earlier["checks_that_decided"] == [

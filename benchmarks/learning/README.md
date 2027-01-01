@@ -86,6 +86,45 @@ Pruning checks saves cost only as long as the causes found add up to what is mis
 rules, not a model. `mixed_model.py` compares a model with and without the app's inquiry tools on the same
 paths. It has not been run yet.
 
+## Does it learn how to investigate?
+
+`python -m benchmarks.learning.investigate`, 60 random flows with 12 test problems each, 1 January 2027, no
+model called. A flow has ten kinds of causes and twelve checks of ten seconds to half an hour. Checks miss
+causes, give false alarms or show nothing, and the scripted agent is wrong about what a quarter of them are
+good for. The record comes from problems with one cause. The test problems have two or three at once.
+
+| Way of choosing | fix takes 15 min | saved | fix takes 2 h | saved |
+| --- | --- | --- | --- | --- |
+| Checks as listed | 105 min | -33% | 580 min | -2% |
+| Cheapest check first, as before | 79 min | | 569 min | |
+| Record of 5 inquiries | 69 min | 13% | 540 min | 5% |
+| Record of 10 | 66 min | 16% | 526 min | 7% |
+| Record of 20 | 66 min | 17% | 516 min | 9% |
+| Record of 40 | 63 min | 20% | 492 min | 13% |
+| The same rule with an empty record | 104 min | -32% | 594 min | -5% |
+| Record of another flow | 87 min | -10% | 581 min | -3% |
+| A perfect record | 58 min | 26% | 450 min | 20% |
+
+"Saved" is the mean over flows of the time saved against the cheapest check first; its standard error is at
+most 2.6 points. With 40 inquiries 59 of 60 flows were faster with the quick fix, and 51 with the slow one.
+
+- The gain comes from what was learned and not from the rule: with an empty record the same rule does worse
+  than before. The app gives no such advice until three inquiries have ended with proof.
+- It carries over from single causes to mixes that were never seen, within one flow. It does not carry over
+  to another flow, where it costs time. So this is learning how to investigate one flow, and not yet learning
+  that helps with any new flow.
+- A first version only ordered the checks. It saved 5% with the quick fix and nothing that could be told from
+  chance with the slow one. What made the difference was to work out how likely each cause is after every
+  result, and so when to check again and when to act. That was decided on other random flows than these.
+- Stated certainty: an agent made to be too sure had a Brier score of 0.44 as said and 0.24 once corrected
+  by its own past. That shows that the correction works, not that real models are as badly off.
+- When nobody listed the real cause, the questions before a conclusion named it in 88% of cases among three
+  names, where chance gives 75%, and as the first name in 53%, where chance gives 25%. They always name
+  some, so most of what they name is not the cause.
+
+The flows, the noise and the agent are invented. Whether a real model follows the advice, names the kinds of
+causes the same way each time and gains from it has not been measured.
+
 ## A planted lesson: which signal tells that it did harm?
 
 `planted.py` gives the agent one lesson that is right, wrong, too narrow or outdated, and compares four

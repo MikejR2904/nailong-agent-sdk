@@ -17,6 +17,11 @@ from dataclasses import dataclass, field
 
 from ..foundations.errors import AgentSdkError
 
+SUSPEND_RESUME = 0x0800
+SYNCHRONIZE = 0x00100000
+NO_SUCH_PROCESS = 87
+ENDING_MILLISECONDS = 500
+
 
 @dataclass
 class FrozenCommand:
@@ -88,12 +93,14 @@ def _suspend(entry: FrozenCommand) -> None:
         suspended: list[int] = []
         try:
             for pid in _windows_tree(entry.pid):
-                _windows_call("NtSuspendProcess", pid, entry.label)
-                suspended.append(pid)
+                if _windows_call("NtSuspendProcess", pid, entry.label):
+                    suspended.append(pid)
         except AgentSdkError:
             for pid in suspended:
                 _windows_call("NtResumeProcess", pid, entry.label)
             raise
+        if not suspended:
+            raise _failure("freeze", entry.label, ProcessLookupError("it has already ended"))
         entry.pids = suspended
         return
     try:
@@ -164,13 +171,19 @@ def _windows_tree(root: int) -> list[int]:
     return tree
 
 
-def _windows_call(function: str, pid: int, label: str) -> None:
+def _windows_call(function: str, pid: int, label: str) -> bool:
+    """Call it on one process. False when that process has ended or is just ending: Windows then
+    refuses access, and there is nothing left to freeze or thaw."""
+
     import ctypes
     from ctypes import wintypes
 
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.OpenProcess.restype = wintypes.HANDLE
-    handle = kernel.OpenProcess(0x0800, False, pid)
+    kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    handle = kernel.OpenProcess(SUSPEND_RESUME | SYNCHRONIZE, False, pid)
+    if not handle and ctypes.get_last_error() == NO_SUCH_PROCESS:
+        return False
     if not handle:
         raise _failure(
             function,
@@ -179,9 +192,12 @@ def _windows_call(function: str, pid: int, label: str) -> None:
         )
     try:
         status = getattr(ctypes.WinDLL("ntdll"), function)(handle)
+        if status != 0 and kernel.WaitForSingleObject(handle, ENDING_MILLISECONDS) == 0:
+            return False
     finally:
         kernel.CloseHandle(handle)
     if status != 0:
         raise _failure(
             function, label, OSError(f"{function} on process {pid} returned {status:#x}")
         )
+    return True

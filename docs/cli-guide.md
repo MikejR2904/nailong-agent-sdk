@@ -636,6 +636,25 @@ with your next message, and `/plan` is told which causes are ruled out and what 
 The comparison is exact, but the agent chooses the causes and the figures: a cause nobody thought of shows
 only when nothing fits.
 
+**It learns how to investigate.** Every inquiry that ends with proof adds to a count: which check was right
+about which kind of cause, how often, and how long it took. Once three have ended so, the agent is told how
+likely each cause is by this record, which check tells most for its time, which checks told next to nothing,
+and when a cause is likely enough to make the change at once. The time you take to approve a command is not
+counted, and a job that runs in the background counts only for the time the agent's own calls took. The
+record is used in its own project only: what a check is worth in one flow says nothing about another, and when
+the tools of a project change, old counts can mislead. The program treats results as independent of each
+other, so two checks that read the same report make a cause look more certain than it is.
+
+Before a check the agent also says how likely its prediction is to hold. The program compares that with what
+came out, tells the agent when it has been too sure, and asks it to look again when something it was sure of
+did not happen. `/inquiries record` shows both, with the Brier score.
+
+Before it concludes, it has to name another explanation of the same results and quote a result that speaks
+against it. The first try is always refused, with what the record holds against the conclusion: kinds of causes
+that were real here before and that nobody named, results that fitted nothing, causes that no test told apart,
+and causes ruled out by a check that often missed them. Without such a quote the conclusion says what it could
+also be. Whether the quote really speaks against it is for you to judge.
+
 **What really happened, beside what was said.** Each turn is saved with the files it changed and how
 each command ended, read from the records. When the last run of a program failed and no word of the
 answer admits it, you see `Check this: The last run of "pytest -q" ended with exit 1, and the answer
@@ -746,7 +765,7 @@ steps). The refusal is also printed.
 | `/skills` `/deploy ARGS` `$deploy ARGS` | list skills, make or install one (`/skills new NAME`, `/skills install DIR`), run one by name |
 | `/lessons [find\|ID\|accept ID\|reject ID\|failed ID WHAT]` | general lessons drawn from several past cases |
 | `/trace WRONG TEXT` | where a wrong text in an answer came from |
-| `/inquiries [ID]` | what the agent predicted, what came out and what it ruled out |
+| `/inquiries [ID\|record]` | what the agent predicted, what came out and what it ruled out; `record` shows which checks tell most and how far its certainty can be relied on |
 | `/agents` | subagents (files and settings) and the ones running in the background |
 | `/mcp` | MCP servers and their tools; `/mcp add NAME COMMAND...`, `/mcp add NAME URL`, `/mcp preset browser`, `/mcp remove NAME` |
 | `/schedule` | prompts that run on a timetable: `list`, `add WHEN -- PROMPT`, `remove ID`, `install` |

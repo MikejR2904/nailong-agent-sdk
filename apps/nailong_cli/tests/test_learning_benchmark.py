@@ -11,6 +11,7 @@ from tests.conftest import call, in_order, tool_names
 REPOSITORY = str(Path(__file__).resolve().parents[3])
 sys.path.append(REPOSITORY)
 try:
+    from benchmarks.learning.investigate import one_flow
     from benchmarks.learning.mixed import Attempt, measure, paths
     from benchmarks.learning.mixed_model import MixedBench
     from benchmarks.learning.model_arms import Bench, CapReached, Purse, app_settings, summary
@@ -106,3 +107,10 @@ def test_the_harder_test_gives_only_one_arm_the_inquiry_tools(tmp_path, monkeypa
     assert "inquiry_predict" in tool_names(model.calls[2])
     assert tried.summary()["inquiry"]["claimed_and_not_closed"] == 1
     assert [row["spent"] for row in tried.rows] == [1, 1]
+
+
+def test_the_record_of_single_causes_saves_time_on_mixes_never_seen():
+    rows = [one_flow(seed, 900)["seconds"] for seed in range(6)]
+    total = {name: sum(row[name] for row in rows) for name in rows[0]}
+    assert total["record of 40"] < total["cheapest first"] < total["as listed"]
+    assert total["perfect record"] < total["record of 40"] < total["record of another flow"]

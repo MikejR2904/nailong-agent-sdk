@@ -1,6 +1,13 @@
 import asyncio
+import os
+import subprocess
+import sys
 import time
 
+import pytest
+
+from nailong_agent_sdk.foundations.errors import AgentSdkError
+from nailong_agent_sdk.tools import process_freeze
 from nailong_agent_sdk.tools.process_freeze import FREEZER
 from nailong_agent_sdk.tools.supervisor import ProcessExitKind, ProcessSupervisor
 from tests.support.process_cases import template
@@ -61,3 +68,22 @@ def test_background_commands_are_only_frozen_when_named(tmp_path):
         assert not entry.frozen
     finally:
         FREEZER.unregister(2_000_000_000)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="each process is frozen by itself on Windows only")
+def test_a_process_that_ended_meanwhile_does_not_stop_the_rest_from_being_frozen(monkeypatch):
+    ended = subprocess.Popen([sys.executable, "-c", ""])
+    ended.wait(30)
+    running = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    monkeypatch.setattr(process_freeze, "_windows_tree", lambda root: [root, ended.pid])
+    entry = FREEZER.register(running.pid, "job-1", foreground=True)
+    try:
+        assert FREEZER.freeze() == ["job-1"] and entry.pids == [running.pid]
+        assert FREEZER.thaw() == ["job-1"]
+        monkeypatch.setattr(process_freeze, "_windows_tree", lambda root: [ended.pid])
+        with pytest.raises(AgentSdkError, match="it has already ended"):
+            FREEZER.freeze()
+    finally:
+        FREEZER.unregister(running.pid)
+        running.kill()
+        running.wait(30)

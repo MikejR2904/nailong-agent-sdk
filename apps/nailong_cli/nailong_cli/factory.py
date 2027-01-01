@@ -230,6 +230,7 @@ class AgentBuilder:
         ]
         after = [repeats.after_tool, parts.renderer.after_tool, *parts.hooks_after]
         results = Results()
+        before.append(results.before_tool)
         after.append(results.after_tool)
         if parts.tracer is not None:
             after.append(parts.tracer.after)
@@ -244,7 +245,7 @@ class AgentBuilder:
             fallbacks=parts.fallbacks,
             instructions=self.instructions_for(active),
             tools=self._tools(setup, active, results),
-            approve=parts.approver,
+            approve=results.timed(parts.approver),
             recoverable_refusals=True,
             before_tool=before,
             after_tool=after,
@@ -386,12 +387,18 @@ class AgentBuilder:
                 "When the cause of a failure or of a poor result is not plain, or before a costly "
                 "try, open an inquiry with inquiry_open: name the causes that could explain it, "
                 "then write with inquiry_predict what each would make you see, before you look. "
-                "Prefer the cheap check on which they differ, and report what came out with "
-                "inquiry_observe. Leave out checks that cannot change what you do next, and never "
+                "Prefer the check that tells most for its time, and report what came out with "
+                "inquiry_observe. Before you conclude, look for another explanation of the same "
+                "results. Leave out checks that cannot change what you do next, and never "
                 "one that done_when needs, such as running the tests again. When a prediction "
                 "fails, your view was wrong: find out why before the next try. An ordinary edit "
                 "or question needs no inquiry."
             )
+            if kinds := parts.inquiries.experience().kinds():
+                pieces.append(
+                    "Kinds of causes looked at in this project before, the ones that were real "
+                    f"most often first: {'; '.join(kinds)}. Use these names for kind when one fits."
+                )
         if parts.discoveries is not None:
             pieces.append(
                 "Publish a finding others should build on with discovery_publish (a claim plus the "

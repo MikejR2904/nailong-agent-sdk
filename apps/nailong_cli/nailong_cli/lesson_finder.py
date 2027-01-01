@@ -10,6 +10,7 @@ from nailong_agent_sdk.starter.sessions import runs_of
 from pydantic import BaseModel, Field
 
 from .inquiry import Inquiries, prediction_lines
+from .investigating import Experience
 from .lessons import FIELDS, LessonDraft, Lessons, tested_line, where
 from .recall import NOTE, Recall
 from .side_call import ask_small_model
@@ -241,7 +242,11 @@ def _inquiries(state: ReplState, arguments: list[str]) -> bool:
     if inquiries is None:
         raise ValueError("This session keeps no inquiries.")
     if len(arguments) > 1:
-        raise ValueError("Usage: /inquiries   /inquiries ID")
+        raise ValueError("Usage: /inquiries   /inquiries ID   /inquiries record")
+    if arguments == ["record"]:
+        for text in record_lines(inquiries.experience()):
+            line(f"  {text}")
+        return True
     if not arguments:
         for item in inquiries.listing():
             line(f"  {item['id']} [{item['status']}] {item['goal']}")
@@ -267,11 +272,37 @@ def _inquiries(state: ReplState, arguments: list[str]) -> bool:
             line(f'    shown by: "{item["proof"]}"')
         if item["left_open"]:
             line(f"    left open: {item['left_open']}")
+        if item["other_cause"]:
+            why = f'against it: "{item["against_it"]}"' if item["against_it"] else "not ruled out"
+            line(f"    could it be something else: {item['other_cause']}; {why}")
     return True
 
 
+def record_lines(known: Experience) -> list[str]:
+    """What the inquiries taught about investigating: checks, then the agent's certainty."""
+
+    lines = []
+    for row in known.table():
+        lines.append(
+            f"{row['check']} for {row['cause']}: held {row['held_when_real']} times when it was "
+            f"the cause, {row['held_when_not']} when not; {row['bits']} bits, {row['seconds']} s"
+        )
+    if not lines:
+        lines.append("No inquiry with a proven end and named kinds of causes yet.")
+    certainty = known.certainty()
+    for level in certainty["levels"] if certainty else []:
+        held = f"held {level['held']} of {level['of']}"
+        lines.append(f"called about {level['said']:.0%} likely: {held}")
+    if certainty:
+        lines.append(
+            f"Brier score over {certainty['predictions']} predictions: {certainty['brier']} "
+            "(0 is perfect, 0.25 is a coin toss)"
+        )
+    return lines
+
+
 LESSON_HELP = {
-    "inquiries": "/inquiries [ID]: what the agent predicted, what came out, what it ruled out",
+    "inquiries": "/inquiries [ID|record]: predictions and what came out; which checks tell most",
     "lessons": "/lessons [find|ID|accept ID|reject ID|failed ID WHAT|try ID]: what cases share",
     **TRACE_HELP,
 }

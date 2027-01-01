@@ -146,10 +146,11 @@ def test_files_a_failing_tool_left_behind_are_recorded(tmp_path):
 def test_files_a_thread_writes_after_its_call_was_given_up_are_recorded(tmp_path):
     project, workspace = tmp_path / "project", tmp_path / "ws"
     project.mkdir()
-    release = threading.Event()
+    begun, release = threading.Event(), threading.Event()
 
     def late(name: str) -> str:
         """Write only once released."""
+        begun.set()
         release.wait(10)
         (project / name).write_text("late\n", encoding="utf-8")
         return "ok"
@@ -159,9 +160,12 @@ def test_files_a_thread_writes_after_its_call_was_given_up_are_recorded(tmp_path
 
     async def stopped():
         request = invocation("late", {"name": "late.txt"}, "c1")
-        await asyncio.wait_for(toolbox.execute(definition, request), 0.2)
+        work = asyncio.create_task(toolbox.execute(definition, request))
+        assert await asyncio.to_thread(begun.wait, 30)
+        work.cancel()
+        await work
 
-    with pytest.raises(TimeoutError):
+    with pytest.raises(asyncio.CancelledError):
         asyncio.run(stopped())
     release.set()
     end = time.monotonic() + 10
