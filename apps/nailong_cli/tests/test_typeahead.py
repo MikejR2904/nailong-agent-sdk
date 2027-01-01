@@ -253,17 +253,20 @@ def test_typing_during_a_turn_runs_live_commands_queues_prompts_and_tells_the_ag
     assert ("user-message", "use the blue theme") in observed
 
 
-class Timed:
-    def __init__(self, inner, first_delay):
+class AnswersOncePaused:
+    """The first call is under way until the pause was typed."""
+
+    def __init__(self, inner):
         self.inner = inner
-        self.first_delay = first_delay
+        self.paused = threading.Event()
         self.started = []
         self.finished = []
 
     async def next_turn(self, context):
         self.started.append(time.monotonic())
         if len(self.started) == 1:
-            await asyncio.sleep(self.first_delay)
+            await asyncio.to_thread(self.paused.wait, 30)
+            await asyncio.sleep(0.3)
         result = await self.inner.next_turn(context)
         self.finished.append(time.monotonic())
         return result
@@ -272,22 +275,44 @@ class Timed:
         return getattr(self.inner, name)
 
 
+class PauseThenResume(Keys):
+    """Types /pause during the first call, and /unpause one second after that call ended."""
+
+    def __init__(self, model):
+        super().__init__(*typed("/pause"))
+        self.model = model
+        self.resumed = None
+
+    def poll(self, timeout):
+        if not self.model.started:
+            time.sleep(0.01)
+            return None
+        key = super().poll(timeout)
+        if not self.script:
+            self.model.paused.set()
+            ended = self.model.finished
+            if self.resumed is None and ended and time.monotonic() - ended[0] >= 1.0:
+                self.resumed = time.monotonic()
+                self.script = typed("/unpause")
+        return key
+
+
 def test_pause_holds_the_agent_at_its_next_step_and_resume_continues_it(project, home):
     (project / "a.txt").write_text("hello\n", encoding="utf-8")
     inner = ScriptedModel([call("read_file", path="a.txt"), final("carried on")])
-    model = Timed(inner, 0.8)
-    script = [None] * 30 + typed("/pause") + [None] * 200 + typed("/unpause")
+    model = AnswersOncePaused(inner)
+    keys = PauseThenResume(model)
     code, out, err = run_fancy(
         project,
         home,
         lines="Do the job\n/exit\n",
-        keys=Keys(*script),
+        keys=keys,
         build=lambda config, environ: ModelSetup(model, "scripted", "scripted-1"),
     )
     assert code == 0, err
     assert "will wait at its next step" in out and "resumed main" in out
     assert "[completed]" in out
-    assert model.started[1] - model.finished[0] >= 1.0
+    assert keys.resumed is not None and model.started[1] >= keys.resumed
 
 
 def test_pause_and_resume_when_nothing_runs_say_so(project, home):

@@ -1,3 +1,4 @@
+import re
 import shutil
 import subprocess
 
@@ -56,3 +57,13 @@ def test_per_seed_benchmark_dumps_stay_untracked():
         and name.endswith(".json")
     ]
     assert dumps == []
+
+
+def test_every_script_the_workflows_run_is_in_the_repository():
+    tracked = set(tracked_files())
+    called = {
+        script
+        for workflow in (REPO_ROOT / ".github" / "workflows").glob("*.yml")
+        for script in re.findall(r"\.github/scripts/\w+\.py", workflow.read_text("utf-8"))
+    }
+    assert called and called <= tracked, f"not in git: {sorted(called - tracked)}"
