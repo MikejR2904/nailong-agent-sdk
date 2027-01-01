@@ -101,6 +101,7 @@ jobs:
       - run: python -m pip install --group dev -e . -e apps/nailong_cli
       - name: Test the CLI and report coverage
         working-directory: apps/nailong_cli
+        shell: bash
         run: |
           python -m coverage run --source=nailong_cli -m pytest -rfEs --durations=15 --junitxml=../../cli-report.xml
           python -m coverage report --skip-empty

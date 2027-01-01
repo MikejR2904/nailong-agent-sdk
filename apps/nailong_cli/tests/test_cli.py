@@ -195,20 +195,16 @@ def test_ctrl_c_during_a_turn_cancels_it_and_returns_to_the_prompt(project, home
 
     class Slow:
         async def next_turn(self, context):
+            threading.Timer(0.3, lambda: signal.raise_signal(signal.SIGINT)).start()
             await asyncio.sleep(30)
 
     console, out, _ = make_console("Do it\n/exit\n", interactive=True)
-    timer = threading.Timer(1.0, lambda: signal.raise_signal(signal.SIGINT))
-    timer.start()
-    try:
-        code = cli_main(
-            [],
-            environ={"TEST_KEY": "k"},
-            console=console,
-            model_factory=lambda config, environ: ModelSetup(Slow(), "scripted", "s"),
-            home=home,
-            cwd=project,
-        )
-    finally:
-        timer.cancel()
+    code = cli_main(
+        [],
+        environ={"TEST_KEY": "k"},
+        console=console,
+        model_factory=lambda config, environ: ModelSetup(Slow(), "scripted", "s"),
+        home=home,
+        cwd=project,
+    )
     assert code == 0 and "Cancelled." in out.getvalue()
