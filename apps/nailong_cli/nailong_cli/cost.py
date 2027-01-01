@@ -83,7 +83,7 @@ class Spending:
 
         if self.budget is None or self.used_up or not self._latest:
             return []
-        usual = sum(self._latest) / len(self._latest)
+        usual = sum(self._latest, Decimal(0)) / len(self._latest)
         left = self.budget - self.total
         if left > usual * CALLS_KEPT_FOR_THE_REPORT:
             return []

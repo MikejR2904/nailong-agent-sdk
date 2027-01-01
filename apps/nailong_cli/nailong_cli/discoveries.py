@@ -251,7 +251,7 @@ class DiscoveryStore:
             "accepted": {"accepted"},
             "rejected": {"rejected", "superseded", "withdrawn", "unverified"},
         }
-        rows = []
+        rows: list[dict[str, Any]] = []
         for state in states.values():
             if status != "all" and state["status"] not in wanted[status]:
                 continue

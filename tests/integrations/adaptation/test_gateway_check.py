@@ -13,7 +13,6 @@ from nailong_agent_sdk.integrations.adaptation.replies import said_by
 from tests.integrations.adaptation.test_intake import FULL
 from tests.support.gateway_cases import CLIENT, World
 
-pytest_plugins = ["tests.starter.conftest"]
 CALLS = {
     "role": "assistant",
     "content": "I will look.",

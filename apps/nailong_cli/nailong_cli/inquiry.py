@@ -514,12 +514,15 @@ class Inquiries:
             **({"beyond": beyond} if beyond else {}),
         }
 
-    def _tell_lessons(self, state: dict[str, Any], prediction: str, fits: dict[str, bool]) -> None:
+    def _tell_lessons(
+        self, state: dict[str, Any], prediction: str, fits: dict[str, bool | None]
+    ) -> None:
         item = _prediction(state, prediction)
         for cause in state["causes"]:
             if not cause["lesson"] or cause["id"] not in fits or self._lessons is None:
                 continue
-            if fits[cause["id"]] is None or (fits[cause["id"]] and not _counts(item)):
+            held = fits[cause["id"]]
+            if held is None or (held and not _counts(item)):
                 continue
             what = (
                 f"{state['id']} {prediction}: {item['action']}, {item['measure']} {item['value']}"
@@ -527,7 +530,7 @@ class Inquiries:
             try:
                 self._lessons.outcome(
                     cause["lesson"],
-                    fits[cause["id"]],
+                    held,
                     what,
                     sorted(state["runs"]),
                     cause.get("values"),

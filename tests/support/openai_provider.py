@@ -1,6 +1,9 @@
 import http.server
 import json
+import threading
 import time
+
+import pytest
 
 from nailong_agent_sdk.agent.base_agent import BaseAgent
 from nailong_agent_sdk.agent.openai_compatible import (
@@ -116,3 +119,13 @@ def run_agent(url, definition_, transport=None, **kwargs):
         **kwargs,
     )
     return arun(subject.run(task()))
+
+
+@pytest.fixture
+def server():
+    Fake.state = {"requests": [], "script": []}
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{httpd.server_address[1]}", Fake.state
+    httpd.shutdown()
+    httpd.server_close()

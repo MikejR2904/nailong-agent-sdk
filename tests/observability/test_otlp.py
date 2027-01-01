@@ -257,7 +257,7 @@ def test_histogram_observations_aggregate_per_attribute_set_into_buckets(tmp_pat
                 instrument="histogram",
             )
         )
-        for second, value, tool in (
+        for second, value, used in (
             (1, 3.0, "a"),
             (2, 40.0, "a"),
             (3, 4_000.0, "a"),
@@ -271,7 +271,7 @@ def test_histogram_observations_aggregate_per_attribute_set_into_buckets(tmp_pat
                     unit="milliseconds",
                     availability=MetricAvailability.AVAILABLE,
                     observed_at_utc=f"2026-01-01T00:00:0{second}+00:00",
-                    context={"details": {"tool": tool}},
+                    context={"details": {"tool": used}},
                 )
             )
         built = build_run_payloads(store, "run-h", signals=["metrics"])

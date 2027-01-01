@@ -90,9 +90,9 @@ def test_pruning_pays_only_while_the_causes_found_explain_the_missing_time():
 def test_a_path_with_several_causes_is_closed_by_all_their_fixes_only():
     path = next(item for item in paths(1) if len(item.shares) == 3 and "crowded" in item.shares)
     attempt = Attempt(path)
-    for cause in sorted(path.shares, key=lambda name: name == "weak"):
+    for share in sorted(path.shares, key=lambda name: name == "weak"):
         assert not attempt.closed
-        attempt.fix(RIGHT[cause])
+        attempt.fix(RIGHT[share])
     assert attempt.closed and attempt.cost == 12
 
 

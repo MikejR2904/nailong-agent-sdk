@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from nailong_agent_sdk.memory.context_projection import FileToolResultJournal
 from nailong_agent_sdk.starter import (
@@ -72,7 +72,7 @@ def task_check(state: ReplState, proposal: PlanProposal) -> TaskCheck | None:
 
     async def ask(review: TaskReview) -> TaskVerdict:
         directory = review.directory or config.project
-        return await review_with(lambda: _Reviewer(state, directory))(review)
+        return await review_with(lambda: cast(Agent, _Reviewer(state, directory)))(review)
 
     asked = ask if config.task_review else None
     if not config.task_check:
@@ -164,12 +164,15 @@ class _Reviewer:
         self._agent = Agent(
             model=review_setup(state),
             instructions=REVIEWER,
-            tools=dev_tools(
-                directory,
-                allow_writes=False,
-                allow_commands=False,
-                protected=PROTECTED,
-                extra_roots=parts.extra_dirs or None,
+            tools=cast(
+                Any,
+                dev_tools(
+                    directory,
+                    allow_writes=False,
+                    allow_commands=False,
+                    protected=PROTECTED,
+                    extra_roots=parts.extra_dirs or None,
+                ),
             ),
             recoverable_refusals=True,
             output=ReviewReply,
