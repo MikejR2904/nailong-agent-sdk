@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 pytest.importorskip("cryptography")
@@ -204,6 +206,7 @@ def test_records_that_continue_after_the_beats_stopped_are_found(tmp_path):
     continuity.emit(
         services, HEARTBEAT_EVENT, {"beat": 1, "interval_seconds": 0.05, "final": False}
     )
+    time.sleep(0.05)
     continuity.emit(services, INTENT_EVENT, {"tool_call_id": "late", "arguments_sha256": "3" * 64})
     found = continuity.verified(profile, services)["heartbeat"]
     assert (

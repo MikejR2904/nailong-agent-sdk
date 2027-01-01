@@ -1,5 +1,5 @@
 import dataclasses
-import time
+import uuid
 
 import pytest
 
@@ -136,7 +136,7 @@ def test_max_parallel_agents_is_enforced(tmp_path):
 
 def test_policy_violations_are_rejected_at_prepare(tmp_path):
     def prepare(policy, request):
-        orchestrator = Orchestrator(tmp_path / f"o{time.monotonic_ns()}", policy)
+        orchestrator = Orchestrator(tmp_path / f"o{uuid.uuid4().hex[:8]}", policy)
         try:
             return arun(orchestrator.prepare(request))
         finally:
@@ -180,7 +180,7 @@ def test_binding_validation_blocks_authority_escalation(tmp_path):
         ),
     ]
     for factory, fragment in cases:
-        run_root = tmp_path / f"b{time.monotonic_ns()}"
+        run_root = tmp_path / f"b{uuid.uuid4().hex[:8]}"
         orchestrator = Orchestrator(run_root, make_policy())
         services = AgentRuntimeServices.open(run_root)
         try:

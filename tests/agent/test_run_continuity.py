@@ -1,3 +1,4 @@
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -150,6 +151,9 @@ def test_beats_are_recorded_while_a_run_is_alive_and_end_with_a_final_one(tmp_pa
 
 def test_a_gap_a_renumbered_beat_and_a_missing_final_beat_are_found(tmp_path):
     profile, services = run(tmp_path, heartbeat_seconds=0.05)
+    for beat in (1, 2):
+        emit(services, HEARTBEAT_EVENT, {"beat": beat, "interval_seconds": 0.05, "final": False})
+        time.sleep(0.05)
     tight = evidence(tmp_path / "t", heartbeat_max_gap_seconds=1e-9)
     gap = verified(tight, services)["heartbeat"]
     assert not gap.ok and "no beat for" in gap.detail
