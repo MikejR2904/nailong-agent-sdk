@@ -21,6 +21,7 @@ from __future__ import annotations
 import os
 import shutil
 import stat
+import sys
 import tempfile
 import threading
 from collections.abc import Callable, Iterable, Sequence
@@ -522,7 +523,7 @@ def _write(target: Path, data: bytes | None, mode: int | None) -> None:
 
 
 def _link_directory(source: Path, target: Path) -> None:
-    if os.name == "nt":
+    if sys.platform == "win32":
         import _winapi
 
         _winapi.CreateJunction(str(source), str(target))
