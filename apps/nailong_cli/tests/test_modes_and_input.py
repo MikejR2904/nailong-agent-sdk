@@ -42,7 +42,7 @@ def test_accept_edits_lets_file_changes_through_but_commands_still_ask(project, 
     assert (project / "a.txt").read_text(encoding="utf-8") == "x"
 
 
-def test_bypass_needs_a_sandbox_or_an_explicit_flag(project, home):
+def test_bypass_needs_a_sandbox_or_an_explicit_flag(project, home, no_sandbox):
     refused = run_cli(
         project,
         home,

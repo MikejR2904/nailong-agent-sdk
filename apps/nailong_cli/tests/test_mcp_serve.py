@@ -71,7 +71,7 @@ def test_accept_edits_offers_edits_but_still_protects_the_settings_folder(projec
     assert refused and "provider" in (project / ".nailong" / "config.toml").read_text("utf-8")
 
 
-def test_command_modes_are_refused_without_a_sandbox_unless_you_say_so(project, home):
+def test_command_modes_are_refused_without_a_sandbox_unless_you_say_so(project, home, no_sandbox):
     finished = subprocess.run(
         [sys.executable, *server_args(project, "--permission-mode", "auto")],
         capture_output=True,

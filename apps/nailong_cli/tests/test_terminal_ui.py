@@ -196,7 +196,9 @@ def test_choosing_no_or_escape_refuses_and_always_saves_a_rule(project, home):
     assert code == 0 and not (project / "z.txt").exists()
 
 
-def test_the_session_choice_is_not_offered_for_commands_without_a_sandbox(project, home):
+def test_the_session_choice_is_not_offered_for_commands_without_a_sandbox(
+    project, home, no_sandbox
+):
     answers = iter([1, 3])
     code, out, _ = run_fancy(
         project,

@@ -75,7 +75,7 @@ def test_asking_the_user_in_a_run_with_nobody_there_says_so_instead_of_returning
     assert "Nobody is at the terminal to answer" in seen and "Do not ask again" in seen
 
 
-def test_a_refused_command_tells_the_model_why_and_not_to_try_again(project, home):
+def test_a_refused_command_tells_the_model_why_and_not_to_try_again(project, home, no_sandbox):
     _, out, err, setup = run_cli(
         project,
         home,

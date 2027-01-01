@@ -51,6 +51,13 @@ def home(tmp_path):
 
 
 @pytest.fixture
+def no_sandbox(home):
+    """Commands run without a sandbox, also on a computer that has one."""
+
+    write_user_config(home, 'sandbox = "none"\n')
+
+
+@pytest.fixture
 def project(tmp_path):
     path = tmp_path / "project"
     (path / ".nailong").mkdir(parents=True)

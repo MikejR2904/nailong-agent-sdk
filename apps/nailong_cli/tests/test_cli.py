@@ -120,7 +120,7 @@ def test_a_saved_rule_lets_the_write_through_unattended(project, home):
     assert code == 0 and (project / "out.txt").read_text(encoding="utf-8") == "hi"
 
 
-def test_the_interactive_loop_runs_turns_commands_and_stops_on_exit(project, home):
+def test_the_interactive_loop_runs_turns_commands_and_stops_on_exit(project, home, no_sandbox):
     lines = "Say hi\n/tools\n/sessions\n/sandbox\n/nonsense\n/exit\n"
     code, out, _, _ = run(project, home, [], final("hi back"), lines=lines, interactive=True)
     assert code == 0
