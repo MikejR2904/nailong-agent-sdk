@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .journal import project_journals
 from .memory import memory_text
 from .pins import MAX_PIN_CHARS
 from .state import ReplState
@@ -83,14 +84,40 @@ def _memory(state: ReplState, arguments: list[str]) -> bool:
     elif action == "turns":
         for line in note_lines(state):
             console.line("  " + line)
+    elif action == "check":
+        for line in problems_kept(state) or ["Nothing was changed outside this program."]:
+            console.line("  " + line)
+    elif action == "trust":
+        for line in _trust(state):
+            console.line("  " + line)
+        _rebuild(state)
     elif action:
         raise ValueError(
-            "Usage: /memory   or   /memory pins   or   /memory show   or   /memory turns"
+            "Usage: /memory   or   /memory pins   or   /memory show   or   /memory turns   or   "
+            "/memory check   or   /memory trust"
         )
     else:
         for line in overview(state):
             console.line("  " + line if not line.startswith("  ") else line)
     return True
+
+
+def problems_kept(state: ReplState) -> list[str]:
+    """Which files of what was learned were changed by something else, and are not used."""
+
+    found = [journal.problem() for journal in project_journals(state.project / ".nailong")]
+    return [problem for problem in found if problem]
+
+
+def _trust(state: ReplState) -> list[str]:
+    lines = []
+    for journal in project_journals(state.project / ".nailong"):
+        kept = journal.trust()
+        if kept is not None:
+            count = len(journal.read())
+            lines.append(f"{journal.what}: {count} line(s) accepted as they are now")
+            lines.append(f"  the file as it was: {kept}, beside {journal.path}")
+    return lines or ["Nothing was changed outside this program; there is nothing to accept."]
 
 
 def _rebuild(state: ReplState) -> None:

@@ -17,6 +17,7 @@ from typing import Any
 from .claims import ArtifactClaims
 from .discoveries import DiscoveryStore
 from .events import EventError, check, read_events
+from .journal import project_journals
 from .knowledge import KnowledgeBase
 from .memory_refs import MemoryIndex
 from .taskstate import PlanJournal
@@ -138,6 +139,9 @@ def collect(project: Path) -> Report:
     except ValueError as error:
         report.problems.append(f"memory: {error}")
 
+    report.problems += [
+        problem for journal in project_journals(root) if (problem := journal.problem())
+    ]
     held = ArtifactClaims(root / "claims", project).holders()
     report.metrics["claims"] = {"files held": len(held)}
     sizes = {name: _size(root / name) for name in ("events", "workspace")}

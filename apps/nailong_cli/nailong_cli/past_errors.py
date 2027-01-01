@@ -9,7 +9,6 @@ Replays can add the cause: the turns that decided the outcome, as `/causes` prov
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -17,9 +16,10 @@ from typing import Any
 from nailong_agent_sdk.developer_tools.lineage_records import MEMORY_REF
 
 from .discoveries import LOCK_STALE_SECONDS, LOCK_WAIT_SECONDS
+from .journal import Journal
 from .ranking import rank
 from .run_status import RunStatus
-from .storage import append_durably, exclusive
+from .storage import exclusive
 
 MAX_TEXT = 1_000
 SHOWN = 3
@@ -29,6 +29,7 @@ FIELDS = ("request", "task", "reason", "wrong_text", "began_in", "reached", "cau
 class PastErrors:
     def __init__(self, directory: Path, status: RunStatus | None = None) -> None:
         self._path = directory / "journal.jsonl"
+        self.journal = Journal(self._path, "past errors")
         self._status = status
 
     def record(
@@ -82,6 +83,7 @@ class PastErrors:
     def get(self, ident: str) -> dict[str, Any]:
         states = self._states()
         if ident not in states:
+            self.journal.require()
             raise ValueError(f'There is no error "{ident}"; ids: {sorted(states)}.')
         return states[ident]
 
@@ -109,18 +111,11 @@ class PastErrors:
 
     def _states(self) -> dict[str, dict[str, Any]]:
         states: dict[str, dict[str, Any]] = {}
-        lines = self._path.read_text(encoding="utf-8").splitlines() if self._path.is_file() else []
-        for number, line in enumerate(lines, 1):
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                if number < len(lines):
-                    raise ValueError(
-                        f"Line {number} of {self._path} is not JSON; repair it."
-                    ) from None
-                continue
+        for event in self.journal.read():
             event.pop("event")
             before = states.get(event["id"], {})
+            if not before and "run_id" not in event:
+                continue
             states[event["id"]] = {
                 **before,
                 **{k: v for k, v in event.items() if v or k not in before},
@@ -132,8 +127,7 @@ class PastErrors:
 
     def _write(self, kind: str, ident: str, **fields: Any) -> None:
         stamp = datetime.now().astimezone().isoformat(timespec="seconds")
-        line = {"event": kind, "id": ident, "at": stamp, **fields}
-        append_durably(self._path, json.dumps(line, separators=(",", ":")))
+        self.journal.append({"event": kind, "id": ident, "at": stamp, **fields})
 
     def _locked(self):
         self._path.parent.mkdir(parents=True, exist_ok=True)

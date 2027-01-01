@@ -15,6 +15,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 
 from ..foundations.contracts import (
     AgentDefinition,
+    AgentFailure,
     AgentResult,
     EpisodeKind,
     RuntimeOptions,
@@ -73,6 +74,7 @@ from ..tools.tools import (
     ToolInvocationContext,
 )
 from .base_agent import AgentWatchdogPolicy, CancellationToken, PostToolHook, PreToolHook
+from .base_agent.types import stopped_because
 from .continuity import DEFAULT_HEARTBEAT_SECONDS
 from .definition_digest import definition_digests
 from .model import AgentModel, FailoverAgentModel, ScriptedModel
@@ -286,6 +288,10 @@ class _RunToken:
 
     def cancel(self) -> None:
         self._event.set()
+
+    @property
+    def stopped_because(self) -> AgentFailure | None:
+        return stopped_because(self._outer)
 
     def is_cancelled(self) -> bool:
         return self._event.is_set() or (self._outer is not None and self._outer.is_cancelled())

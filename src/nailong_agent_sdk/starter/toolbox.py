@@ -24,7 +24,14 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
-from ..foundations.contracts import EpisodeKind, ToolDefinition, ToolExecutionResult
+from ..foundations.contracts import (
+    CALL_DECLINED,
+    CALL_REFUSED,
+    AgentFailure,
+    EpisodeKind,
+    ToolDefinition,
+    ToolExecutionResult,
+)
 from ..foundations.detached import run_detached
 from ..foundations.hashing import canonical_hash
 from ..observability.telemetry_models import DecisionSource, TelemetryAuthority
@@ -155,7 +162,7 @@ class Toolbox:
             for guard in self._guards:
                 reason = await refusal_reason(guard, event)
                 if reason is not None:
-                    return ToolExecutionResult(status=self._refusal_status, error=reason)
+                    return self._refused(reason)
             arguments = event.arguments
         function = self._functions.get(tool.name)
         group = None if function is not None else self._group_for(tool.name)
@@ -169,7 +176,7 @@ class Toolbox:
             held = hold_reason(HeldCall(tool.name, declared, arguments))
             if held is not None:
                 self._record(ApprovalEventKind.DENIED, tool.name, arguments, context, held, None)
-                return ToolExecutionResult(status=self._refusal_status, error=held)
+                return self._refused(held)
         required, features = (
             self._required(tool.name, arguments, function, context.agent_identity)
             if writes
@@ -201,7 +208,7 @@ class Toolbox:
                 self._record(
                     ApprovalEventKind.DENIED, tool.name, arguments, context, message, None, required
                 )
-                return ToolExecutionResult(status=self._refusal_status, error=message)
+                return self._refused(message)
         token = CURRENT_CALL.set(context)
         try:
             watch = self._effects if writes else None
@@ -281,9 +288,8 @@ class Toolbox:
                 strict=True,
             )
         except Exception as error:
-            return ToolExecutionResult(
-                status=self._refusal_status,
-                error=(
+            return self._refused(
+                (
                     f'Tool "{name}" could not record its authorization '
                     f"({type(error).__name__}: {error}), so the call was refused."
                 ),
@@ -308,7 +314,7 @@ class Toolbox:
             self._record(
                 ApprovalEventKind.DENIED, name, arguments, context, message, None, required
             )
-            return ToolExecutionResult(status=self._refusal_status, error=message)
+            return self._refused(message)
         verdict = self._approve(ApprovalRequest(name, arguments, context.task.id, context.call.id))
         if inspect.isawaitable(verdict):
             verdict = await verdict
@@ -326,9 +332,7 @@ class Toolbox:
                 self._record(
                     ApprovalEventKind.DENIED, name, arguments, context, unsigned, source, required
                 )
-                return ToolExecutionResult(
-                    status=self._refusal_status, error=f'Tool "{name}" was refused: {unsigned}.'
-                )
+                return self._refused(f'Tool "{name}" was refused: {unsigned}.')
         if verdict and required is not None:
             gap = (
                 f'Rule "{required.rule_id}" of policy "{required.policy_id}" needs a '
@@ -340,9 +344,7 @@ class Toolbox:
                 self._record(
                     ApprovalEventKind.DENIED, name, arguments, context, gap, source, required
                 )
-                return ToolExecutionResult(
-                    status=self._refusal_status, error=f'Tool "{name}" was refused: {gap}'
-                )
+                return self._refused(f'Tool "{name}" was refused: {gap}')
         if verdict:
             try:
                 self._record(
@@ -356,9 +358,8 @@ class Toolbox:
                     strict=True,
                 )
             except Exception as error:
-                return ToolExecutionResult(
-                    status=self._refusal_status,
-                    error=(
+                return self._refused(
+                    (
                         f'Tool "{name}" was approved but the approval could not be recorded '
                         f"({type(error).__name__}: {error}), so the call was refused."
                     ),
@@ -366,9 +367,18 @@ class Toolbox:
             return None
         declined = f'Tool "{name}" was declined by the approve= callback.'
         self._record(ApprovalEventKind.REJECTED, name, arguments, context, reason, source, required)
-        return ToolExecutionResult(
-            status=self._refusal_status, error=f"{declined} {reason}" if reason else declined
+        return self._refused(f"{declined} {reason}" if reason else declined, CALL_DECLINED)
+
+    def _refused(self, error: str, code: str = CALL_REFUSED) -> ToolExecutionResult:
+        """The result of a call that was not made because a person, a rule or a hook said no."""
+
+        said = (
+            "The approve= callback said no."
+            if code == CALL_DECLINED
+            else "A rule or a hook said no."
         )
+        failure = AgentFailure(code=code, message=said)
+        return ToolExecutionResult(status=self._refusal_status, error=error, failure=failure)
 
     def _record(
         self,

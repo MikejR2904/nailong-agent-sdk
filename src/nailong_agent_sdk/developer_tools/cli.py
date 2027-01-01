@@ -728,6 +728,12 @@ def _parser() -> argparse.ArgumentParser:
     rejected.add_argument("--lacks", help="A result is defective when its JSON lacks this text.")
     rejected.add_argument("--matches", help="A result is defective when this regex matches it.")
     outcome.add_argument("--tool", help="Check only the results of this tool.")
+    outcome.add_argument(
+        "--workspace",
+        type=Path,
+        help="The directory that holds .agent-artifacts; ties the files the tool read to the "
+        "calls that wrote them.",
+    )
 
     cause = subparsers.add_parser(
         "attribute-root-cause",
@@ -1282,6 +1288,7 @@ def _attribute_result(arguments: argparse.Namespace) -> object:
         is_defective,
         tool=arguments.tool,
         check=description,
+        workspace=arguments.workspace,
     )
 
 

@@ -19,7 +19,8 @@ from nailong_agent_sdk.observability.item_status import StatusBoard
 from nailong_agent_sdk.observability.telemetry_store import TelemetryStore
 from nailong_agent_sdk.starter.tools import CURRENT_CALL
 
-from .storage import append_durably
+from .journal import Journal, JournalChanged
+from .storage import append_durably, exclusive
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class RunStatus:
     def __init__(self, workspace: Path, directory: Path) -> None:
         self._workspace = workspace
         self._directory = directory
+        self._kept = Journal(directory / "withdrawn.jsonl", "withdrawn results")
         self._store: TelemetryStore | None = None
         self._board: StatusBoard | None = None
 
@@ -64,7 +66,7 @@ class RunStatus:
             if not found.tainted:
                 return None
             return Withdrawal(found.label, found.entry.reason or "no reason given", found.event_id)
-        for line in reversed(self._lines("withdrawn.jsonl")):
+        for line in reversed(self._kept.readable()):
             if line.get("run") == run_id:
                 return Withdrawal(line["label"], line["reason"], line["event_id"])
         return None
@@ -82,7 +84,13 @@ class RunStatus:
                 "reason": found.entry.reason or "no reason given",
                 "event_id": found.event_id,
             }
-            self._append("withdrawn.jsonl", line)
+            with exclusive(
+                self._directory / ".lock", wait=30.0, stale=120.0, what="withdrawn results"
+            ):
+                try:
+                    self._kept.append(line)
+                except JournalChanged:
+                    self._append("withdrawn.jsonl", line)
 
     def note_read(
         self,
@@ -127,7 +135,7 @@ class RunStatus:
         """The runs of earlier teams that are withdrawn now, with why."""
 
         found = {}
-        for line in self._lines("withdrawn.jsonl"):
+        for line in self._kept.readable():
             now = self.of(line["run"])
             if now is not None:
                 found[line["run"]] = f"{now.label}: {now.reason}"

@@ -33,7 +33,7 @@ api_key_env = "ANTHROPIC_API_KEY" # the NAME of the environment variable; the ke
 # optional
 permission_mode = "default"       # default | accept-edits | plan | bypass
 max_steps = 30
-context_tokens = 48000        # how much conversation the model sees each step
+context_tokens = 64000        # how much conversation the model sees each step
 tool_result_chars = 12000     # how much of each tool result it sees whole
 add_dirs = ["/abs/path/to/another/project"]   # more directories the agent may use
 sandbox = "auto"                  # auto | none | docker

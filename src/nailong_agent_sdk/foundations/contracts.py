@@ -22,7 +22,15 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from jsonschema.exceptions import ValidationError as JsonSchemaValidationError
 from jsonschema_specifications import REGISTRY as _SCHEMA_SPECIFICATIONS
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 from referencing import Registry
 from referencing.exceptions import NoSuchResource, Unresolvable
 
@@ -214,6 +222,13 @@ class ToolCall(StrictModel):
         return self
 
 
+CALL_DECLINED = "CALL_DECLINED"
+CALL_REFUSED = "CALL_REFUSED"
+RUN_CANCELLED = "RUN_CANCELLED"
+NOT_CARRIED_OUT = frozenset({CALL_DECLINED, CALL_REFUSED, RUN_CANCELLED})
+"""Codes of a call that a person, a rule or a stop kept from happening: nothing went wrong in it."""
+
+
 class AgentFailure(StrictModel):
     """Bounded, redacted causal data for a terminal or tool-contract failure."""
 
@@ -231,11 +246,29 @@ class AgentFailure(StrictModel):
         return cls(code=error.code, message=error.message, details=error.details)
 
 
+class UsedFile(StrictModel):
+    """A file a tool read to make its result, with the digest of the bytes it read."""
+
+    path: str = Field(min_length=1)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class ToolExecutionResult(StrictModel):
+    """``files_used`` is for the records only: the model is not shown it, and it is left out of the
+    serialized result when the tool noted no file."""
+
     status: Literal["succeeded", "failed", "blocked"]
     output: Any | None = None
     error: str | None = None
     failure: AgentFailure | None = None
+    files_used: list[UsedFile] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def _without_empty_files(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        content: dict[str, Any] = handler(self)
+        if not content.get("files_used"):
+            content.pop("files_used", None)
+        return content
 
     @field_validator("output")
     @classmethod

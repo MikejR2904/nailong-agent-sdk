@@ -59,11 +59,19 @@ class Recall:
         errors = self.errors.search(query) if self.errors is not None else []
         if errors:
             found["found_wrong_before"] = errors
+        if unusable := self._unusable():
+            found["not_usable_until_a_person_looks"] = unusable
         if len(ranked) > len(rows):
             found["more"] = len(ranked) - len(rows)
         if unreadable:
             found["conversations_that_could_not_be_read"] = unreadable
         return found
+
+    def _unusable(self) -> list[str]:
+        """Why lessons or past errors that are kept are not shown."""
+
+        stores = [store for store in (self.lessons, self.errors) if store is not None]
+        return [why for store in stores if (why := store.journal.problem())]
 
     def every_turn(self, unreadable: list[str] | None = None) -> list[tuple[str, dict[str, Any]]]:
         """Each turn of each conversation with its session, once when a fork holds a copy of it.

@@ -14,7 +14,7 @@ from typing import Any, Literal
 from pydantic import Field
 
 from ..agent.retention import tombstone_for_run
-from ..foundations.contracts import StrictModel
+from ..foundations.contracts import CALL_DECLINED, NOT_CARRIED_OUT, StrictModel
 from ..foundations.errors import AgentSdkError
 from ..observability.audit_log import AuditTranscriptStore
 from ..observability.run_checkpoints import verify_terminal_link
@@ -396,6 +396,9 @@ def _output_rejected(event: TelemetryEvent) -> list[DiagnosisFinding]:
     ]
 
 
+_DECLINED = "was declined by the approve= callback"
+
+
 def _tool_outcomes(event: TelemetryEvent) -> list[DiagnosisFinding]:
     outcomes = _details(event).get("outcomes")
     if not isinstance(outcomes, list):
@@ -407,13 +410,16 @@ def _tool_outcomes(event: TelemetryEvent) -> list[DiagnosisFinding]:
         status = str(outcome.get("status", "unknown"))
         tool = _code(outcome.get("tool"))
         call_id = _code(outcome.get("tool_call_id"))
+        code = _code(outcome.get("failure_code"))
+        if code is None and _DECLINED in str(outcome.get("error")):
+            code = CALL_DECLINED
         findings.append(
             DiagnosisFinding(
                 sequence=event.sequence,
                 event_type=event.event_type,
                 iteration=_iteration(event),
-                severity="warning" if status == "blocked" else "error",
-                code=_code(outcome.get("failure_code")),
+                severity="warning" if status == "blocked" or code in NOT_CARRIED_OUT else "error",
+                code=code,
                 message=_text(
                     outcome.get("error"),
                     f'Tool "{tool}" call "{call_id}" {status} and no reason was recorded.',

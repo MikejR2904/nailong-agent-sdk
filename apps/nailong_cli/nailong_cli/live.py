@@ -7,7 +7,10 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from nailong_agent_sdk.foundations.contracts import AgentFailure
+
 MAIN = "main"
+BY_PERSON = AgentFailure(code="STOPPED_BY_PERSON", message="The person stopped it.")
 
 
 @dataclass
@@ -37,18 +40,18 @@ class LiveWork:
         with self._lock:
             return list(self._agents.values())
 
-    def cancel(self, id: str) -> bool:
+    def cancel(self, id: str, because: AgentFailure = BY_PERSON) -> bool:
         with self._lock:
             live = self._agents.get(id)
         if live is None:
             return False
-        live.token.cancel()
+        live.token.cancel(because)
         return True
 
-    def cancel_all(self) -> list[str]:
+    def cancel_all(self, because: AgentFailure = BY_PERSON) -> list[str]:
         ids = [live.id for live in self.agents()]
         for id in ids:
-            self.cancel(id)
+            self.cancel(id, because)
         return ids
 
     def tell(self, message: str) -> tuple[list[str], dict[str, str]]:

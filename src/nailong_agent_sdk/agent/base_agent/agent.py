@@ -15,6 +15,8 @@ from typing import Any
 from pydantic import TypeAdapter, ValidationError
 
 from ...foundations.contracts import (
+    NOT_CARRIED_OUT,
+    RUN_CANCELLED,
     AgentDefinition,
     AgentEscalation,
     AgentFailure,
@@ -50,6 +52,7 @@ from ...memory.context_projection import (
     ContextProjectionPolicy,
     ContextProjector,
     InMemoryToolResultJournal,
+    ProjectionRoom,
     ToolResultJournal,
     journal_for_run,
 )
@@ -111,6 +114,7 @@ from ..model import (
 from ..run_recording import ActiveRecording, RunRecording
 from ..verification import VerificationDecision, VerificationGateRegistry, VerificationStatus
 from .context_metrics import ContextMetrics
+from .context_room import beside_the_projection
 from .failure_table import (
     FailureAction,
     forwarding_ending,
@@ -130,6 +134,7 @@ from .types import (
     ToolBatchExecution,
     ToolCallOutcome,
     WatchdogExpired,
+    stopped_because,
 )
 
 # AgentTurn is a fixed discriminated union, so one module-level adapter safely
@@ -506,6 +511,9 @@ class BaseAgent:
         if isinstance(response, AgentResult):
             return response
         run.failures.clear()
+        run.room.asked(
+            projection.metadata.estimated_tokens, self._beside_the_projection(run), run.observations
+        )
         try:
             turn = self._read_turn(run, response)
         except AgentSdkError as error:
@@ -555,6 +563,7 @@ class BaseAgent:
                 run.protected_episode_ids,
                 run.task,
                 run.deadline,
+                self._projection_room(run),
             )
         except RunCancelled:
             self.profiler.finish_span(span, ProfileSpanStatus.CANCELLED)
@@ -585,6 +594,17 @@ class BaseAgent:
         run.projection_history.append(projection.metadata)
         return projection
 
+    def _projection_room(self, run: RunProgress) -> ProjectionRoom | None:
+        policy = self.context_projector.policy
+        if not policy.budget_in_provider_tokens:
+            return None
+        return run.room.limits(policy, self._beside_the_projection(run), run.observations)
+
+    def _beside_the_projection(self, run: RunProgress) -> int:
+        state = self._active_project_state or run.project_state
+        view = self.project_state_projector.project(state)
+        return beside_the_projection(view, self.definition.output_schema)
+
     def _report_projection(self, run: RunProgress, projection: ContextProjection) -> None:
         metadata = projection.metadata
         details: dict[str, Any] = {
@@ -594,6 +614,9 @@ class BaseAgent:
             "compacted_stub_count": len(projection.compacted_episodes),
             "omitted_compacted_count": metadata.omitted_compacted_count,
         }
+        if self.context_projector.policy.budget_in_provider_tokens:
+            details["provider_tokens_per_estimate"] = round(run.room.scale, 3)
+            details["reasoning_sent_back_tokens"] = run.room.thinking
         if metadata.shortened_observation_count:
             details["shortened_observation_count"] = metadata.shortened_observation_count
         if projection.summaries or metadata.omitted_summary_count:
@@ -745,6 +768,7 @@ class BaseAgent:
         turn, run.continuation, usage = self._normalize_model_response(response, run.continuation)
         if usage is not None:
             self._provider_usage_reported = True
+            run.room.answered(usage)
             self._record_provider_usage(run.telemetry_context, usage, run.iteration)
             self._record_cost(run.telemetry_context, usage, run.iteration)
         self._record_request_diagnostics(run.task.id, run.telemetry_context, run.iteration)
@@ -845,6 +869,9 @@ class BaseAgent:
     ) -> AgentResult:
         """End the run at this step, or after ``iterations`` steps."""
 
+        because = stopped_because(run.cancellation) if status is AgentRunStatus.CANCELLED else None
+        if because is not None:
+            reason, failure = f"{reason or 'The run was cancelled.'} {because.message}", because
         return self._terminate(
             status,
             run.task,
@@ -1199,17 +1226,23 @@ class BaseAgent:
                     blocked_reason = item.result.error
                     blocked_failure = _naming_call(item.result.failure, item.call)
                 if item.terminal_status is not None:
+                    reason = item.terminal_reason or "Tool contract execution failed."
+                    because = (
+                        stopped_because(self._active_cancellation)
+                        if item.terminal_status is AgentRunStatus.CANCELLED
+                        else None
+                    )
                     return self._terminate(
                         item.terminal_status,
                         task,
                         iteration,
-                        item.terminal_reason or "Tool contract execution failed.",
+                        reason if because is None else f"{reason} {because.message}",
                         prompt,
                         episodes,
                         events,
                         emit,
                         failure=_naming_call(
-                            item.terminal_failure or item.result.failure, item.call
+                            because or item.terminal_failure or item.result.failure, item.call
                         ),
                     )
 
@@ -1495,6 +1528,7 @@ class BaseAgent:
             result = ToolExecutionResult(
                 status="failed",
                 error=f'Tool "{call.name}" was interrupted because the run was cancelled.',
+                failure=AgentFailure(code=RUN_CANCELLED, message="The run was cancelled."),
             )
             return self._record_unexecuted_result(
                 call,
@@ -1682,15 +1716,18 @@ class BaseAgent:
         protected_episode_ids: frozenset[str],
         task: ScopedAgentTask,
         deadline: float | None,
+        room: ProjectionRoom | None = None,
     ) -> Any:
         arguments = (prompt, observations, episodes.list(), memory, protected_episode_ids)
         query = self._pask_relevance_query(task)
         if not getattr(memory, "semantic_compaction_enabled", False):
-            return self.context_projector.project(*arguments, relevance_query=query)
+            return self.context_projector.project(*arguments, relevance_query=query, room=room)
         guard = memory.guard_compaction()
         try:
             return await self._await_with_watchdog(
-                run_detached(self.context_projector.project, *arguments, relevance_query=query),
+                run_detached(
+                    self.context_projector.project, *arguments, relevance_query=query, room=room
+                ),
                 None,
                 deadline,
             )
@@ -1844,7 +1881,11 @@ class BaseAgent:
         native protocol; it is never appended to the SDK's ordinary observations.
         """
 
-        content = canonical_json(outcome.result.model_dump(mode="json"))
+        shown = outcome.result.model_dump(mode="json", exclude={"files_used"})
+        failure = outcome.result.failure
+        if failure is not None and failure.code in NOT_CARRIED_OUT:
+            shown["failure"] = None
+        content = canonical_json(shown)
         limit = self.context_projector.policy.tool_result_preview_chars
         truncated = len(content) > limit
         if truncated:

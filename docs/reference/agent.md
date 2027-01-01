@@ -167,6 +167,8 @@
   - `BaseAgent._wait_while_paused(run: RunProgress) -> None` *(async)* - Holds the run at a step boundary while the host's pause gate is shut, and records both ends of the pause.
   - `BaseAgent._read_inbox(run: RunProgress) -> None` - Adds the messages sent to the running agent to its observations and records each.
   - `BaseAgent._project_step(run: RunProgress) -> ContextProjection | AgentResult` *(async)* - The context of this step, or the result when it cannot be built: `CONTEXT_DEADLOCK`, `PROJECT_STATE_BUDGET_EXCEEDED` and `CONTEXT_BUDGET_EXCEEDED` end the run BLOCKED with their numbers. A cancel or the deadline during summarization ends the run and names the summarization.
+  - `BaseAgent._projection_room(self, run: RunProgress) -> ProjectionRoom | None` - The room for this step in estimated tokens when the policy sets `budget_in_provider_tokens`; None keeps the policy's budgets.
+  - `BaseAgent._beside_the_projection(self, run: RunProgress) -> int` - The estimated size of what is sent beside the projection: the system text, the state and the output schema.
   - `BaseAgent._report_projection(run: RunProgress, projection: ContextProjection) -> None` - Records the projection: its metadata, the context metrics, a `semantic-compaction` event for each pass and the `context-projected` event, which carries `shortened_observation_count` when the newest results had to be shortened.
   - `BaseAgent._ask_model(run: RunProgress, projection: ContextProjection) -> Any` *(async)* - Builds the `ModelContext`, with the step limit in `max_iterations`, and runs the model turn in a span that carries the `gen_ai` attributes. The model receives that span's `traceparent`.
   - `BaseAgent._await_model(run: RunProgress, call: Awaitable[Any], span: ProfileSpanHandle) -> Any` *(async)* - Awaits the turn under its time limit. A cancel emits `model-turn-cancelled` with the transport and provider outcomes and sets them on the span.
@@ -196,6 +198,7 @@
   - `BaseAgent._audit_result(task: ScopedAgentTask, call: ToolCall, outcome: ToolCallOutcome) -> None` - Writes the `tool-result` audit entry of one call: arguments, result, handle id and content hash. Used for a call that returned and for one the watchdog stopped.
   - `BaseAgent._run_post_tool_hooks(context: ToolInvocationContext, result: ToolExecutionResult, iteration: int, emit: Callable[..., None], deadline: float | None) -> dict[str, Any] | None` - Runs the hooks after a call whose result is already recorded. A hook that raises or takes too long leaves a `post-tool-hook-failed` event and the run goes on; an `AgentSdkError`, a cancel or the run deadline returns the fields that end the run.
   - `BaseAgent._tool_message(call: ToolCall, result: ToolExecutionResult, handle_id: str) -> str` *(staticmethod)* - The one-line observation text naming the tool, its status, the error and the result handle. · *Called by:* `base_agent/agent.py::BaseAgent._record_executed_result`, `base_agent/agent.py::BaseAgent._record_unexecuted_result`
+  - `BaseAgent._priced(self, telemetry_context: TelemetryContext, usage: ProviderUsage, iteration: int) -> CallCost | None` - What one model call cost by the price table; None without a table or a price, which is recorded as an unavailable metric.
   - `BaseAgent._provider_tool_result(outcome: ToolCallOutcome) -> ProviderToolResult` - A one-time JSON projection of the result, truncated to the preview limit, for adapters that need provider-native tool-result continuation. · *Called by:* `base_agent/agent.py::BaseAgent._execute_tool_batch`
   - `BaseAgent._effective_call(call: ToolCall, prior_outcomes: dict[str, ToolCallOutcome]) -> ToolCall` - Adds the exploratory episode ids produced by a call's dependencies to its consumed episode ids, deduplicated in order. · *Called by:* `base_agent/agent.py::BaseAgent._execute_tool_call`
   - `BaseAgent._tool_definition(call: ToolCall) -> ToolDefinition | None` - Looks a call's tool up among the definition's declared tools. · *Called by:* `base_agent/agent.py::BaseAgent._execute_tool_batch`, `base_agent/agent.py::BaseAgent._execute_tool_call`
@@ -261,6 +264,19 @@
 
 ---
 
+### `agent/base_agent/context_room.py` - how much of the context budget the working memory may fill
+
+*76 lines · depends on: `foundations/contracts.py`, `foundations/hashing.py`, `memory/context_projection.py`, `agent/model.py`, `agent/provider_context.py` · used by: `agent/base_agent/agent.py`, `agent/base_agent/progress.py` · not re-exported at the package root*
+
+**Role in the workflow.** The projection estimates tokens from the number of characters, which is too low for code, and does not see what goes beside it. After each reply the run compares the provider's count with the estimate and holds the budget of the next step in the provider's tokens. Only the usage in the record and what the run holds are used, so a replay finds the same room. The model's last reasoning is not counted, because it is sent back once and cannot be left out for every provider; the `context-projected` event names it as `reasoning_sent_back_tokens`.
+
+- **class `ContextRoom`** *(dataclass)* - The provider's tokens for each estimated one, and the reasoning and other output of the last turn.
+  - `ContextRoom.limits(self, policy: ContextProjectionPolicy, beside: int, observations: Sequence[ModelObservation]) -> ProjectionRoom` - The budgets of the next projection in estimated tokens; never less than a quarter of the context budget.
+  - `ContextRoom.asked(self, projected: int, beside: int, observations: Sequence[ModelObservation]) -> None` - Notes the estimate of the request that was sent.
+  - `ContextRoom.answered(self, usage: ProviderUsage) -> None` - Compares the provider's count with that estimate, within 0.5 to 3. A request that carried much reasoning is not used, because not every provider counts it.
+  - `ContextRoom._repeated(self, observations: Sequence[ModelObservation]) -> int` - The results of the latest step, which the provider's protocol sends a second time.
+- `beside_the_projection(project_state_view: Any, output_schema: Any) -> int` - The estimated size of the system text, the state and the output schema. · *Called by:* `agent/base_agent/agent.py::BaseAgent._beside_the_projection`
+
 ### `agent/base_agent/failure_table.py` - what a run does about each kind of failure
 
 *133 lines · depends on: `foundations/contracts.py`, `foundations/errors.py`, `agent/base_agent/types.py` · used by: `agent/base_agent/agent.py` · not re-exported at the package root*
@@ -305,6 +321,7 @@
 **Contents**
 
 - **class `CancellationToken`** *(Protocol; bases: Protocol)* - Protocol for anything with an `is_cancelled()` method; checked at the start of each iteration and polled every 50 ms while a model call, a tool call, a hook or a verification gate is awaited.
+- `stopped_because(token: CancellationToken | None) -> AgentFailure | None` - Who or what stopped the run, when the token says so in `stopped_because`. The agent puts it into the reason and the failure code of the recorded end. · *Called by:* `agent/base_agent/agent.py::BaseAgent._end`, `agent/task_runner.py::_RunToken.stopped_because`
   - `CancellationToken.is_cancelled() -> bool` - Return True when the caller wants the run to stop.
 - **class `PauseGate`** *(class)* - A thread-safe pause switch for one agent. While it is paused the agent waits at the top of its next step (no step is replayed) and the wait is not counted against the run deadline; stopping the run ends the wait.
   - `PauseGate.__init__() -> None` - Creates a gate that is not paused.
@@ -1467,7 +1484,8 @@
 - **class `_LocalAnchor`** *(class)* - The type of the `LOCAL_ANCHOR` sentinel: the default value of `checkpointer=` in `AgentRuntimeServices.open` and `create_mcp_server`, meaning "anchor with a local key and sink". `None` is how a host switches anchoring off.
   - `_LocalAnchor.__repr__() -> str` - Returns `LOCAL_ANCHOR`, so a signature that shows the default reads clearly.
   - `RunHeadCheckpointer.local(run_root: Path, home: Path | None=None) -> RunHeadCheckpointer` *(classmethod)* - A checkpointer whose HMAC key is read from `<home>/anchor.key` (created once, with a random 32-byte value, owner-only where the platform allows) and whose sink is `<home>/anchors/<hash of the run root>`. `home` defaults to `NAILONG_ANCHOR_HOME`, then `~/.nailong-agent-sdk`. It covers a change made to the run root alone; a process of the same OS user can read the key and write the records. The checkpointer it returns publishes signed Merkle tree heads (each with a proof it extends the last) and signs tombstones, so the default evidence is the same kind as an evidence profile's.
-- `_anchor_home() -> Path` - `NAILONG_ANCHOR_HOME` when set, else `~/.nailong-agent-sdk`. · *Called by:* `agent/run_checkpointer.py::RunHeadCheckpointer.local`
+- `local_signer(home: Path | None=None) -> HmacSha256Signer` - The signer that holds this computer's key, made on first use below `anchor_home()`. The nailong app seals its journals with it.
+- `anchor_home() -> Path` - `NAILONG_ANCHOR_HOME` when set, else `~/.nailong-agent-sdk`. · *Called by:* `agent/run_checkpointer.py::RunHeadCheckpointer.local`
 - `_write_new_key(path: Path) -> None` - Creates the key file exclusively with a random 32-byte hex value; an existing file is left as it is, so two processes opening at once share one key. · *Called by:* `agent/run_checkpointer.py::RunHeadCheckpointer.local`
 - `resolve_checkpointer(value: RunHeadCheckpointer | None | _LocalAnchor, run_root: Path) -> RunHeadCheckpointer | None` - Passes a checkpointer or `None` through and turns `LOCAL_ANCHOR` into `RunHeadCheckpointer.local(run_root)`. If the anchor home cannot be used it logs the run root, the exception type and message and the variable to set, and returns `None`: the run is then tamper-evident only. · *Called by:* `agent/runtime.py::AgentRuntimeServices.open`, `mcp/server.py::create_mcp_server`
 - `run_origin(run_root: Path) -> str` - The short name of a run root: 16 hex digits of the hash of its resolved path. Recorder entries and gateway calls carry it.
@@ -1560,6 +1578,7 @@
 - **class `_RunToken`** *(class)* - Cancellation flag a run polls (set by `AgentTaskRunner.cancel` or by the caller's own token), the run's `ApprovalRegistry` and, once the harness tools are built, the run's `ArtifactStore`. · *Instantiated by:* `agent/task_runner.py::AgentTaskRunner.run`
   - `_RunToken.__init__(outer: CancellationToken | None, sink: ApprovalEventSink | None=None, approver_keys: ApproverKeyCheck | None=None) -> None` - Creates the flag and an empty approval registry that checks the runner's approver keys, leaves the artifact store unset and remembers the caller's token.
   - `_RunToken.cancel() -> None` - Sets the flag.
+  - `_RunToken.stopped_because() -> AgentFailure | None` - The reason of the caller's own token (a property); a cancellation through the runner has none.
   - `_RunToken.is_cancelled() -> bool` - True once the flag or the caller's token is set.
 - **class `AgentTaskRunner`** *(class)* - Builds a governed agent from caller parameters, runs one task and reports the result: the Python API behind the MCP `run_agent_task` tool. · *Instantiated by:* `mcp/server.py::create_mcp_server`
   - `AgentTaskRunner.__init__(services: AgentRuntimeServices, *, allow_process_options: bool=True, process_options_hint: str='', transport: JsonHttpTransport | AsyncJsonHttpTra...` - Stores the durable services; `allow_process_options` (default True) permits command templates and stdio MCP servers, and `process_options_hint` is appended to the error when they are refused; transports can be injected for tests. Without a `transport` the runner uses `HttpxAsyncJsonTransport`, so cancelling a task closes its provider connection.

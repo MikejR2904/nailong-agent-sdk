@@ -23,7 +23,15 @@ from ..model import ProviderToolResult
 
 
 class CancellationToken(Protocol):
+    """A token may also have ``stopped_because``, an ``AgentFailure`` that says who or what stopped
+    the run; it goes into the record of the run's end."""
+
     def is_cancelled(self) -> bool: ...
+
+
+def stopped_because(token: CancellationToken | None) -> AgentFailure | None:
+    because = getattr(token, "stopped_because", None)
+    return because if isinstance(because, AgentFailure) else None
 
 
 PAUSE_POLL_SECONDS = 0.05

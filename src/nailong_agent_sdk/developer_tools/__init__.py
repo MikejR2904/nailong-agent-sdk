@@ -105,6 +105,7 @@ from .fault_set import (
     read_faults,
     settle_faults,
 )
+from .files_behind_result import FileBehindResult, FilesBehindResult, files_behind_result
 from .inspect import (
     EvidenceMismatch,
     EvidenceVerification,
@@ -349,6 +350,9 @@ __all__ = [
     "attribute_failure",
     "attribute_graph",
     "attribute_result_defect",
+    "FileBehindResult",
+    "FilesBehindResult",
+    "files_behind_result",
     "attribute_root_cause",
     "build_public_api_catalog",
     "check_source_quality",

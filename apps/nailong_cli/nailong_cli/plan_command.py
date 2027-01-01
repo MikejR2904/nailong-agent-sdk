@@ -36,6 +36,7 @@ from .events import current as events_current
 from .factory import AgentBuilder
 from .handing_over import remember_team, said_before, standing_guidance, unsaid_lines
 from .keys import EscapeWatcher
+from .live import BY_PERSON
 from .live_commands import handle_typed
 from .state import ReplState
 from .task_review import held, should_check, task_check
@@ -155,7 +156,7 @@ class _Tracked:
         return self._agent.model_names
 
     def cancel(self) -> None:
-        self._token.cancel()
+        self._token.cancel(BY_PERSON)
 
     def close(self) -> None:
         self._agent.close()
@@ -251,7 +252,7 @@ def _run_tasks(
         agent = builder.build(state.setup, "explore" if not role.writable else parts.mode.value)
         token = CancelToken()
         if halted.is_set():
-            token.cancel()
+            token.cancel(BY_PERSON)
         state.live.add(task.id, f"{task.id} [{task.role}]", token, agent)
         return _Tracked(agent, token, state, task.id)
 

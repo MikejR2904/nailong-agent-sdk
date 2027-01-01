@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **347 files, 1131 classes and 4,524 functions** (methods and nested closures included).
+covers **349 files, 1136 classes and 4,556 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -614,6 +614,7 @@ the run options. Everything else is a parameter too:
 | [`agent/base_agent/__init__.py`](agent.md#agentbase_agent__init__py---public-surface-of-the-baseagent-runtime-package) | 30 | public surface of the BaseAgent runtime package |
 | [`agent/base_agent/agent.py`](agent.md#agentbase_agentagentpy---the-single-task-agent-loop) | 2636 | the single-task agent loop |
 | [`agent/base_agent/context_metrics.py`](agent.md#agentbase_agentcontext_metricspy---the-metrics-about-a-steps-context) | 103 | the metrics about a step's context |
+| [`agent/base_agent/context_room.py`](agent.md#agentbase_agentcontext_roompy---how-much-of-the-context-budget-the-working-memory-may-fill) | 76 | how much of the context budget the working memory may fill |
 | [`agent/base_agent/failure_table.py`](agent.md#agentbase_agentfailure_tablepy---what-a-run-does-about-each-kind-of-failure) | 133 | what a run does about each kind of failure |
 | [`agent/base_agent/progress.py`](agent.md#agentbase_agentprogresspy---what-one-run-carries-from-step-to-step) | 62 | what one run carries from step to step |
 | [`agent/base_agent/types.py`](agent.md#agentbase_agenttypespy---small-value-types-used-by-the-baseagent-loop) | 99 | small value types used by the BaseAgent loop |
@@ -661,6 +662,7 @@ the run options. Everything else is a parameter too:
 | [`agent/verifier_calibration.py`](agent.md#agentverifier_calibrationpy---a-signed-record-of-how-far-a-verifier-can-be-trusted-and-a-gate-that-refuses-one-without-it) | 596 | a signed record of how far a verifier can be trusted, and a gate that refuses one without it |
 | [`agent/wire_log.py`](agent.md#agentwire_logpy---what-an-adapter-really-sent-and-received-during-one-model-turn) | 77 | what an adapter really sent and received during one model turn |
 | [`developer_tools/__init__.py`](developer_tools.md#developer_tools__init__py---public-surface-of-the-developer-utilities) | 442 | public surface of the developer utilities |
+| [`developer_tools/files_behind_result.py`](developer_tools.md#developer_toolsfiles_behind_resultpy---which-files-a-rejected-tool-result-rests-on,-who-wrote-them-and-which-had-to-change) | 179 | which files a rejected tool result rests on, who wrote them and which had to change |
 | [`developer_tools/agent_handoffs.py`](developer_tools.md#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 207 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](developer_tools.md#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](developer_tools.md#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -953,7 +955,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 347 files, 1131 classes and 4524 functions (including methods and nested closures), each with a written description.*
+*Coverage: 349 files, 1136 classes and 4556 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

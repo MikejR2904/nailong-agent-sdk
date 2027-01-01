@@ -8,6 +8,7 @@ from nailong_cli.past_errors import PastErrors
 from nailong_cli.recall import Recall
 from nailong_cli.run_status import RunStatus
 from tests.conftest import call, final, in_order, run_cli, write_user_config
+from tests.support.journals import write_as_the_program
 from tests.test_plan import REQUEST, TEAM_PLAN
 from tests.test_recall import Store, turn
 from tests.test_sdk_features import BASE
@@ -33,8 +34,8 @@ def seed(project):
         {"event": "proposed", "id": "l-0001", "by": "main", **FIELDS, "cases": cases},
         {"event": "accepted", "id": "l-0001", "note": ""},
     ]
-    text = "".join(json.dumps({"at": "2026-12-27", **event}) + "\n" for event in events)
-    (folder / "journal.jsonl").write_text(text, encoding="utf-8")
+    dated = [{"at": "2026-12-27", **event} for event in events]
+    write_as_the_program(folder / "journal.jsonl", "lessons", dated)
 
 
 def talk(project, home, *turns, lines):

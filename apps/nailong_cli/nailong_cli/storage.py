@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import sys
 import time
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
+
+from nailong_agent_sdk.foundations.atomic_io import replace_atomic
 
 
 def pid_alive(pid: int) -> bool:
@@ -44,15 +47,51 @@ def atomic_write(path: Path, text: str) -> None:
         handle.write(text)
         handle.flush()
         os.fsync(handle.fileno())
-    os.replace(temporary, path)
+    replace_atomic(temporary, path, attempts=20)
 
 
 def append_durably(path: Path, line: str) -> None:
+    """Add one line. What a crash left of a line before it is set aside first, so that the new line
+    does not become part of it."""
+
     path.parent.mkdir(parents=True, exist_ok=True)
+    _end_last_line(path)
     with path.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(line + "\n")
         handle.flush()
         os.fsync(handle.fileno())
+
+
+def _end_last_line(path: Path) -> None:
+    """Give the last line its end when a crash took it. In a file of JSON lines a line that is not
+    whole goes to a file of its own beside it."""
+
+    if not path.is_file() or path.stat().st_size == 0:
+        return
+    with path.open("rb+") as handle:
+        handle.seek(-1, os.SEEK_END)
+        if handle.read(1) == b"\n":
+            return
+        handle.seek(0)
+        data = handle.read()
+        start = data.rfind(b"\n") + 1
+        rest = data[start:]
+        if path.suffix == ".jsonl" and not _is_json(rest):
+            with path.with_name(f"{path.name}.cut-off").open("ab") as aside:
+                aside.write(rest + b"\n")
+            handle.truncate(start)
+        else:
+            handle.write(b"\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _is_json(data: bytes) -> bool:
+    try:
+        json.loads(data)
+    except ValueError:
+        return False
+    return True
 
 
 @contextlib.contextmanager

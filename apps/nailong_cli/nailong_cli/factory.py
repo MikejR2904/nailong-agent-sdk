@@ -181,14 +181,17 @@ def context_policy(config: CliConfig) -> ContextProjectionPolicy:
         tool_result_preview_chars=config.tool_result_chars,
         compacted_summary_chars=400,
         compacted_stub_token_budget=min(3_000, config.context_tokens // 8),
+        release_share=0.3,
+        budget_in_provider_tokens=True,
     )
 
 
 def visible_result_chars(config: CliConfig) -> int:
     """How much later tool output leaves an earlier result surely in the context: half of what the
-    context keeps of tool results, at four characters a token."""
+    context keeps of tool results after it dropped some, at three characters a token."""
 
-    return context_policy(config).episode_token_budget * 4 // 2
+    policy = context_policy(config)
+    return int(policy.episode_token_budget * (1 - policy.release_share)) * 3 // 2
 
 
 @dataclass(frozen=True)

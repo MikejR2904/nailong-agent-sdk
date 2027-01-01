@@ -19,7 +19,7 @@ BASE = 'provider = "anthropic"\nmodel = "m"\napi_key_env = "K"\n'
 def test_the_coding_agent_gets_far_more_context_than_the_sdk_default(project, home):
     config = load_config(project, home=home)
     policy = context_policy(config)
-    assert policy.context_token_budget == 48_000 and policy.episode_token_budget == 36_000
+    assert policy.context_token_budget == 64_000 and policy.episode_token_budget == 48_000
     assert policy.tool_result_preview_chars == 12_000
     assert policy.compacted_summary_chars == 400
     assert config.max_steps == 30

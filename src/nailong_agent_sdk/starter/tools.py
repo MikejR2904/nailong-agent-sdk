@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import inspect
 import typing
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, create_model
@@ -19,8 +20,10 @@ from ..foundations.contracts import (
     ToolConcurrency,
     ToolDefinition,
     ToolExecutionResult,
+    UsedFile,
 )
 from ..foundations.detached import AbandonedCall, abandoned_calls, run_detached_tracked
+from ..foundations.hashing import sha256_hex
 from ..tools.policy import SideEffectClass
 from ..tools.tools import ToolInvocationContext
 
@@ -76,6 +79,8 @@ class FunctionTool:
                     "running in the background and cannot be stopped. Wait for it to finish."
                 ),
             )
+        noted: dict[str, str] = {}
+        token = _FILES_USED.set(noted)
         try:
             parsed = self.arguments.model_validate(call_arguments)
             values = {field: getattr(parsed, field) for field in self.arguments.model_fields}
@@ -88,15 +93,41 @@ class FunctionTool:
                     self.function,
                     **values,
                 )
-            return ToolExecutionResult(status="succeeded", output=to_jsonable_python(returned))
+            return ToolExecutionResult(
+                status="succeeded", output=to_jsonable_python(returned), files_used=_listed(noted)
+            )
         except Exception as error:
             message = f'Tool "{self.name}" raised {type(error).__name__}: {error}'
-            return ToolExecutionResult(status="failed", error=message)
+            return ToolExecutionResult(status="failed", error=message, files_used=_listed(noted))
+        finally:
+            _FILES_USED.reset(token)
 
 
 CURRENT_CALL: ContextVar[ToolInvocationContext | None] = ContextVar(
     "nailong_current_tool_call", default=None
 )
+
+
+_FILES_USED: ContextVar[dict[str, str] | None] = ContextVar("nailong_files_used", default=None)
+
+
+def note_files_used(root: Path, paths: Iterable[str]) -> None:
+    """Say, from inside a tool, which files below ``root`` its result rests on.
+
+    A tool that checks files, such as a simulator, a linter or a test runner, calls this with the
+    files it is about to read. The digests go into the record of the call, so that a bad result can
+    be followed to whoever wrote the files. Outside a tool call it does nothing.
+    """
+
+    noted = _FILES_USED.get()
+    if noted is not None:
+        noted.update(
+            {Path(path).as_posix(): sha256_hex((root / path).read_bytes()) for path in paths}
+        )
+
+
+def _listed(noted: dict[str, str]) -> list[UsedFile]:
+    return [UsedFile(path=path, sha256=digest) for path, digest in sorted(noted.items())]
 
 
 def writer_manifest(tool_name: str) -> dict[str, Any]:

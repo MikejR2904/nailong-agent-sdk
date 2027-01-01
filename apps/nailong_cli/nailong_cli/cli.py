@@ -61,6 +61,7 @@ from .handing_over import history_room
 from .history import enable_history
 from .hooks import LifecycleHooks, build_hooks
 from .inquiry import Inquiries
+from .journal import project_journals
 from .keys import KeySource, system_keys
 from .knowledge import KnowledgeBase
 from .lessons import Lessons
@@ -819,6 +820,9 @@ def _context(
         )
     elif not (state_root / state_ops.VERSION_FILE).is_file():
         state_ops.write_version(state_root)
+    for journal in project_journals(state_root):
+        if (problem := journal.problem()) is not None:
+            console.line(console.style(problem, "yellow"))
     mark_alive(parts.events.path)
     closed = recover_dead(events_dir, skip=parts.events.path)
     if closed:

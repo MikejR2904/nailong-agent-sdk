@@ -1,11 +1,11 @@
 """Backing up, restoring, checking and migrating the agent state under `.nailong/`.
 
 The state is plain files: the wiki and its history, the discoveries journal, the knowledge
-index, the plan journals, the event logs and the project settings. `backup` writes them to one
-zip with a manifest of every file's hash and the state version; `verify` checks a backup
-against its manifest; `restore` puts it back, first copying whatever it replaces to a rollback
-zip so the restore itself can be undone. `migrate` brings older state up to the current
-version, taking a backup first.
+index, the lessons with the errors and inquiries behind them, the plan journals, the event logs
+and the project settings. `backup` writes them to one zip with a manifest of every file's hash and
+the state version; `verify` checks a backup against its manifest; `restore` puts it back, first
+copying whatever it replaces to a rollback zip so the restore itself can be undone. `migrate`
+brings older state up to the current version, taking a backup first.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .journal import project_journals
 from .storage import atomic_write, exclusive
 
 STATE_VERSION = 2
@@ -28,6 +29,10 @@ BACKED_UP = (
     "tasks",
     "events",
     "claims",
+    "lessons",
+    "errors",
+    "inquiries",
+    "status",
     "config.toml",
     "rules",
 )
@@ -149,6 +154,8 @@ def restore(root: Path, backup_file: Path, rollback: Path | None = None) -> dict
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(archive.read(name))
         write_version(root, info["state_version"])
+    for journal in project_journals(root):
+        journal.moved_here()
     return {"restored": info["files"], "rollback": str(rollback) if saved else None}
 
 

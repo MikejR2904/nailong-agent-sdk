@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import sys
 
 import pytest
@@ -9,9 +8,11 @@ from nailong_agent_sdk.starter import HeldCall, ModelSetup, TaskOutcome, TeamCon
 from nailong_agent_sdk.tools.policy import SideEffectClass
 
 from nailong_cli.config import ConfigError, load_config
+from nailong_cli.journal import Journal
 from nailong_cli.live_commands import LIVE_COMMANDS
 from nailong_cli.task_review import held
 from tests.conftest import call, final, run_cli, write_user_config
+from tests.support.journals import PLAN
 from tests.test_plan import REQUEST, TEAM_PLAN
 from tests.test_plan_durability import events_of, journal_of, run
 from tests.test_sdk_features import BASE
@@ -177,6 +178,5 @@ def test_a_journal_line_for_a_withdrawn_result_resets_what_it_reached(project, h
     run(project, home, ASK, TEAM_PLAN, final("notes"), final("brief"))
     path, events = events_of(project)
     event = {"event": "contained", "task": "research", "reached": ["write-up"], "redone": True}
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps({"at": events[0]["at"], **event}) + "\n")
+    Journal(path, PLAN).append({"at": events[0]["at"], **event})
     assert journal_of(project).load(path.stem).committed() == {}

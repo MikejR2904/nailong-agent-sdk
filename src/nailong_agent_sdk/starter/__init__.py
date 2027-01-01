@@ -47,7 +47,7 @@ from .task_checks import (
 from .task_files import FileChange, TaskFiles
 from .team_run import Containment, TaskOutcome, TeamControl
 from .toolbox import ApprovalRequest, Approver, Decision, Refusal, Toolbox, ToolGroup
-from .tools import FunctionTool, tool, writer_manifest
+from .tools import FunctionTool, note_files_used, tool, writer_manifest
 from .turn_notes import TurnNote, checked_note
 from .unmentioned import UnmentionedResult
 from .work_record import CommandRun, WorkRecord, work_record
@@ -119,6 +119,7 @@ __all__ = [
     "SkillDefinition",
     "discover_skills",
     "load_skill_definition",
+    "note_files_used",
     "render_skill",
     "skill_context_of",
     "skill_file_text",

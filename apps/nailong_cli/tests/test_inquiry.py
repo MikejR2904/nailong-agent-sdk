@@ -7,6 +7,7 @@ from nailong_agent_sdk.starter import ToolEvent
 from nailong_cli.inquiry import Cause, Expected, Inquiries, Results
 from nailong_cli.lessons import Lessons
 from tests.conftest import call, final, in_order, instructions_text, run_cli, tool_names
+from tests.support.journals import write_as_the_program
 from tests.test_lessons import draft, kept  # noqa: F401
 
 CAUSES = [
@@ -97,7 +98,7 @@ def test_a_result_known_before_cannot_confirm_a_prediction(work):
 
 def test_the_goal_counts_as_reached_only_with_proof_and_nothing_left_unsaid(work):
     ident = work.open()
-    work.test(ident, LAUNCH[:1], "-3.5", "launch -3.5 ps, was 1,095")
+    work.test(ident, LAUNCH[:1], "-3.5", "launch -3.5 ps")
     work.store.revise(ident, "misread the unit", [], ["c1"], [], [])
     work.test(ident, LAUNCH[:1], "1,095", "launch 1,095 ps")
     with pytest.raises(ValueError, match="copied from the result"):
@@ -203,3 +204,65 @@ def test_the_planner_is_told_what_is_ruled_out_and_what_must_be_checked(work):
     (text,) = inquiry_lines(SimpleNamespace(parts=SimpleNamespace(inquiries=work.store)))
     assert "plan no work on it: The memory is late." in text
     assert "must have a task that checks this: slack is 0 ps or more" in text
+
+
+def words(text, not_text=""):
+    return Expected(cause="c1", text=text, not_text=not_text)
+
+
+@pytest.mark.parametrize(
+    ("expected", "result", "said", "ruled_out"),
+    [
+        (words("all three tests pass"), "TEST-001 PASS TEST-002 PASS", "cannot be told", False),
+        (words("PASS"), "TEST-001 PASS TEST-002 PASS", "fits", False),
+        (words("error"), "finished with 0 errors", "cannot be told", False),
+        (words("errors"), "finished with 0 errors", "cannot be told", False),
+        (words("PASS", "FAIL"), "TEST-001 FAIL", "does not", True),
+        (words("PASS", "FAIL"), "TEST-001 PASS TEST-002 FAIL", "cannot be told", False),
+        (words("PASS", "FAIL"), "TEST-001 PASS, no FAIL", "fits", False),
+        (words("", "FAIL"), "TEST-001 PASS", "cannot be told", False),
+    ],
+)
+def test_words_that_are_missing_rule_nothing_out(work, expected, result, said, ruled_out):
+    ident = work.open()
+    found = work.test(ident, [expected], "TEST-001" if "TEST" in result else "0", result)
+    assert said in found["compared"]["c1"]
+    assert ("c1" in found["ruled_out"]) is ruled_out
+    if said == "cannot be told":
+        assert "rules nothing out" in found["next"]
+
+
+def test_words_against_a_cause_count_wherever_they_stand_in_the_result(work):
+    ident = work.open()
+    made = work.store.predict(ident, "run it", "tests", [words("PASS", "FAIL")])
+    work.saw("TEST-001 PASS\nTEST-002 FAIL")
+    found = work.store.observe(ident, made["prediction"], "PASS", "TEST-001 PASS", work.results, 0)
+    assert "cannot be told" in found["compared"]["c1"]
+
+
+def test_a_quote_with_two_figures_that_decide_differently_is_refused(work):
+    ident = work.open()
+    with pytest.raises(ValueError, match="also holds 52, which would decide otherwise than 95"):
+        work.test(ident, LAUNCH, "95", "setup time 95 ps, launch delay 52 ps")
+    found = work.store.observe(ident, "p1", "95", "setup time 95 ps", work.results, 0)
+    assert found["check_this"] == 'The quote does not name "launch delay".'
+
+
+def test_an_undecided_result_does_not_touch_the_lesson_behind_the_cause(kept, tmp_path):  # noqa: F811
+    lessons, _, _ = kept
+    lessons.accept(lessons.propose(draft())["id"])
+    work = Work(tmp_path / "inquiries", lessons=lessons)
+    causes = [CAUSES[0].model_copy(update={"lesson": "l-0001"}), CAUSES[1]]
+    work.test(work.open(causes), [words("the memory was late")], "95", "launch 95 ps")
+    work.test(work.open(causes), LAUNCH, "50", "slack 50 ps")
+    assert lessons.get("l-0001")["outcomes"] == []
+
+
+def test_a_cause_that_an_older_version_ruled_out_for_missing_words_is_open_again(work):
+    ident = work.open()
+    work.test(ident, [words("it passes")], "PASS", "PASS")
+    journal = work.store.journal
+    events = journal.read()
+    events[-1]["fits"] = {"c1": False}
+    write_as_the_program(journal.path, "inquiries", events)
+    assert set(work.store.brief(work.store.get(ident))["open_causes"]) == {"c1", "c2"}

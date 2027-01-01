@@ -17,6 +17,7 @@ from ..foundations.text import split_lines
 from ..memory.context_projection import FileToolResultJournal
 from ..tools.artifacts import ArtifactStore, ArtifactVersion
 from .attribute_defect import DefectWriter, _writer
+from .files_behind_result import used_files
 
 READ_TOOLS = frozenset({"read_artifact", "grep_artifact", "read_file", "diff_declared_artifacts"})
 WRITE_TOOLS = frozenset({"write_draft", "edit_draft", "notebook_edit"})
@@ -268,7 +269,7 @@ def _classify(journal: FileToolResultJournal, entry: _Entry) -> InputRef | None:
     if _COMMAND_KEYS <= output.keys():
         command = _text(entry.arguments.get("command"))
         return InputRef(kind=InputKind.PROCESS_OUTPUT, source=command, **base)
-    if not entry.succeeded:
+    if not entry.succeeded and not used_files(entry.result):
         return None
     if tool in WEB_FETCH_TOOLS:
         return InputRef(kind=InputKind.WEB_FETCH, source=_text(entry.arguments.get("url")), **base)

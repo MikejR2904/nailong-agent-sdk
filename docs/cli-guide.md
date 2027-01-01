@@ -367,8 +367,18 @@ Suggested: a team - 2 roles are involved (explorer, worker); pricing and securit
 ### How the agent keeps its place in a long task
 
 Each step the model is shown the task, your earlier turns in this session, and the most recent tool
-calls with their results. When that grows past `context_tokens`, the oldest results are replaced
-by short stubs (the call and a 400-character summary). Three things keep it from going in circles:
+calls with their results. When that grows past `context_tokens`, some results are replaced
+by short stubs (the call, a 400-character summary and a handle to fetch the whole result). They go in groups:
+each time something goes, the provider can reuse little of what it cached and charges the full price, so
+Nailong frees about a third at once and then leaves the context alone for many steps.
+
+`context_tokens` is counted as the provider counts. Nailong learns from each reply how many tokens a
+request really had (code takes more than plain text) and also leaves room for the tools and instructions.
+One thing comes on top: a model that shows its reasoning wants it back once, with the results of the calls it
+led to, so a request right after long reasoning is larger by that much. The reasoning is not cut, because
+some providers then refuse the request.
+
+Three things keep it from going in circles:
 
 - **Results are kept whole.** A tool result is shown up to `tool_result_chars` (12,000); the SDK's
   own default is 1,024, which is why an agent could appear to "forget" a file it had just read.
@@ -534,12 +544,25 @@ The checks show that the cases exist, not that the cause is right: that judgemen
 **Predict, then look.** When the cause of a failure or a poor result is not plain, the agent opens an
 inquiry: the goal, what will show that it is reached, and at least two causes that could explain the
 problem. Before each check or change it writes what each cause would make it see. Afterwards it gives the
-value with the words of the tool result it stands in, and the program compares the two. A cause whose
-prediction fails is ruled out with that evidence; it can be opened again. When none is left, the agent has
-to look for a new one. A check on which all causes agree is refused, since it cannot decide between them,
+value with the words of the tool result it stands in, and the program compares the two. A figure outside
+what a cause predicted rules it out with that evidence; it can be opened again. For words the agent names what the
+tool prints if it is this cause, and what it prints if it is not. Words that are merely missing, or that
+stand after a "no" or a zero as in "0 errors", rule nothing out: the outcome is "cannot be told", no lesson
+hears of it, and the agent is asked to predict a figure or exact words. A quote with two figures that would
+decide differently is refused. When no cause is left, the agent has to look for a new one. A check on which all causes agree is refused, since it cannot decide between them,
 unless the goal itself needs it, such as running the tests. A result that was already on the screen before
 the prediction confirms nothing, and the goal counts as reached only with words of a tool result that show
 it. `/inquiries` lists them and `/inquiries ID` shows what was predicted and what came out.
+
+**What was learned is sealed.** Lessons, past errors, inquiries, findings, withdrawn results and the steps of a
+plan are files under `.nailong`, one event a line. Each line carries a seal made with this computer's key over
+the event and the line before it, and the number of lines is also kept in your account outside the project. If
+another program or a person changes, adds or removes a line, nothing in that file is used or added to, you are
+told at the start, and `/memory check` says which line. Look at the file; `/memory trust` accepts it as it is
+now and keeps the old one beside it. Files from before this version have no seals, and files copied from another
+computer have foreign ones, so both need `/memory trust` once. A line that a crash cut off is set
+aside in `journal.jsonl.cut-off`, and what comes after it is kept. This does not stop a program that reads your
+key, and wiki pages and pinned rules are not sealed, because you may edit those by hand.
 
 **Lessons and the record serve each other.** The record keeps which lessons and earlier inquiries each run
 was shown and which lessons it built on, that is, named as the source of a cause or reported on. When a
@@ -681,7 +704,7 @@ steps). The refusal is also printed.
 | `/expand [N]` | full output of the last (or Nth) tool call |
 | `/reasoning [on\|off]` | show or hide the model's reasoning as it streams |
 | `/tools` `/todos` `/plugins` | what the agent has; `/tools new NAME [user]` makes a tool file |
-| `/memory [pins\|show\|turns]` | everything the agent carries: pinned rules, instruction files with sizes, the conversation digest and summary, and what is only looked up (notes, wiki, discoveries, knowledge base); `show` prints what is loaded, `turns` the notes that stand in for older turns |
+| `/memory [pins\|show\|turns\|check\|trust]` | everything the agent carries: pinned rules, instruction files with sizes, the conversation digest and summary, and what is only looked up (notes, wiki, discoveries, knowledge base); `show` prints what is loaded, `turns` the notes that stand in for older turns, `check` whether something else changed a file of what was learned, `trust` accepts those files as they are now |
 | `/remember [--user] RULE` `/forget ID` | pin a short standing rule into every request (project, or all projects with `--user`), or remove one |
 | `/paste [N]` | long pasted text kept behind a `[Pasted text #N +L lines]` label: list them or show one |
 | `/trust-tools` | read and approve project tool files before they load |
@@ -781,7 +804,7 @@ task_copy_files = 10000             # larger projects are edited directly
 task_copy_mb = 200
 task_shared_folders = []            # top-level folders shared with every copy (your settings only)
 task_safe_commands = []             # e.g. ["pytest*"]: may run while an earlier answer is undecided
-context_tokens = 48000              # how much of the conversation the model is shown each step
+context_tokens = 64000              # how much the model is sent each step, in the tokens the provider counts
 tool_result_chars = 12000           # how much of each tool result it sees in full
 sandbox = "auto"                    # auto | none | docker
 docker_image = "python:3.12-slim"
@@ -1377,7 +1400,14 @@ output_per_million = 15.0
 
 `/cost` then shows spending this run; the status line shows the total; `--max-budget-usd 2` stops
 after the model call that reaches the limit, also in the middle of a turn. What the provider says it
-charged counts before the price table. A model with no price is counted as unpriced and
+charged counts before the price table.
+
+When only about two more calls of the usual price fit into the budget, the agent is asked once to start nothing
+new and to give its report. One call can cost much more than the ones before it, so the budget can also
+end first. Then you are shown where the work stands, taken from the record and without a model
+call: the files changed, how the commands ended and what still fails, each open inquiry with the causes ruled
+out and those still possible, and the last words the agent wrote, marked as not checked. Your next message
+gives the agent its last words back. A model with no price is counted as unpriced and
 `/cost` says which setting to add. `--effort` and `--param` pass provider parameters through.
 
 ## 17. Troubleshooting

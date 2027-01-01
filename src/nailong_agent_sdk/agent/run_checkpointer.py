@@ -129,18 +129,24 @@ class RunHeadCheckpointer:
 
     @classmethod
     def local(cls, run_root: Path, home: Path | None = None) -> RunHeadCheckpointer:
-        base = home or _anchor_home()
-        key_path = base / ANCHOR_KEY_FILE
-        base.mkdir(parents=True, exist_ok=True)
-        if not key_path.is_file():
-            _write_new_key(key_path)
-        key = key_path.read_text(encoding="utf-8").strip()
+        base = home or anchor_home()
         return cls(
-            HmacSha256Signer(key, signer_id="local-anchor"),
+            local_signer(base),
             FileCheckpointSink(base / "anchors" / run_origin(run_root)),
             tree_heads=True,
             signed_tombstones=True,
         )
+
+
+def local_signer(home: Path | None = None) -> HmacSha256Signer:
+    """The signer of this computer, with a new key when it has none yet."""
+
+    base = home or anchor_home()
+    key_path = base / ANCHOR_KEY_FILE
+    base.mkdir(parents=True, exist_ok=True)
+    if not key_path.is_file():
+        _write_new_key(key_path)
+    return HmacSha256Signer(key_path.read_text(encoding="utf-8").strip(), signer_id="local-anchor")
 
 
 def run_origin(run_root: Path) -> str:
@@ -149,7 +155,9 @@ def run_origin(run_root: Path) -> str:
     return sha256_hex(str(run_root.resolve()))[:16]
 
 
-def _anchor_home() -> Path:
+def anchor_home() -> Path:
+    """Where the local signing key and what is kept outside a run root live."""
+
     configured = os.environ.get(ANCHOR_HOME_VARIABLE, "").strip()
     return Path(configured) if configured else Path.home() / ".nailong-agent-sdk"
 

@@ -20,6 +20,7 @@ from ...memory.episodes import InMemoryEpisodeGraph
 from ...observability.telemetry_models import TelemetryContext
 from ...state.project_state_models import ProjectState
 from ..model import ProviderContinuation
+from .context_room import ContextRoom
 from .types import CancellationToken
 
 
@@ -41,6 +42,7 @@ class RunProgress:
     protected_episode_ids: frozenset[str] = frozenset()
     iteration: int = 0
     failures: Counter[type[Exception]] = field(default_factory=Counter)
+    room: ContextRoom = field(default_factory=ContextRoom)
 
     @property
     def completed(self) -> int:

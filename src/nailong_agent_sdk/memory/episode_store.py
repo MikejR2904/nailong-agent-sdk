@@ -373,6 +373,15 @@ class InMemoryEpisodeStore:
             if record.state is not EpisodeState.COMPACTED
         )
 
+    def mandatory_tokens(self, protected_episode_ids: Iterable[str] = ()) -> int:
+        """The size of what no compaction may drop: open and protected episodes and what they
+        depend on."""
+
+        kept = set(protected_episode_ids) | {
+            record.id for record in self._records.values() if record.state is EpisodeState.OPEN
+        }
+        return self._protected_tokens(kept, None)
+
     def compact(
         self,
         token_budget: int,

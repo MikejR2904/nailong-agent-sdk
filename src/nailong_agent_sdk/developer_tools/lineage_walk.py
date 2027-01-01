@@ -15,6 +15,7 @@ from ..foundations.hashing import canonical_json, sha256_hex
 from ..memory.context_projection import FileToolResultJournal
 from .agent_handoffs import AgentHandoff, RunText, recorded_handoffs
 from .attribute_defect import DefectWriter
+from .files_behind_result import FilesBehindResult, files_behind_result
 from .lineage_records import (
     READ_TOOLS,
     ContentCheck,
@@ -472,6 +473,9 @@ class LineageTracer:
                     "the defect was remembered before this run used it."
                 )
                 return None
+            files = self._files_behind(ref)
+            if files is not None:
+                return self._follow_files(traced, ref, files, path)
             traced.reason = (
                 f'The defective {ref.kind.value} came from call "{ref.tool_call_id}" ({ref.tool}) '
                 f'of run "{run_id}"; its content comes from outside the SDK\'s records, so the '
@@ -491,6 +495,29 @@ class LineageTracer:
         traced.input = None
         stored = self._position(owner, ref.derived_from_call_id)
         return owner, stored + 1 if stored is not None else None
+
+    def _files_behind(self, ref: InputRef) -> FilesBehindResult | None:
+        if self._result_check is None:
+            return None
+        return files_behind_result(
+            self._journal, ref.handle_id, self._result_check, self._index.store
+        )
+
+    def _follow_files(
+        self, traced: TracedPath, ref: InputRef, files: FilesBehindResult, path: frozenset[str]
+    ) -> tuple[str, int | None] | None:
+        suspects = files.suspects if files.narrowed and not files.also_differs else []
+        writer = suspects[0].writer if len(suspects) == 1 else None
+        traced.reason = f'{ref.tool} call "{ref.tool_call_id}" reported on files. {files.reason}'
+        if writer is None:
+            traced.settled = False
+            return None
+        traced.kind, traced.writer, traced.input = OriginKind.ARTIFACT_WRITE, writer, None
+        traced.run_id = upstream = writer.agent_run_id
+        if upstream is None or upstream in path:
+            traced.returned = upstream is not None
+            return None
+        return upstream, self._position(upstream, writer.tool_call_id)
 
     def _position(self, run_id: str, call_id: str | None) -> int | None:
         return next(

@@ -26,11 +26,12 @@ from nailong_agent_sdk.starter.sessions import runs_of
 from pydantic import BaseModel, Field
 
 from .discoveries import LOCK_STALE_SECONDS, LOCK_WAIT_SECONDS, _words
+from .journal import Journal
 from .past_errors import PastErrors
 from .ranking import rank
 from .recall import Recall
 from .run_status import producing_run
-from .storage import append_durably, exclusive
+from .storage import exclusive
 
 MIN_CASES = 2
 MAX_CASES = 8
@@ -72,6 +73,7 @@ class Lessons:
     def __init__(self, directory: Path, recall: Recall) -> None:
         self._directory = directory
         self._recall = recall
+        self.journal = Journal(directory / "journal.jsonl", "lessons")
         self.errors: PastErrors | None = None
 
     def propose(self, draft: LessonDraft, by: str = "main") -> dict[str, Any]:
@@ -199,6 +201,7 @@ class Lessons:
         ident = ident.removeprefix("lesson:")
         states = self._states()
         if ident not in states:
+            self.journal.require()
             raise ValueError(f'There is no lesson "{ident}"; ids: {sorted(states)}.')
         return states[ident]
 
@@ -364,12 +367,14 @@ class Lessons:
 
     def _states(self) -> dict[str, dict[str, Any]]:
         states: dict[str, dict[str, Any]] = {}
-        for event in self._events():
+        for event in self.journal.read():
             kind, ident = event["event"], event["id"]
             if kind == "proposed":
                 states[ident] = {"tested": {}, **event, "status": "proposed", "outcomes": []}
                 states[ident]["trials"] = []
                 del states[ident]["event"]
+                continue
+            if ident not in states:
                 continue
             state = states[ident]
             if kind in {"held", "failed"}:
@@ -390,24 +395,9 @@ class Lessons:
                 state["status"] = "disputed"
         return states
 
-    def _events(self) -> list[dict[str, Any]]:
-        path = self._directory / "journal.jsonl"
-        if not path.is_file():
-            return []
-        lines = path.read_text(encoding="utf-8").splitlines()
-        events = []
-        for number, line in enumerate(lines, 1):
-            try:
-                events.append(json.loads(line))
-            except json.JSONDecodeError:
-                if number < len(lines):
-                    raise ValueError(f"Line {number} of {path} is not JSON; repair it.") from None
-        return events
-
     def _write(self, kind: str, ident: str, **fields: Any) -> None:
         stamp = datetime.now().astimezone().isoformat(timespec="seconds")
-        line = {"event": kind, "id": ident, "at": stamp, **fields}
-        append_durably(self._directory / "journal.jsonl", json.dumps(line, separators=(",", ":")))
+        self.journal.append({"event": kind, "id": ident, "at": stamp, **fields})
 
     def _locked(self):
         self._directory.mkdir(parents=True, exist_ok=True)

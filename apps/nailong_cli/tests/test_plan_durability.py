@@ -12,6 +12,7 @@ from nailong_cli.claims import ArtifactClaims, current_owner
 from nailong_cli.config import ConfigError, load_config
 from nailong_cli.taskstate import PlanJournal, pid_alive, task_keys
 from tests.conftest import final, run_cli, write_user_config
+from tests.support.journals import PLAN, write_as_the_program
 from tests.test_plan import REQUEST, TEAM_PLAN, task
 from tests.test_sdk_features import BASE
 from tests.test_workflow import queued
@@ -107,7 +108,7 @@ def test_a_plan_cut_off_mid_task_is_offered_on_start_and_its_task_is_run_with_a_
         for e in events
         if not (e["event"] in {"done", "finished"} and e.get("task") != "research")
     ]
-    path.write_text("\n".join(json.dumps(e) for e in cut) + "\n", encoding="utf-8")
+    write_as_the_program(path, PLAN, cut)
     code, out, _, calls = run(
         project, home, "/plan list\n/plan resume\n/exit\n", final("brief again")
     )
@@ -129,7 +130,7 @@ def test_a_task_whose_instructions_changed_is_not_treated_as_done(project, home)
                 if item["id"] == "research":
                     item["instructions"] = "do something else entirely"
     cut = [e for e in events if e["event"] != "finished"]
-    path.write_text("\n".join(json.dumps(e) for e in cut) + "\n", encoding="utf-8")
+    write_as_the_program(path, PLAN, cut)
     state = journal_of(project).load(journal_of(project).ids()[0])
     from nailong_cli.config import load_config
     from nailong_cli.plan_command import cli_roles

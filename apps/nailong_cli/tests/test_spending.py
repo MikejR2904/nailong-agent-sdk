@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import closing
 from decimal import Decimal
 
 from nailong_agent_sdk.agent.model import (
@@ -7,6 +8,8 @@ from nailong_agent_sdk.agent.model import (
     ModelTurnResponse,
     ProviderUsage,
 )
+from nailong_agent_sdk.developer_tools.diagnose import diagnose_run
+from nailong_agent_sdk.observability.telemetry_store import TelemetryStore
 from nailong_agent_sdk.starter import ModelSetup
 
 from tests.conftest import call, final, run_cli, write_user_config
@@ -60,6 +63,11 @@ def test_a_turn_ends_at_the_call_that_uses_up_the_budget(project, home):
     _, out, err, _ = talk(project, home, model, "Go\nGo on\n/exit\n")
     assert model.asked == 3
     assert "The budget of 1.0 is used up (1.2 spent)" in out + err
+    root = project / ".nailong" / "workspace"
+    with closing(TelemetryStore(root, read_only=True)) as record:
+        [run] = record.run_ids_for_event("agent.terminated")
+    end = diagnose_run(root, run).terminal
+    assert end.code == "BUDGET_USED_UP" and "(1.2 spent)" in end.message
 
 
 def test_a_run_is_counted_once():

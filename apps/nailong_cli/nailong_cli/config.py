@@ -54,7 +54,7 @@ DEFAULTS: dict[str, Any] = {
     "task_copy_files": 10_000,
     "task_copy_mb": 200,
     "task_shared_folders": (),
-    "context_tokens": 48_000,
+    "context_tokens": 64_000,
     "tool_result_chars": 12_000,
     "sandbox": "auto",
     "docker_image": "python:3.12-slim",

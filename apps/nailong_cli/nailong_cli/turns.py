@@ -11,12 +11,13 @@ from typing import Any
 from nailong_agent_sdk.starter import Answer, CancelToken, ModelSetup, WorkRecord
 from nailong_agent_sdk.tools.supervisor import listening_to_command_output
 
+from .closing import finish_now, is_finish_now, last_words, where_it_stands
 from .cost import BudgetReached
 from .events import Span
 from .events import current as events_current
 from .handing_over import history_room, unsaid_lines
 from .keys import EscapeWatcher
-from .live import MAIN
+from .live import BY_PERSON, MAIN
 from .live_commands import handle_typed, release_pause
 from .mentions import expand_mentions
 from .state import ReplState
@@ -37,7 +38,7 @@ def _watch_remote_cancel(console, token) -> threading.Event:
     def watch() -> None:
         while not done.is_set():
             if asked.wait(0.1):
-                token.cancel()
+                token.cancel(BY_PERSON)
                 return
 
     threading.Thread(target=watch, daemon=True).start()
@@ -50,6 +51,8 @@ async def _run_listening(state: ReplState, text: str, images, token, span=None) 
     inquiries = state.parts.inquiries
     if inquiries is not None and (unfinished := inquiries.now()):
         given["unfinished_inquiries"] = unfinished
+    if words := _said_before_it_was_stopped(state):
+        given["you_were_stopped_after_writing"] = words
     helpers = state.parts.bg_agents
     if helpers is not None and state.parts.mode.value != "plan" and helpers.uncollected():
         given["background_agents_finished"] = helpers.uncollected()
@@ -65,6 +68,25 @@ async def _run_listening(state: ReplState, text: str, images, token, span=None) 
             events_current.reset(marker)
 
 
+def _said_before_it_was_stopped(state: ReplState) -> str:
+    turn = state.session.turns[-1] if state.session.turns else {}
+    if turn.get("status", "completed") == "completed":
+        return ""
+    return last_words(state.config.workspace, turn.get("run_id"))
+
+
+def _ask_for_the_report(state: ReplState, calls: int) -> None:
+    from .stream_json import JsonStream
+
+    try:
+        state.agent.say(finish_now(calls))
+    except ValueError:
+        return
+    if not isinstance(state.parts.renderer, JsonStream):
+        said = "  The budget is nearly used up; the agent was asked to finish with a report."
+        state.console.line(state.console.style(said, "yellow"))
+
+
 def delegate_to_mentioned_agent(state: ReplState, prompt: str) -> str:
     if not prompt.startswith("@"):
         return prompt
@@ -76,7 +98,7 @@ def delegate_to_mentioned_agent(state: ReplState, prompt: str) -> str:
 
 
 def keep_unread_messages(state: ReplState, leftover: str) -> None:
-    unread = state.agent.inbox.drain()
+    unread = [item for item in state.agent.inbox.drain() if not is_finish_now(item)]
     if unread:
         state.live.enqueue_first(unread)
         state.console.line(
@@ -121,7 +143,7 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
     stop_watching = _watch_remote_cancel(console, token)
     watcher = EscapeWatcher(
         console,
-        token.cancel,
+        lambda: token.cancel(BY_PERSON),
         state.keys if console.fancy else None,
         on_line=lambda line: handle_typed(state, line),
     )
@@ -132,10 +154,13 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
         Span(turn["trace_id"], turn["span_id"], turn["event_id"], agent_id="main") if turn else None
     )
     try:
-        with watcher, parts.spending.ends_with(token.cancel):
+        with (
+            watcher,
+            parts.spending.ends_with(token.cancel, lambda calls: _ask_for_the_report(state, calls)),
+        ):
             answer = state.runner.run(_run_listening(state, expanded.text, images, token, span))
     except KeyboardInterrupt:
-        token.cancel()
+        token.cancel(BY_PERSON)
         console.stop_spinner()
         console.line("\nCancelled.")
         if turn is not None:
@@ -152,8 +177,12 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
         state.parts.skill_scope.clear()
         release_pause(state)
         keep_unread_messages(state, watcher.leftover)
+    ended_by = token.stopped_because
+    if token.is_cancelled() and ended_by is not None and ended_by.code != BY_PERSON.code:
+        stands = where_it_stands(state)
+        reason = f"{ended_by.message}\n\n{stands}" if stands else ended_by.message
+        answer = dataclasses.replace(answer, reason=reason)
     if token.is_cancelled() and parts.spending.used_up:
-        answer = dataclasses.replace(answer, reason=parts.spending.told())
         console.line(console.style(parts.spending.told(), "yellow"))
     elif token.is_cancelled():
         console.line(console.style("Interrupted (Esc).", "yellow"))

@@ -135,7 +135,9 @@ def test_a_verdict_changed_in_the_plan_journal_is_not_believed_on_resume(project
         if event["event"] == "done":
             event.update(verdict="accepted", checked=True)
     path.write_text("\n".join(json.dumps(event) for event in events) + "\n", encoding="utf-8")
-    out, _ = session(project, home, "/plan resume\n", final("brief"))
+    out, _ = session(project, home, "/plan resume\n")
+    assert "seal of line" in out and "Not verified" not in out
+    out, _ = session(project, home, "/memory trust\n/plan resume\n", final("brief"))
     assert "Not verified: research, write-up" in out
 
 

@@ -15,7 +15,6 @@ knowledge, and only the user can accept it again.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from datetime import datetime
 from pathlib import Path
@@ -26,8 +25,9 @@ from nailong_agent_sdk.starter import FunctionTool, tool
 from nailong_agent_sdk.tools.policy import sensitive_pattern_for
 
 from .documents import DOCUMENT_SUFFIXES, DocumentReader
+from .journal import Journal
 from .run_status import RunStatus, marked, producing_run
-from .storage import append_durably, exclusive
+from .storage import exclusive
 
 MAX_CLAIM_CHARS = 1_000
 MAX_EVIDENCE = 5
@@ -49,6 +49,7 @@ _LISTED = re.compile(r"\[(discovery:d-\d+)\]$", re.MULTILINE)
 class DiscoveryStore:
     def __init__(self, directory: Path, project: Path) -> None:
         self._directory = directory
+        self.journal = Journal(directory / "journal.jsonl", "discoveries")
         self._project = project.resolve()
         self._reader = DocumentReader({"project": self._project}, self._project / ".nailong")
         self.events: Any = None
@@ -58,32 +59,9 @@ class DiscoveryStore:
         if self.events is not None:
             self.events.emit(kind, payload)
 
-    def _journal(self) -> Path:
-        return self._directory / "journal.jsonl"
-
-    def _events(self) -> list[dict[str, Any]]:
-        path = self._journal()
-        if not path.is_file():
-            return []
-        lines = path.read_text(encoding="utf-8").splitlines()
-        events = []
-        for number, line in enumerate(lines, 1):
-            if not line.strip():
-                continue
-            try:
-                events.append(json.loads(line))
-            except json.JSONDecodeError:
-                if number == len(lines):
-                    continue
-                raise ValueError(
-                    f"Line {number} of {path} is not JSON and is not the last line, so a crash "
-                    "did not cut it off; the journal needs repair by hand."
-                ) from None
-        return events
-
     def _states(self) -> dict[str, dict[str, Any]]:
         states: dict[str, dict[str, Any]] = {}
-        for event in self._events():
+        for event in self.journal.read():
             kind, ident = str(event.get("event")), str(event.get("id"))
             if kind == "published":
                 states[ident] = {**event, "status": "proposed", "history": []}
@@ -250,7 +228,7 @@ class DiscoveryStore:
                 "evidence": checked,
                 **({"run_id": run_id} if (run_id := producing_run()) else {}),
             }
-            append_durably(self._journal(), json.dumps(event, separators=(",", ":")))
+            self.journal.append(event)
             states[ident] = {**event, "status": "proposed", "history": []}
             described = self._describe(states[ident], states)
         self._emit("discovery.published", {"id": ident, "topic": name, "owner": owner})
@@ -260,6 +238,7 @@ class DiscoveryStore:
         ident = ident.removeprefix(REF)
         states = self._states()
         if ident not in states:
+            self.journal.require()
             raise ValueError(f'There is no discovery "{ident}"; ids: {sorted(states)}.')
         return self._describe(states[ident], states)
 
@@ -333,22 +312,20 @@ class DiscoveryStore:
                     "claim is right first."
                 )
             stamp = datetime.now().astimezone().isoformat(timespec="seconds")
-            append_durably(
-                self._journal(),
-                json.dumps(
-                    {"event": "accepted", "id": ident, "at": stamp, "by": by,
-                     "note": " ".join(note.split())[:300], "supersedes": replaced,
-                     **({"despite": withdrawal} if withdrawal else {})},
-                    separators=(",", ":"),
-                ),
-            )  # fmt: skip
+            self.journal.append(
+                {
+                    "event": "accepted",
+                    "id": ident,
+                    "at": stamp,
+                    "by": by,
+                    "note": " ".join(note.split())[:300],
+                    "supersedes": replaced,
+                    **({"despite": withdrawal} if withdrawal else {}),
+                }
+            )
             for other in replaced:
-                append_durably(
-                    self._journal(),
-                    json.dumps(
-                        {"event": "superseded", "id": other, "at": stamp, "by_id": ident},
-                        separators=(",", ":"),
-                    ),
+                self.journal.append(
+                    {"event": "superseded", "id": other, "at": stamp, "by_id": ident}
                 )
         self._emit("discovery.accepted", {"id": ident, "by": by, "superseded": replaced})
         return {"id": ident, "status": "accepted", "superseded": replaced}
@@ -363,15 +340,15 @@ class DiscoveryStore:
             current = self.get(ident)
             if current["status"] in {"rejected", "superseded"}:
                 raise ValueError(f"Discovery {ident} is already {current['status']}.")
-            append_durably(
-                self._journal(),
-                json.dumps(
-                    {"event": "rejected", "id": ident,
-                     "at": datetime.now().astimezone().isoformat(timespec="seconds"),
-                     "by": by, "reason": " ".join(reason.split())[:300]},
-                    separators=(",", ":"),
-                ),
-            )  # fmt: skip
+            self.journal.append(
+                {
+                    "event": "rejected",
+                    "id": ident,
+                    "at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                    "by": by,
+                    "reason": " ".join(reason.split())[:300],
+                }
+            )
         self._emit("discovery.rejected", {"id": ident, "by": by})
         return {"id": ident, "status": "rejected"}
 

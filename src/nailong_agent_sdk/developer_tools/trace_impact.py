@@ -21,6 +21,7 @@ from ..memory.context_projection import FileToolResultJournal
 from ..tools.artifacts import ArtifactStore, ArtifactVersion
 from .agent_handoffs import AgentHandoff, recorded_handoffs
 from .attribute_defect import DefectWriter, _writer
+from .files_behind_result import versions_used
 from .lineage_records import READ_TOOLS, ContentCheck, _entries, _Entry, _Index, _index, _served
 
 IMPACT_SCHEMA_VERSION = "agent-sdk-impact-v1"
@@ -177,6 +178,11 @@ def _readers(calls: dict[str, list[_Entry]], index: _Index) -> _Readers:
     found: _Readers = {}
     for run, entries in calls.items():
         for entry in entries:
+            for versions in versions_used(entry.result, index.by_path).values():
+                for version in versions:
+                    found.setdefault(version.occurrence_id, []).append(
+                        (run, entry, len(versions) == 1)
+                    )
             if entry.tool not in READ_TOOLS or not entry.succeeded:
                 continue
             for _, _, versions, _ in _served(entry.tool, entry.arguments, entry.output, index):

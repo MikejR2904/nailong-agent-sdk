@@ -28,7 +28,7 @@ from .attribute_lineage import (
     attribute_lineage,
     call_decision,
 )
-from .attribute_result import attribute_result_defect
+from .attribute_result import DefectiveResult, attribute_result_defect
 from .decision_links import DecisionRef, attach_reasoning
 from .decision_origin import DecisionOrigin, decision_origin
 from .decision_records import (
@@ -40,6 +40,7 @@ from .decision_records import (
     delegation_records,
     verification_records,
 )
+from .files_behind_result import FileBehindResult, FilesBehindResult, used_files
 from .lineage_records import failing_memory, text_fails
 from .reasoning_layout import ReasoningLayout, reasoning_layout
 from .reasoning_trace import ReasoningLookup
@@ -308,7 +309,9 @@ def attribute_root_cause(
         candidates.extend(_refusal_candidates(refused_run, records))
     if result_check is not None:
         for traced_run in traced_runs:
-            candidates.extend(_result_candidates(run_root, traced_run, result_check, not_examined))
+            candidates.extend(
+                _result_candidates(run_root, workspace, traced_run, result_check, not_examined)
+            )
     if workspace is not None and artifact_checks:
         for path, check in artifact_checks.items():
             candidates.extend(
@@ -473,10 +476,14 @@ def _node_candidate(root: RootAttribution) -> RootCauseCandidate:
 
 
 def _result_candidates(
-    run_root: Path, run_id: str, check: ResultCheck, not_examined: list[str]
+    run_root: Path,
+    workspace: Path | None,
+    run_id: str,
+    check: ResultCheck,
+    not_examined: list[str],
 ) -> list[RootCauseCandidate]:
     try:
-        found = attribute_result_defect(run_root, run_id, check)
+        found = attribute_result_defect(run_root, run_id, check, workspace=workspace)
     except ValueError as error:
         not_examined.append(f'Run "{run_id}": tool results were not scanned: {error}')
         return []
@@ -506,9 +513,59 @@ def _result_candidates(
                 f"{found.evaluations} result(s) examined in the order they were produced",
                 *([REPEATED_NOTE] if repeated else []),
                 *([MEMORY_NOTE] if remembered else []),
+                *([item.files.reason] if item.files is not None else []),
             ],
-        )
+        ),
+        *_file_candidates(run_id, _first_with_files(run_root, workspace, run_id, check)),
     ]
+
+
+def _first_with_files(
+    run_root: Path, workspace: Path | None, run_id: str, check: ResultCheck
+) -> DefectiveResult | None:
+    """The first rejected result whose tool noted its files; a mere read of a report has none."""
+
+    return attribute_result_defect(
+        run_root,
+        run_id,
+        lambda tool, arguments, result: bool(used_files(result)) and check(tool, arguments, result),
+        workspace=workspace,
+    ).first_defective
+
+
+def _file_candidates(run_id: str, item: DefectiveResult | None) -> list[RootCauseCandidate]:
+    """The writes behind the files that had to change for the result to pass."""
+
+    files = None if item is None else item.files
+    if item is None or files is None or not files.narrowed:
+        return []
+    alone = len(files.suspects) == 1 and not files.also_differs
+    return [
+        _file_candidate(run_id, item, files, suspect, writer, alone and suspect.writer is not None)
+        for suspect in files.suspects
+        for writer in suspect.writers
+    ]
+
+
+def _file_candidate(
+    run_id: str,
+    item: DefectiveResult,
+    files: FilesBehindResult,
+    suspect: FileBehindResult,
+    writer: DefectWriter,
+    settled: bool,
+) -> RootCauseCandidate:
+    return _candidate(
+        CauseKind.DEFECTIVE_WRITE,
+        CauseBasis.TRACED if settled else CauseBasis.AMBIGUOUS,
+        suspect.path,
+        writer.agent_run_id or run_id,
+        f'{item.tool} call "{item.tool_call_id}" was rejected while it read write '
+        f'{writer.sequence} of "{suspect.path}", made by {writer.tool or "an unnamed tool"} call '
+        f'"{writer.tool_call_id}"; the file had to change before the same call passed.',
+        writer=writer,
+        evidence=[files.reason],
+    )
 
 
 def _record_candidates(

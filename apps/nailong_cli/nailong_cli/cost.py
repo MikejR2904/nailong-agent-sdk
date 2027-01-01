@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 import threading
+from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from decimal import Decimal
 
 from nailong_agent_sdk.agent.cost_model import CallCost, PriceTable, TokenPrice
 from nailong_agent_sdk.agent.model import ProviderUsage
+from nailong_agent_sdk.foundations.contracts import AgentFailure
 from nailong_agent_sdk.starter import Answer, ModelSetup
 
 from .config import CliConfig
+
+BUDGET_USED_UP = "BUDGET_USED_UP"
+CALLS_KEPT_FOR_THE_REPORT = 2
+CALLS_AVERAGED = 5
 
 
 class BudgetReached(Exception):
@@ -50,7 +56,9 @@ class Spending:
         self.turns_without_price = 0
         self._lock = threading.Lock()
         self._counted: dict[str, bool] = {}
-        self._stops: list[Callable[[], None]] = []
+        self._stops: list[Callable[[AgentFailure], None]] = []
+        self._warnings: list[Callable[[int], None]] = []
+        self._latest: deque[Decimal] = deque(maxlen=CALLS_AVERAGED)
 
     @property
     def used_up(self) -> bool:
@@ -61,19 +69,47 @@ class Spending:
         with self._lock:
             self._counted[run_id] = self._counted.get(run_id, True) and paid is not None
             self.total += paid or 0
+            if paid:
+                self._latest.append(paid)
             stops = list(self._stops) if self.used_up else []
+            warnings = self._warnings_due()
+        for warn, calls in warnings:
+            warn(calls)
         for stop in stops:
-            stop()
+            stop(AgentFailure(code=BUDGET_USED_UP, message=self.told()))
+
+    def _warnings_due(self) -> list[tuple[Callable[[int], None], int]]:
+        """Those to warn, each once, when only a few calls of the usual price are left."""
+
+        if self.budget is None or self.used_up or not self._latest:
+            return []
+        usual = sum(self._latest) / len(self._latest)
+        left = self.budget - self.total
+        if left > usual * CALLS_KEPT_FOR_THE_REPORT:
+            return []
+        due = [(warn, max(1, int(left / usual))) for warn in self._warnings]
+        self._warnings.clear()
+        return due
 
     @contextmanager
-    def ends_with(self, stop: Callable[[], None]) -> Iterator[None]:
-        """Call ``stop`` when the budget is used up while this is open."""
+    def ends_with(
+        self,
+        stop: Callable[[AgentFailure], None],
+        warn: Callable[[int], None] | None = None,
+    ) -> Iterator[None]:
+        """While this is open, call ``stop`` with the reason when the budget is used up, and before
+        that ``warn``, once, with the number of model calls that still fit. A call can cost much
+        more than the ones before it, so the budget can also end without a warning."""
 
         self._stops.append(stop)
+        if warn is not None:
+            self._warnings.append(warn)
         try:
             yield
         finally:
             self._stops.remove(stop)
+            if warn in self._warnings:
+                self._warnings.remove(warn)
 
     def add(self, answer: Answer) -> None:
         """Count a run that has ended. The calls that were counted as they came are not again."""

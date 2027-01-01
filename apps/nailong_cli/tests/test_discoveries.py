@@ -156,13 +156,14 @@ def test_many_agents_publishing_at_once_lose_nothing_and_get_distinct_ids(store)
 def test_a_crash_that_cut_the_last_journal_line_is_survived_but_damage_elsewhere_is_named(store):
     discoveries, _ = store
     discoveries.publish("a.one", "Claim one.", evidence())
-    journal = discoveries._journal()
+    journal = discoveries.journal.path
     with journal.open("a", encoding="utf-8") as handle:
         handle.write('{"event":"publi')
     assert len(discoveries.listing("all")) == 1
     journal.write_text('{broken\n{"event":"x"}\n', encoding="utf-8")
-    with pytest.raises(ValueError, match="Line 1 of .* is not JSON"):
-        discoveries.listing("all")
+    assert discoveries.listing("all") == []
+    with pytest.raises(ValueError, match="line 1 is not JSON"):
+        discoveries.publish("a.two", "Claim two.", evidence())
 
 
 def test_the_agent_publishes_a_person_approves_and_the_next_session_is_told(project, home):

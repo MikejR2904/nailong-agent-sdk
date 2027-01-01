@@ -110,7 +110,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
 
 - **class `CancelToken`** - A one-way flag: once cancelled it stays cancelled.
   - `CancelToken.__init__(self) -> None` - Starts not cancelled.
-  - `CancelToken.cancel(self) -> None` - Marks the token cancelled.
+  - `CancelToken.cancel(self, because: AgentFailure | None=None) -> None` - Marks the token cancelled. `because` says who or what stopped the run (a code and a sentence); the first one given is kept in `stopped_because` and goes into the recorded end of the run.
   - `CancelToken.is_cancelled(self) -> bool` - True after `cancel` was called.
 
 ---
@@ -642,6 +642,7 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `Toolbox._refusal(self, name: str, arguments: dict[str, Any], context: ToolInvocationContext) -> ToolExecutionResult | None` - None when the call may run; otherwise a `blocked` result for a missing callback or a declined call. The callback may be sync or async. Each answer is recorded through the `approvals` sink (`granted`, `rejected`, or `denied` when there is no callback); a grant that cannot be recorded refuses the call and names the error.
   - `Toolbox._required(self, name: str, arguments: dict[str, Any], function: FunctionTool | None) -> Requirement | None` - The class the authorization policy needs for a call that may write, from the tool's name, its declared side-effect class and target arguments (both unknown for a tool group such as MCP tools, so rules on them possibly match); None without a policy.
   - `Toolbox._registered(self, name: str, arguments: dict[str, Any], context: ToolInvocationContext, required: Requirement) -> ToolExecutionResult | None` - A call the policy leaves to a deterministic check and whose tool needs no approval runs on the strength of its registration: the grant is recorded with `tool registration` as the decider and the rule; a recording failure refuses the call.
+  - `Toolbox._refused(self, error: str, code: str=CALL_REFUSED) -> ToolExecutionResult` - The result of a call that was not made: `CALL_DECLINED` when the approve callback said no, `CALL_REFUSED` when a rule or a hook did. `diagnose` lists both as warnings and never as the first error; the model sees the reason only.
   - `Toolbox._record(self, kind: ApprovalEventKind, name: str, arguments: dict[str, Any], context: ToolInvocationContext, reason: str, source: DecisionSource | None, *, strict: bool=False) -> None` - Writes one approval event bound to the call: run, agent, call id, a digest of the tool and its exact arguments, single use, and the decider when the answer named one; `strict` lets a recording failure reach the caller.
 
 ---
@@ -964,6 +965,8 @@ A wrapper over the existing parts for a caller who wants a working agent without
   - `FunctionTool._changes_things() -> bool` - Whether the tool may change something, by its side-effect class.
   - `FunctionTool._in_the_way(scope: str) -> list[str]` - Labels of the same agent's abandoned calls this call has to wait for: the same tool, or any that may change things when this one may too.
 - `writer_manifest(tool_name: str) -> dict[str, Any]` - The writer of a file a tool saves: the agent, run, call and iteration of the call the toolbox is running (held in a context variable that reaches detached threads), or only the tool outside a call.
+- `note_files_used(root: Path, paths: Iterable[str]) -> None` - Called from inside a tool that checks files (a simulator, a linter, a test runner) with the files it is about to read. Their digests go into `files_used` of the result, also when the tool then raises, so `attribute-result` can follow a bad result to the calls that wrote the files. Outside a tool call it does nothing.
+- `_listed(noted: dict[str, str]) -> list[UsedFile]` - The noted files, sorted by path. · *Called by:* `starter/tools.py::FunctionTool.run`
 - `tool(function: Callable[..., Any] | None=None, *, name: str | None=None, description: str | None=None, read_only: bool=False, needs_approval: bool=False) -> Any` - Decorator, bare or with `name=`, `description=`, `read_only=` and `needs_approval=`. Raises `ValueError` for a missing description or a variadic parameter, naming the function.
 - `tool.build(target: Callable[..., Any]) -> FunctionTool` - Builds the `FunctionTool` for one function: description, argument model, schema and the read-only or action declaration.
 - `_first_paragraph(docstring: str | None) -> str` - The first paragraph of a docstring on one line, or an empty string.

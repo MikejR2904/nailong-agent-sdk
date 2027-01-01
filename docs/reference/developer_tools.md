@@ -5,6 +5,7 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 | File | Lines | Role |
 |---|---:|---|
 | [`developer_tools/__init__.py`](#developer_tools__init__py---public-surface-of-the-developer-utilities) | 442 | public surface of the developer utilities |
+| [`developer_tools/files_behind_result.py`](#developer_toolsfiles_behind_resultpy---which-files-a-rejected-tool-result-rests-on,-who-wrote-them-and-which-had-to-change) | 179 | which files a rejected tool result rests on, who wrote them and which had to change |
 | [`developer_tools/agent_handoffs.py`](#developer_toolsagent_handoffspy---the-handoffs-between-agent-runs-with-both-sides-compared) | 207 | the handoffs between agent runs, with both sides compared |
 | [`developer_tools/assumption_audit.py`](#developer_toolsassumption_auditpy---find-the-choices-a-run-made-that-its-agent-did-not-declare-and-compare-the-two) | 825 | find the choices a run made that its agent did not declare, and compare the two |
 | [`developer_tools/assumption_bench.py`](#developer_toolsassumption_benchpy---a-benchmark-of-undeclared-assumptions-whose-answers-are-known-by-construction) | 217 | a benchmark of undeclared assumptions whose answers are known by construction |
@@ -362,6 +363,9 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_stop_candidates(failure: FailureAttribution, max_runs: int) -> list[RootCauseCandidate]` - The recorded stop as candidates: node failures for a graph run, otherwise the terminal finding and, when different, the first error, each with the model turn it was linked to. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
 - `_node_candidate(root: RootAttribution) -> RootCauseCandidate` - A `node-failure` candidate from a graph root: its reason, failure code, how many nodes it holds up, what repairing it alone releases and which other roots would also be needed. · *Called by:* `developer_tools/attribute_root_cause.py::_stop_candidates`
 - `_result_candidates(run_root: Path, run_id: str, check: ResultCheck, not_examined: list[str]) -> list[RootCauseCandidate]` - A `defective-result` candidate (basis `checked-exact`: the scan is in production order and stops at the first rejection) or nothing; an unreadable journal is appended to `not_examined`. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
+- `_first_with_files(run_root: Path, workspace: Path | None, run_id: str, check: ResultCheck) -> DefectiveResult | None` - The first rejected result whose tool noted the files it read. A mere read of a report has none. · *Called by:* `developer_tools/attribute_root_cause.py::_result_candidates`
+- `_file_candidates(run_id: str, item: DefectiveResult | None) -> list[RootCauseCandidate]` - One `defective-write` candidate for each write behind a file that had to change before the same call passed; none when no passing result is there to compare with. · *Called by:* `developer_tools/attribute_root_cause.py::_result_candidates`
+- `_file_candidate(run_id: str, item: DefectiveResult, files: FilesBehindResult, suspect: FileBehindResult, writer: DefectWriter, settled: bool) -> RootCauseCandidate` - The candidate itself: basis `traced` when it is the only file that changed and one write made it, else `ambiguous`. · *Called by:* `developer_tools/attribute_root_cause.py::_file_candidates`
 - `_write_candidates(workspace: Path, path: str, check: DefectCheck, strategy: SuffixStrategy | str, not_examined: list[str]) -> list[RootCauseCandidate]` - A `defective-write` candidate from `attribute_defect`, `checked-exact` when the probes prove the boundary and `checked-assumed` when they do not; nothing when the latest version is clean; an unreadable history is appended to `not_examined`. · *Called by:* `developer_tools/attribute_root_cause.py::attribute_root_cause`
 - `_runs_of(traced: LineageAttribution) -> list[str]` - Every run the trace passed, reached or named, so each is examined as well.
 - `_input_subject(ref: InputRef) -> str` - The call that brought an input in, after the remembered items that fail the check when there are any.
@@ -474,6 +478,24 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
 - `_short(text: str) -> str` - A text cut to `TURN_CHARS`.
 
 ---
+
+### `developer_tools/files_behind_result.py` - which files a rejected tool result rests on, who wrote them and which had to change
+
+*179 lines · depends on: `developer_tools/attribute_defect.py`, `foundations/contracts.py`, `memory/context_projection.py`, `tools/artifacts.py` · used by: `developer_tools/attribute_result.py`, `developer_tools/attribute_root_cause.py`, `developer_tools/lineage_walk.py`, `developer_tools/lineage_records.py`, `developer_tools/trace_impact.py` · not re-exported at the package root*
+
+**Role in the workflow.** A simulator or a linter reports on files that somebody wrote earlier. When the tool noted the files it read (`note_files_used`), its rejected result is compared with the nearest recorded call of the same tool with the same arguments that passed, in this run or another one of the run root. The files that differ had to change for the result to pass, so the reason lies in at least one of them and not in the others. This does not say that the old content was wrong: a test can also pass because it was made weaker, and the reason text says so.
+
+- **class `FileBehindResult`** *(pydantic model; bases: StrictModel)* - One file the tool read: path, digest, the recorded writes that left exactly these bytes and whether it had to change (None when nothing passed).
+  - `FileBehindResult.writer(self) -> DefectWriter | None` - The write, when only one can have made the file (a property).
+- **class `FilesBehindResult`** *(pydantic model; bases: StrictModel)* - All the files, the passing call they were compared with, files only that call read or did not read (`also_differs`) and a sentence with the reason.
+  - `FilesBehindResult.suspects(self) -> list[FileBehindResult]` - The files the reason can lie in (a property).
+  - `FilesBehindResult.narrowed(self) -> bool` - Whether a passing result told the files apart (a property).
+- `used_files(result: object) -> dict[str, str]` - Path and digest of each file a journaled result notes.
+- `versions_used(result: object, by_path: dict[str, list[ArtifactVersion]]) -> dict[str, list[ArtifactVersion]]` - The recorded versions that hold the bytes the tool read.
+- `files_behind_result(journal: FileToolResultJournal, handle_id: str, is_defective: ResultCheck, store: ArtifactStore | None=None) -> FilesBehindResult | None` - The comparison; None when the tool noted no file. Reads only.
+- `_nearest_pass(journal: FileToolResultJournal, handle_id: str, call: dict[str, Any], used: dict[str, str], is_defective: ResultCheck) -> tuple[str, str, set[str]] | None` - The passing call with the fewest differing files, and of those the closest in the journal. · *Called by:* `developer_tools/files_behind_result.py::files_behind_result`
+- `_order(handle_id: str) -> int` - The number in a journal handle. · *Called by:* `developer_tools/files_behind_result.py::_nearest_pass`
+- `_said(changed: set[str], used: dict[str, str], run_id: str, call_id: str) -> str` - The reason in words. · *Called by:* `developer_tools/files_behind_result.py::files_behind_result`
 
 ### `developer_tools/turning_point.py` - belief about the turn that spoilt a run
 
@@ -945,6 +967,8 @@ Five deterministic helpers behind one CLI: generate the public API catalogue fro
   - `LineageTracer._end_at_run(self, traced: TracedPath, run_id: str, received: _Received) -> None` - Ends a path at a run with no defective input and says what was not checked.
   - `LineageTracer._follow_read(self, traced: TracedPath, run_id: str, received: _Received, read: LineageRead, path: frozenset[str]) -> tuple[str, int | None] | None` - Moves to the run that wrote the version read, or ends the path.
   - `LineageTracer._follow_input(self, traced: TracedPath, run_id: str, received: _Received, ref: InputRef | None, path: frozenset[str]) -> tuple[str, int | None] | None` - Moves to the answering run or the run that stored the result, or ends at the call.
+  - `LineageTracer._files_behind(self, ref: InputRef) -> FilesBehindResult | None` - The files the tool said it read, compared with the nearest passing result; None without a result check or without noted files.
+  - `LineageTracer._follow_files(self, traced: TracedPath, ref: InputRef, files: FilesBehindResult, path: frozenset[str]) -> tuple[str, int | None] | None` - Goes on to the write behind the one file that had to change. With several such files the path ends at the tool call, unsettled, and the reason names them.
   - `LineageTracer._position(self, run_id: str, call_id: str | None) -> int | None` - The position of a call in its run.
 - `_unchecked(count: int) -> list[str]` - The sentence on inputs nothing checked, or nothing.
 - `_origin_key(traced: TracedPath) -> tuple[object, ...]` - Identifies an origin so it is listed once.

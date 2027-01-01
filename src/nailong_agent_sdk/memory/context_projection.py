@@ -68,7 +68,16 @@ class JournalFootprint(StrictModel):
 
 
 class ContextProjectionPolicy(StrictModel):
-    """Deterministic bounds for the provider-visible context of one agent task."""
+    """Deterministic bounds for the provider-visible context of one agent task.
+
+    ``release_share`` is the part of the episode budget freed beyond what is needed whenever
+    episodes must go. Each time episodes go, the request changes near its start and the provider
+    can reuse almost nothing of what it cached, so at 0 every step after the budget is reached
+    pays the full price. It also makes room before observations would be left out.
+
+    ``budget_in_provider_tokens`` holds the budgets in the tokens the provider counts, learned from
+    the usage it reports, and leaves room for what is sent beside the projection.
+    """
 
     context_token_budget: int = Field(default=12_000, ge=256, le=1_000_000)
     episode_token_budget: int = Field(default=6_000, ge=0, le=1_000_000)
@@ -80,6 +89,8 @@ class ContextProjectionPolicy(StrictModel):
     observation_block: int = Field(default=0, ge=0, le=10_000)
     rehydration_run_budget: int | None = Field(default=None, ge=0, le=10_000_000)
     rehydration_order: Literal["in-order", "cheapest-first"] = "in-order"
+    release_share: float = Field(default=0.0, ge=0.0, le=0.9)
+    budget_in_provider_tokens: bool = False
 
     def __init__(self, **data: Any) -> None:
         super().__init__(**data)
@@ -353,6 +364,14 @@ class FileToolResultJournal(InMemoryToolResultJournal):
 
 
 @dataclass(frozen=True)
+class ProjectionRoom:
+    """The budgets of one projection in estimated tokens, when they differ from the policy's."""
+
+    context: int
+    episodes: int
+
+
+@dataclass(frozen=True)
 class ContextProjection:
     observations: tuple[ModelObservation, ...]
     episodes: tuple[EpisodeSummary, ...]
@@ -380,6 +399,7 @@ class ContextProjector:
         memory: InMemoryEpisodeStore,
         protected_episode_ids: frozenset[str] = frozenset(),
         relevance_query: str = "",
+        room: ProjectionRoom | None = None,
     ) -> ContextProjection:
         """Compact durable episodes, then retain bounded projected evidence.
 
@@ -387,8 +407,13 @@ class ContextProjector:
         harness.  The store records only its digest in the PASK decision dossier.
         """
 
+        limits = room or ProjectionRoom(
+            self._policy.context_token_budget, self._policy.episode_token_budget
+        )
         compaction = memory.compact(
-            self._policy.episode_token_budget,
+            self._episode_target(
+                prompt, observations, episode_summaries, memory, protected_episode_ids, limits
+            ),
             protected_episode_ids=protected_episode_ids,
             relevance_query=relevance_query,
         )
@@ -429,7 +454,7 @@ class ContextProjector:
             relevance_query,
             min(
                 self._policy.semantic_summary_token_budget,
-                max(0, self._policy.context_token_budget - base_tokens),
+                max(0, limits.context - base_tokens),
             ),
         )
         base_tokens += summary_tokens
@@ -450,7 +475,7 @@ class ContextProjector:
             self._policy.compacted_summary_chars,
             min(
                 self._policy.compacted_stub_token_budget,
-                max(0, self._policy.context_token_budget - base_tokens),
+                max(0, limits.context - base_tokens),
             ),
         )
         if self._policy.rehydration_token_budget > 0 and stubs:
@@ -468,14 +493,14 @@ class ContextProjector:
             stub_tokens = sum(estimate_tokens(stub.model_dump(mode="json")) for stub in stubs)
         base_tokens += stub_tokens
         eligible_observations, shortened = _shorten_newest(
-            eligible_observations, self._policy.context_token_budget - base_tokens
+            eligible_observations, limits.context - base_tokens
         )
         selected: list[ModelObservation] = []
         omitted = withheld + len(observations) - len(eligible_observations)
         if self._policy.observation_block > 0:
             kept, base_tokens = _block_aligned_suffix(
                 eligible_observations,
-                self._policy.context_token_budget - base_tokens,
+                limits.context - base_tokens,
                 self._policy.observation_block,
                 base_tokens,
             )
@@ -484,7 +509,7 @@ class ContextProjector:
         else:
             for observation in reversed(eligible_observations):
                 candidate_tokens = estimate_tokens(observation)
-                if base_tokens + candidate_tokens > self._policy.context_token_budget:
+                if base_tokens + candidate_tokens > limits.context:
                     omitted += 1
                     continue
                 selected.append(observation)
@@ -508,6 +533,35 @@ class ContextProjector:
             compacted_episodes=stubs,
             summaries=tuple(item.view() for item in selected_summaries),
         )
+
+    def _episode_target(
+        self,
+        prompt: AgentPrompt,
+        observations: Sequence[ModelObservation],
+        episode_summaries: Sequence[EpisodeSummary],
+        memory: InMemoryEpisodeStore,
+        protected_episode_ids: frozenset[str],
+        limits: ProjectionRoom,
+    ) -> int:
+        """How many tokens of episodes may stay: the budget, or less when a group should go."""
+
+        if self._policy.release_share == 0:
+            return limits.episodes
+        gone = {
+            record.id for record in memory.list() if record.state is EpisodeState.COMPACTED
+        } | set(memory.withdrawn_episodes())
+        shown = (
+            estimate_tokens(prompt)
+            + self._policy.compacted_stub_token_budget
+            + sum(estimate_tokens(item) for item in episode_summaries if item.id not in gone)
+            + sum(estimate_tokens(item) for item in observations if item.episode_id not in gone)
+        )
+        live = memory.estimate_tokens()
+        over = max(live - limits.episodes, shown - limits.context)
+        needed = memory.mandatory_tokens(protected_episode_ids)
+        if over <= 0 or needed > limits.episodes:
+            return limits.episodes
+        return max(live - over - int(limits.episodes * self._policy.release_share), needed)
 
     def rehydrate(
         self,
@@ -566,6 +620,12 @@ def _start_of_latest_step(observations: Sequence[ModelObservation]) -> int:
     while start > 0 and observations[start - 1].iteration == observations[-1].iteration:
         start -= 1
     return start
+
+
+def latest_step(observations: Sequence[ModelObservation]) -> Sequence[ModelObservation]:
+    """What the most recent step left behind."""
+
+    return observations[_start_of_latest_step(observations) :]
 
 
 def _shorten_newest(

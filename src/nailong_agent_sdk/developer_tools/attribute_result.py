@@ -16,7 +16,9 @@ from ..foundations.contracts import StrictModel
 from ..foundations.hashing import canonical_json
 from ..memory.context_projection import FileToolResultJournal
 from ..observability.audit_log import AuditTranscriptStore
+from ..tools.artifacts import ArtifactStore
 from .decision_links import DecisionRef, decision_sentence, link_call
+from .files_behind_result import FilesBehindResult, files_behind_result
 
 RESULT_SCHEMA_VERSION = "agent-sdk-result-attribution-v1"
 MAX_LISTED_TOOLS = 20
@@ -33,6 +35,7 @@ class DefectiveResult(StrictModel):
     tool_call_id: str
     status: str
     decision: DecisionRef
+    files: FilesBehindResult | None = None
 
 
 class ResultAttribution(StrictModel):
@@ -67,8 +70,10 @@ def attribute_result_defect(
     *,
     tool: str | None = None,
     check: str = "custom check",
+    workspace: Path | None = None,
 ) -> ResultAttribution:
-    """Scan a run's journaled tool results in the order they were produced, reading only."""
+    """Scan a run's journaled tool results in the order they were produced, reading only. With
+    ``workspace``, the files the tool said it read are tied to the calls that wrote them."""
 
     if not run_root.is_dir():
         raise ValueError(f'Run root "{run_root}" does not exist or is not a directory.')
@@ -93,7 +98,13 @@ def attribute_result_defect(
         )
     for evaluations, item in enumerate(scanned, start=1):
         if is_defective(item.tool, item.arguments, item.result):
-            return _found(run_root, run_id, records, scanned, item, evaluations, tool, check)
+            store = (
+                ArtifactStore(workspace, read_only=True)
+                if workspace is not None and (workspace / ".agent-artifacts").is_dir()
+                else None
+            )
+            files = files_behind_result(journal, item.handle_id, is_defective, store)
+            return _found(run_root, run_id, records, scanned, item, evaluations, tool, check, files)
     return ResultAttribution(
         run_id=run_id,
         results=len(records),
@@ -172,6 +183,7 @@ def _found(
     evaluations: int,
     tool: str | None,
     check: str,
+    files: FilesBehindResult | None,
 ) -> ResultAttribution:
     audit = (
         AuditTranscriptStore(run_root, read_only=True)
@@ -198,10 +210,11 @@ def _found(
             tool_call_id=item.tool_call_id,
             status=str(item.result.get("status")),
             decision=decision,
+            files=files,
         ),
         summary=(
             f'Run "{run_id}" first returned a rejected result ({check}) from {item.tool} call '
             f'"{item.tool_call_id}", result {item.position} of {len(records)}; '
-            f"{decision_sentence(decision)}"
+            f"{decision_sentence(decision)}{f' {files.reason}' if files is not None else ''}"
         ),
     )

@@ -32,7 +32,8 @@ from nailong_agent_sdk.starter.planner import (
     compile_draft,
 )
 
-from .storage import append_durably, pid_alive
+from .journal import Journal
+from .storage import exclusive, pid_alive
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 MAX_RESULT_CHARS = 20_000
@@ -166,9 +167,12 @@ class PlanJournal:
 
     def _append(self, plan_id: str, event: dict[str, Any]) -> None:
         stamp = datetime.now().astimezone().isoformat(timespec="seconds")
-        append_durably(
-            self._path(plan_id), json.dumps({"at": stamp, **event}, separators=(",", ":"))
-        )
+        lock = self._directory / f".{plan_id}.lock"
+        with exclusive(lock, wait=30.0, stale=120.0, what=f"plan {plan_id}"):
+            self._journal(plan_id).append({"at": stamp, **event})
+
+    def _journal(self, plan_id: str) -> Journal:
+        return Journal(self._path(plan_id), "steps of a plan")
 
     def create(self, proposal: PlanProposal) -> str:
         plan_id = f"plan-{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:4]}"
@@ -213,20 +217,8 @@ class PlanJournal:
         path = self._path(plan_id)
         if not path.is_file():
             raise ValueError(f'There is no plan "{plan_id}"; plans: {self.ids()}.')
-        lines = path.read_text(encoding="utf-8").splitlines()
         state: PlanState | None = None
-        for number, line in enumerate(lines, 1):
-            if not line.strip():
-                continue
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                if number == len(lines):
-                    continue
-                raise ValueError(
-                    f"Line {number} of {path} is not JSON and is not the last line, so a crash "
-                    "did not cut it off; the plan journal needs repair by hand."
-                ) from None
+        for event in self._journal(plan_id).require():
             kind = event.get("event")
             if kind == "plan":
                 state = PlanState(
