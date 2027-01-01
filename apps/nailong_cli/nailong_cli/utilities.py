@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -18,30 +19,32 @@ DEFAULT_DAYS = 7
 TOP_EVENTS = 6
 
 
+def open_editor(environ: Mapping[str, str], path: Path, otherwise: str) -> None:
+    editor = (
+        environ.get("VISUAL") or environ.get("EDITOR") or ("notepad" if os.name == "nt" else "nano")
+    )
+    done = subprocess.run(f'{editor} "{path}"', shell=True, check=False)
+    if done.returncode != 0:
+        raise ValueError(
+            f"The editor ({editor}) exited with status {done.returncode}; {otherwise}."
+        )
+
+
 def editor_command(state: ReplState, arguments: list[str]) -> bool:
     console = state.console
     if not console.interactive:
         console.line("  /editor opens your editor, so it needs a terminal.")
         return True
-    editor = (
-        state.environ.get("VISUAL")
-        or state.environ.get("EDITOR")
-        or ("notepad" if os.name == "nt" else "nano")
-    )
     with tempfile.NamedTemporaryFile(
         "w", suffix=".md", delete=False, encoding="utf-8", prefix="nailong-"
     ) as handle:
         handle.write(" ".join(arguments))
         path = Path(handle.name)
     try:
-        done = subprocess.run(f'{editor} "{path}"', shell=True, check=False)
+        open_editor(state.environ, path, "nothing was sent")
         text = path.read_text(encoding="utf-8").strip()
     finally:
         path.unlink(missing_ok=True)
-    if done.returncode != 0:
-        raise ValueError(
-            f"The editor ({editor}) exited with status {done.returncode}; nothing was sent."
-        )
     if not text:
         console.line("  The editor was closed with nothing written, so nothing was sent.")
         return True

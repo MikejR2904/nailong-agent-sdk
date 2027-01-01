@@ -65,7 +65,7 @@ and emit malformed calls more often. Native tool calling is worth choosing a mod
 ## CLI
 
 ```toml
-# ~/.config/nailong/config.toml
+# ~/.nailong/config.toml
 provider = "openai-compatible"
 model = "your-served-model-name"
 base_url = "http://gpu-box:8000/v1"   # or vllm | ollama | lmstudio | llamacpp

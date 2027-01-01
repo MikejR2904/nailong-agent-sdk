@@ -103,8 +103,8 @@ def test_at_mentions_attach_files_and_directories_but_not_secrets_or_strangers(p
 def test_memory_files_are_part_of_the_agents_instructions(project, home):
     (project / "AGENTS.md").write_text("Use tabs.", encoding="utf-8")
     (project / "NAILONG.md").write_text("Run make test.", encoding="utf-8")
-    (home / ".config" / "nailong").mkdir(parents=True)
-    (home / ".config" / "nailong" / "NAILONG.md").write_text("Be brief.", encoding="utf-8")
+    (home / ".nailong").mkdir(parents=True)
+    (home / ".nailong" / "NAILONG.md").write_text("Be brief.", encoding="utf-8")
     _, _, _, setup = run_cli(project, home, ["-p", "x"], final())
     text = instructions_text(setup.model.calls[0])
     assert "Use tabs." in text and "Run make test." in text and "Be brief." in text

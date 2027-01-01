@@ -94,8 +94,37 @@ key prompt to skip it and set the variable yourself.
 An environment variable always wins over a saved key. `nailong --setup` redoes the setup;
 `nailong --forget-key OPENROUTER_API_KEY` deletes a saved key.
 
+### Change a setting
+
+Type `/config` inside a session: pick a setting, pick a value, and choose whether it is saved for you
+in every project or for this project only. Most changes count at once; for the others you are told that
+they count from the next start. The same from the shell, or after `/config`:
+
+```bash
+nailong config list                        # every setting, its value and where it is set
+nailong config get max_steps
+nailong config set max_steps 40            # for you, in every project
+nailong config set --project web on        # for the project in this folder
+nailong config unset max_steps             # back to the default
+nailong config edit                        # open the file in $VISUAL or $EDITOR
+```
+
+A value that is not valid is refused and nothing is saved. Comments and everything else in the file
+stay as you wrote them. `/model`, `/mode` and `/web` change this session only; `/config set model NAME`
+keeps it.
+
+| Folder | What is in it |
+|---|---|
+| `~/.nailong/` | What applies to all your projects: `config.toml`, saved permissions, and your own `NAILONG.md`, skills, commands, agents, tools, plugins and themes |
+| `.nailong/` in a project | That project's `config.toml`, sessions, wiki, memory and run records |
+| `~/.nailong-agent-sdk/` | The key and checkpoints that show whether a record was changed; keep it private |
+
+Before, the first folder was `~/.config/nailong`. It is still used for as long as it is there.
+`nailong config move`, run while nailong is closed, moves it to `~/.nailong`. Paths to the old folder
+that you wrote in a settings file yourself have to be changed by hand.
+
 **By hand.** Settings are TOML. Three layers, later wins: your user file
-`~/.config/nailong/config.toml`, then the project file `.nailong/config.toml`, then flags.
+`~/.nailong/config.toml`, then the project file `.nailong/config.toml`, then flags.
 
 The smallest working file, for a hosted OpenAI-compatible service:
 
@@ -423,7 +452,7 @@ terminal, Shift+Tab cycles `default → accept-edits → auto → plan`.
 session** (never offered for commands when there is no sandbox), **always** (saved), or **no**.
 A "no" goes back to the model as a failed tool call so it can try another way.
 
-**Saved rules** live outside the project, in `~/.config/nailong/permissions.toml`, one set per
+**Saved rules** live outside the project, in `~/.nailong/permissions.toml`, one set per
 project path, so a repository cannot grant itself permissions. Manage them with `/permissions`
 (`/permissions allow run_command:pytest*`, `/permissions remove 2`). Rules for commands are matched
 **per part of a chained command**: allowing `pytest` does not allow `pytest; curl x`.
@@ -476,7 +505,7 @@ nailong -n "login bug"        # name a new session
 | `.nailong/checkpoints/` | the file snapshots `/rewind` uses |
 
 Your prompt history is in `~/.local/state/nailong/history` and saved permission rules are in
-`~/.config/nailong/permissions.toml`, outside the project. Because the sessions belong to the
+`~/.nailong/permissions.toml`, outside the project. Because the sessions belong to the
 project folder, you resume them by running `nailong` from the same folder (or `--project DIR`).
 The files are plain JSON lines; copy the folder to move a session to another machine.
 
@@ -623,7 +652,7 @@ discoveries, notes and knowledge base are in the prompt only when the agent sear
 discoveries that still hold are the exception).
 
 So a policy that must always apply belongs in a pin. `/remember Never push to main without a review.`
-writes one line to `.nailong/pinned.md` (`--user` writes `~/.config/nailong/pinned.md` for every
+writes one line to `.nailong/pinned.md` (`--user` writes `~/.nailong/pinned.md` for every
 project) and puts it at the top of the instructions, ahead of everything else, from the next request.
 A pin is one rule of up to 500 characters; at most 40 per scope and 5,000 characters in all, so pins
 can never be cut off. The files are plain Markdown bullets you can edit by hand. `/memory pins`
@@ -670,7 +699,8 @@ steps). The refusal is also printed.
 | `/mode [NAME]` | show or set the permission mode |
 | `/permissions` | saved rules: `allow TOOL[:PATTERN]`, `remove N` |
 | `/model [NAME]` | show or switch the model |
-| `/status` `/config` `/doctor` | what is configured; each setting and where it comes from; check the setup |
+| `/config [list\|get\|set\|unset\|edit]` | see and change the settings (section 2) |
+| `/status` `/doctor` | what is configured; check the setup |
 | `/context` | what is sent each turn |
 | `/compact [focus]` | summarise the session so far |
 | `/cost` | spending this run (needs prices, section 16) |
@@ -733,6 +763,7 @@ Your own commands (section 12) appear in the list too.
 ```text
 nailong [PROMPT]                 interactive, starting with PROMPT
 nailong -p PROMPT                run once, print the answer, exit
+nailong config ...               see and change the settings (section 2)
 ```
 
 | Flag | Meaning |
@@ -854,7 +885,7 @@ Tables: `[parameters]` (model parameters), `[prices.MODEL]` (section 16), `[agen
 ## 12. Extending it
 
 **Instruction files.** `NAILONG.md`, `AGENTS.md`, `CLAUDE.md` in the project (and
-`~/.config/nailong/NAILONG.md` for yourself) are added to the agent's instructions. `/memory`
+`~/.nailong/NAILONG.md` for yourself) are added to the agent's instructions. `/memory`
 lists what was found.
 
 **Custom commands.** A markdown file `.nailong/commands/ship.md` becomes `/ship`. Its text is sent
@@ -876,7 +907,7 @@ still a skill, with its first line as the description. A file that cannot be rea
 at startup and left out; the others work.
 
 Folders searched, later ones winning: `~/.codex/skills`, `~/.claude/skills`,
-`~/.config/nailong/skills`, `<project>/.claude/skills`, `<project>/.nailong/skills`. Plugins can
+`~/.nailong/skills`, `<project>/.claude/skills`, `<project>/.nailong/skills`. Plugins can
 bring skills too.
 
 You run a skill by name: `/deploy staging` or `$deploy staging`. The text after the name replaces
@@ -893,7 +924,7 @@ still comes from the mode and your approvals.
 `/skills` lists them with their source; `/skills new NAME` makes a template in the project;
 `/skills install FOLDER` copies a skill folder in. A skill file is limited to 20,000 characters
 and a bad one stops startup with its path and the reason.
-**Your own tools.** Put a Python file in `~/.config/nailong/tools/` (yours, loaded at start) or
+**Your own tools.** Put a Python file in `~/.nailong/tools/` (yours, loaded at start) or
 `.nailong/tools/` (this project). `/tools new shout` writes a template:
 
 ```python
@@ -922,7 +953,7 @@ your own folder that you once trusted waits when it changes. A file that fails t
 load. For something that needs its own process, an MCP server is the better home.
 
 **Subagents.** Besides `[agents.NAME]` in your settings, a subagent can be a Markdown file in
-`.nailong/agents/`, `~/.config/nailong/agents/` or the `.claude/agents` folders (project beats user):
+`.nailong/agents/`, `~/.nailong/agents/` or the `.claude/agents` folders (project beats user):
 
 ```
 ---
@@ -964,7 +995,7 @@ bracketed note saying so. Folders below the project that have their own instruct
 listed to the agent, which reads that file before changing things there.
 
 **MCP servers.** Besides `[mcp.NAME]` in your user settings and `--mcp-config`, `/mcp add` saves a
-server in `~/.config/nailong/mcp.json` so it connects at every start (`/mcp remove` undoes it;
+server in `~/.nailong/mcp.json` so it connects at every start (`/mcp remove` undoes it;
 a running session keeps it until restart). `/mcp preset browser` adds the Playwright browser
 server (`npx` fetches its package the first time it runs), which gives the agent a browser to
 click and read pages with. Tools of a server can be limited in its table with
@@ -1025,7 +1056,7 @@ They run one at a time; `/agents` lists them.
 
 **Plugins.** A folder with `plugin.toml` plus optional `commands/`, `skills/` directories. The
 manifest may define `agents`, `hooks` and `mcp`. Install by copying the folder to
-`~/.config/nailong/plugins/` or pass `--plugin-dir`. Names are prefixed (`myplugin:ship`).
+`~/.nailong/plugins/` or pass `--plugin-dir`. Names are prefixed (`myplugin:ship`).
 Plugins you install run with your authority; read them first.
 
 **More directories and background work.** `--add-dir`, `/add-dir`, and `add_dirs` give the agent
@@ -1269,7 +1300,7 @@ request from a `NAILONG_PROMPT` variable. Both just run `nailong -p`, so the sam
 `[keybinds]` rebinds `cycle_mode` (default `s-tab`), `expand_output` (`c-o`), `expand_paste`
 (`escape e`, Alt+E) and `newline` (`escape enter` and `c-j`) with prompt_toolkit key names, one or a list, for example
 `cycle_mode = ["c-t", "s-tab"]`; an unknown key stops startup naming the action. `theme` may be a
-file: `.nailong/themes/NAME.json` or `~/.config/nailong/themes/NAME.json` holding any of `rule`,
+file: `.nailong/themes/NAME.json` or `~/.nailong/themes/NAME.json` holding any of `rule`,
 `hint`, `mode` and `menu` as prompt_toolkit style strings, filling the rest from `default`.
 
 ### Offering the tools to another program: `--mcp-serve`

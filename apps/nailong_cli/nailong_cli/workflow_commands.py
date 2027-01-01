@@ -413,9 +413,7 @@ def _plugins(state: ReplState, arguments: list[str]) -> bool:
     for name in state.plugin_names:
         state.console.line(f"  {name}")
     if not state.plugin_names:
-        state.console.line(
-            "  No plugins. Put one in ~/.config/nailong/plugins/ or use --plugin-dir."
-        )
+        state.console.line("  No plugins. Put one in ~/.nailong/plugins/ or use --plugin-dir.")
     return True
 
 

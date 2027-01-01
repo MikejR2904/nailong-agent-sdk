@@ -1,7 +1,7 @@
 """Pinned rules: short standing instructions that are in every request, whatever else is dropped.
 
 A pin is one sentence in a plain Markdown list, in `.nailong/pinned.md` (this project) or
-`~/.config/nailong/pinned.md` (every project). Pins are put at the top of the instructions in full,
+`~/.nailong/pinned.md` (every project). Pins are put at the top of the instructions in full,
 before anything else, so conversation history, summaries and the 20,000-character limit on
 instruction files cannot lose them. The files can be edited by hand; each bullet is a pin and its id
 is derived from its text.
@@ -16,6 +16,7 @@ from pathlib import Path
 
 from nailong_agent_sdk.starter import FunctionTool, tool
 
+from .places import user_directory
 from .storage import atomic_write, exclusive
 
 MAX_PIN_CHARS = 500
@@ -51,7 +52,7 @@ class Pins:
     def __init__(self, project: Path, home: Path) -> None:
         self._files = {
             "project": project / ".nailong" / "pinned.md",
-            "user": home / ".config" / "nailong" / "pinned.md",
+            "user": user_directory(home) / "pinned.md",
         }
 
     def path(self, scope: str) -> Path:
@@ -61,8 +62,8 @@ class Pins:
 
     def listing(self) -> list[Pin]:
         found: list[Pin] = []
-        for scope in ("user", "project"):
-            path = self._files[scope]
+        files = {self._files[scope]: scope for scope in ("project", "user")}
+        for path, scope in reversed(files.items()):
             if not path.is_file():
                 continue
             for line in path.read_text(encoding="utf-8").splitlines():

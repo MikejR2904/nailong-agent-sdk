@@ -7,10 +7,11 @@ import tomllib
 from pathlib import Path
 
 from .commandline import allowed_by
+from .places import user_directory
 
 
 def permissions_path(home: Path) -> Path:
-    return home / ".config" / "nailong" / "permissions.toml"
+    return user_directory(home) / "permissions.toml"
 
 
 class PermissionStore:

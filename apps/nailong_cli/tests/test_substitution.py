@@ -9,7 +9,7 @@ from tests.test_sdk_features import BASE
 
 
 def test_env_and_file_references_in_the_user_file_are_filled_in(project, home):
-    secret = home / ".config" / "nailong" / "team.txt"
+    secret = home / ".nailong" / "team.txt"
     secret.parent.mkdir(parents=True, exist_ok=True)
     secret.write_text("platform\n", encoding="utf-8")
     write_user_config(

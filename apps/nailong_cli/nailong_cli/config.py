@@ -17,6 +17,7 @@ from . import project_trust
 from .hook_protocol import CLAUDE_EVENTS, PROTOCOLS
 from .hook_protocol import normalise as normalise_hook
 from .network import offline_problems
+from .places import user_directory
 from .rules import rule_from_table
 
 PROVIDERS = ("anthropic", "openai-compatible")
@@ -257,7 +258,7 @@ class CliConfig:
 
 
 def user_config_path(home: Path) -> Path:
-    return home / ".config" / "nailong" / "config.toml"
+    return user_directory(home) / "config.toml"
 
 
 def project_config_path(project: Path) -> Path:
@@ -319,7 +320,10 @@ def load_config(
     home: Path,
     overrides: dict[str, Any] | None = None,
     environ: Mapping[str, str] | None = None,
+    pending: Mapping[Path, str] | None = None,
 ) -> CliConfig:
+    """``pending`` gives the text a file is about to have, to check a change before it is saved."""
+
     merged: dict[str, Any] = dict(DEFAULTS)
     tables: dict[str, dict[str, Any]] = {
         "agents": {},
@@ -333,8 +337,12 @@ def load_config(
     rule_entries: list[dict[str, Any]] = []
     connected = False
     redirected: list[str] = []
-    for path, trusted in ((user_config_path(home), True), (project_config_path(project), False)):
-        data = _read(path, (environ if environ is not None else os.environ) if trusted else None)
+    files = [(user_config_path(home), True), (project_config_path(project), False)]
+    if files[0][0] == files[1][0]:
+        del files[1]
+    for path, trusted in files:
+        known = (environ if environ is not None else os.environ) if trusted else None
+        data = _read(path, known, (pending or {}).get(path))
         if not trusted:
             shared = project_trust.shared_part(data)
             if shared and project_trust.is_trusted(home, path, shared):
@@ -469,11 +477,13 @@ def load_config(
     )
 
 
-def _read(path: Path, environ: Mapping[str, str] | None = None) -> dict[str, Any]:
-    if not path.is_file():
+def _read(
+    path: Path, environ: Mapping[str, str] | None = None, text: str | None = None
+) -> dict[str, Any]:
+    if text is None and not path.is_file():
         return {}
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(path.read_text(encoding="utf-8") if text is None else text)
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{path} is not valid TOML: {error}") from error
     if environ is not None:

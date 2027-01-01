@@ -45,7 +45,8 @@ models is in the guide's [known limits](cli-guide.md#known-limits).
 | Background commands | yes | `run_command` can start a background job; `/jobs`, `/kill ID` |
 | More directories | `--add-dir`, `/add-dir` | `--add-dir DIR`, `/add-dir PATH [name]`: file tools, sandbox and undo list all cover them |
 | Git worktree per session | `-w` | `--worktree [NAME]` |
-| Plugins | plugin directories | `--plugin-dir DIR`, `~/.config/nailong/plugins/`; `/plugins` |
+| Change settings | `/config`, `claude config` | `/config` menu, `nailong config list\|get\|set\|unset\|edit`, for you or for the project |
+| Plugins | plugin directories | `--plugin-dir DIR`, `~/.nailong/plugins/`; `/plugins` |
 | Budget, effort, parameters | `--max-budget-usd`, effort | `--max-budget-usd`, `--effort`, `--param KEY=JSON`, `[prices.MODEL]` settings |
 | Mode cycling, status line | Shift+Tab | yes, in a terminal |
 | Auto mode | classifier | `auto` mode: read-only commands and edits run, the rest asks |

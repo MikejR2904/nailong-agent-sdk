@@ -10,6 +10,10 @@ and keeps a record of every step that others can verify, and `nailong-cli`, a co
 terminal built on it. The lists below are in order of work, newest first.
 
 ### CLI
+- `/config` is a menu that changes settings, for you or for the project, and `nailong config` does the same
+  in the shell. Setup keeps the settings that do not concern the model service.
+- Your own folder is now `~/.nailong`. An existing `~/.config/nailong` is still used until you move it with
+  `nailong config move`.
 - Several model services by name, `SERVICE:MODEL` wherever a model is named, and settings edited in place.
   A project's file can no longer send your key or your conversation to another address.
 - The context budget counts tokens as the provider does, and old results are dropped in groups so that

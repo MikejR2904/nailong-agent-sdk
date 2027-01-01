@@ -22,7 +22,7 @@ def write(path, text):
 
 
 def user_tools(home):
-    return home / ".config" / "nailong" / "tools"
+    return home / ".nailong" / "tools"
 
 
 def project_tools(project):

@@ -26,6 +26,7 @@ from .claims import current_owner
 from .config import PROJECT_DIRECTORY, SUBAGENT_TOOLS
 from .live import LiveWork
 from .modes import parse_rule
+from .places import user_directory
 from .rules import PermissionRules, Rule
 
 MAX_BACKGROUND = 4
@@ -37,7 +38,7 @@ _COMMAND_WORDS = {"bash", "run_command"}
 def agent_roots(project: Path, home: Path) -> list[tuple[str, Path]]:
     return [
         ("user (~/.claude)", home / ".claude" / "agents"),
-        ("user", home / ".config" / "nailong" / "agents"),
+        ("user", user_directory(home) / "agents"),
         ("project (.claude)", project / ".claude" / "agents"),
         ("project", project / PROJECT_DIRECTORY / "agents"),
     ]

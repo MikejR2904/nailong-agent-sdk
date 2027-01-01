@@ -24,9 +24,11 @@ def test_hooks_says_so_when_there_are_none(project, home):
 
 
 def test_config_shows_the_effective_settings_without_the_key_itself(project, home):
-    _, out, _, _ = run_cli(project, home, [], final(), lines="/config\n/exit\n", interactive=True)
+    _, out, _, _ = run_cli(
+        project, home, [], final(), lines="/config list\n/exit\n", interactive=True
+    )
     assert "model" in out and "test-model" in out and "TEST_KEY" in out
-    assert "project settings" in out
+    assert "this project's: " in out
 
 
 def test_login_needs_a_terminal(project, home):

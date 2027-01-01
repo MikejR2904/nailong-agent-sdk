@@ -145,6 +145,6 @@ def instructions_text(model_call) -> str:
 
 
 def write_user_config(home, text: str) -> None:
-    path = home / ".config" / "nailong" / "config.toml"
+    path = home / ".nailong" / "config.toml"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")

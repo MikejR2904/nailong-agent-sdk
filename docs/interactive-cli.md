@@ -30,7 +30,7 @@ and the design product's backend keeps owning its own sessions and gates.
 ## How it should behave
 
 **Start.** `nailong` in a project directory opens a prompt. Settings come from flags, then
-`./.nailong/config.toml`, then `~/.config/nailong/config.toml`. The config names the provider, the
+`./.nailong/config.toml`, then `~/.nailong/config.toml`. The config names the provider, the
 model and the *name* of the environment variable that holds the key; the CLI reads that variable
 and passes the value in. Nothing is guessed: with no model configured it says so and exits.
 
@@ -41,7 +41,7 @@ a few lines, and `Ctrl+O` expands it. The final answer is printed under a rule w
 **Approvals.** Reading is free. Writing a file or running a command pauses with the exact action:
 for an edit, a unified diff; for a command, the command line and whether a sandbox is active.
 Choices: yes once, yes for this session, no, no and tell the model why. "Always allow" rules
-(`run_command` matching `pytest*`) are saved in the *user's* `~/.config/nailong/permissions.toml`,
+(`run_command` matching `pytest*`) are saved in the *user's* `~/.nailong/permissions.toml`,
 keyed by project path, never inside the project: a file the agent can write must not be able to
 grant the agent permission. The SDK holds no such list. The project's `.nailong/` directory and
 `NAILONG.md` are also protected from the agent's file tools. With no sandbox available the prompt says **not sandboxed** in plain words, and

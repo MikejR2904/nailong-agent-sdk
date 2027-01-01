@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import MEMORY_FILES, PROJECT_DIRECTORY
+from .places import user_directory
 
 MAX_FILE_CHARS = 20_000
 MAX_IMPORT_DEPTH = 3
@@ -35,7 +36,7 @@ class MemoryFile:
 
 
 def user_memory_path(home: Path) -> Path:
-    return home / ".config" / "nailong" / "NAILONG.md"
+    return user_directory(home) / "NAILONG.md"
 
 
 def repository_root(project: Path) -> Path:
@@ -69,7 +70,7 @@ def _read(path: Path, roots: list[Path], depth: int, seen: frozenset[Path]) -> s
 
 def load_memory(project: Path, home: Path, listed: tuple[str, ...] = ()) -> list[MemoryFile]:
     project = project.resolve()
-    roots = [project, home.resolve() / ".config" / "nailong"]
+    roots = [project, user_directory(home.resolve())]
     top = repository_root(project)
     candidates: list[tuple[str, Path]] = [("user", user_memory_path(home))]
     between = [

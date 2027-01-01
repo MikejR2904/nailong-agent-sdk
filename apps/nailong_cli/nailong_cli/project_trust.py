@@ -5,12 +5,14 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .places import user_directory
+
 TRUST_FILE = "trusted-project-settings.json"
 SHARED_KEYS = ("hooks", "mcp", "provider", "base_url", "api_key_env")
 
 
 def trust_path(home: Path) -> Path:
-    return home / ".config" / "nailong" / TRUST_FILE
+    return user_directory(home) / TRUST_FILE
 
 
 def shared_part(data: dict[str, Any]) -> dict[str, Any]:

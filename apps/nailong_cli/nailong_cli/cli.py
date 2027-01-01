@@ -84,6 +84,7 @@ from .repl import after_plan, command_descriptions, cycle_mode, mode_hint, repl,
 from .rules import DEFAULT_RULES, PermissionRules, Rule, rule_from_table
 from .run_status import RunStatus
 from .session_hygiene import discard_if_unused, latest_with_turns
+from .settings_commands import config_shell
 from .setup import SetupCancelled, run_setup
 from .shell import run_shell
 from .shell_sessions import make_shell_sessions
@@ -112,7 +113,11 @@ ModelFactory = Callable[..., ModelSetup]
 
 
 def parser() -> argparse.ArgumentParser:
-    cli = argparse.ArgumentParser(prog="nailong", description=__doc__.strip().splitlines()[0])
+    cli = argparse.ArgumentParser(
+        prog="nailong",
+        description=__doc__.strip().splitlines()[0],
+        epilog="nailong config: see and change the settings (nailong config help).",
+    )
     cli.add_argument("initial", nargs="?", help="A first message for the interactive session.")
     cli.add_argument(
         "-p",
@@ -292,6 +297,9 @@ def main(
     change the parts before the agent is built, and ``drive``, which takes the place of the prompt.
     """
 
+    words = sys.argv[1:] if argv is None else argv
+    if words[:1] == ["config"]:
+        return _config(words[1:], environ, console, home, cwd)
     args = parser().parse_args(argv)
     if args.completion:
         sys.stdout.write(completion_script(args.completion, parser()))
@@ -590,6 +598,27 @@ def not_a_terminal_notice(environ: Mapping[str, str]) -> str:
             "`winpty nailong`, or use PowerShell, cmd or Windows Terminal."
         )
     return notice
+
+
+def _config(
+    words: Sequence[str],
+    environ: Mapping[str, str] | None,
+    console: Console | None,
+    home: Path | None,
+    cwd: Path | None,
+) -> int:
+    if console is None:
+        _tolerate_encoding()
+    console = console or Console(sys.stdin, sys.stdout, sys.stderr)
+    known = dict(environ if environ is not None else os.environ)
+    try:
+        config_shell(
+            list(words), console, project_root(cwd or Path.cwd()), home or Path.home(), known
+        )
+    except (ValueError, OSError) as error:
+        console.error(str(error))
+        return EXIT_USAGE
+    return EXIT_OK
 
 
 def _only_setup(console: Console, home: Path, environ: dict[str, str]) -> int:

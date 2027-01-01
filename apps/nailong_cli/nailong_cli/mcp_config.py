@@ -13,6 +13,8 @@ from nailong_agent_sdk.mcp.client_types import (
     McpStdioServerConfig,
 )
 
+from .places import user_directory
+
 
 def servers_from_table(table: dict[str, dict[str, Any]]) -> list[McpServerConfig]:
     servers: list[McpServerConfig] = []
@@ -55,7 +57,7 @@ _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
 
 
 def managed_path(home: Path) -> Path:
-    return home / ".config" / "nailong" / MANAGED_FILE
+    return user_directory(home) / MANAGED_FILE
 
 
 def load_managed(home: Path) -> dict[str, dict[str, Any]]:

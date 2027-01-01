@@ -153,7 +153,7 @@ def test_only_read_only_subagents_may_run_in_the_background(project, home):
 
 
 def user_agents(home):
-    return home / ".config" / "nailong" / "agents"
+    return home / ".nailong" / "agents"
 
 
 def test_a_user_agent_with_an_allow_list_runs_in_the_background_inside_that_list(project, home):

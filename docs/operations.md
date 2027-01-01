@@ -19,7 +19,7 @@ Everything the agent remembers about a project lives in plain files under `<proj
 | `checkpoints/`, `workspace/` | undo snapshots, downloads, rendered pages, telemetry and audit stores | no (large, regenerable; keep `workspace/` if you rely on its audit and telemetry records) |
 | `state-version.json` | the version of the layout above (currently 2) | written on restore |
 
-Your user settings, keys and session history are outside the project (`~/.config/nailong`,
+Your user settings, keys and session history are outside the project (`~/.nailong`,
 the credential store) and are not touched by these commands.
 
 ## Install

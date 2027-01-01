@@ -7,7 +7,7 @@ import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from nailong_agent_sdk.starter import OPENAI_COMPATIBLE_BASE_URLS
 
@@ -16,6 +16,7 @@ from .config import user_config_path
 from .console import Console
 from .mascot import show_beside
 from .network import host_of, is_loopback
+from .settings_file import change
 
 QUOTE = chr(34)
 
@@ -139,30 +140,34 @@ def run_setup(
     if not show_beside(console, welcome, environ):
         console.box(welcome)
     if path.exists():
-        title = f"{path} already exists. Replace it?"
-        if dialog.select(title, ["No, keep it", "Yes, replace"]) == 0:
+        title = f"{path} already names a model service. Choose another? Other settings are kept."
+        if dialog.select(title, ["No, keep it", "Yes, choose"]) == 0:
             raise ValueError(f"Setup stopped: {path} was left as it is.")
     labels = [option.label for option in CHOICES]
     choice = CHOICES[dialog.select("1/3  Which model service will you use?", labels)]
-    lines = [f'provider = "{choice.provider}"']
+    values: dict[str, Any] = {
+        "provider": choice.provider,
+        "base_url": None,
+        "allow_insecure_http": None,
+        "model": None,
+        "api_key_env": None,
+        "service": None,
+    }
     base_url = choice.base_url
     if base_url == "":
         base_url = _ask_url(console, dialog)
     if base_url:
-        lines.append(f'base_url = "{base_url}"')
+        values["base_url"] = base_url
     resolved = OPENAI_COMPATIBLE_BASE_URLS.get(base_url or "", base_url or "")
     if resolved.startswith("http://") and not is_loopback(host_of(resolved)):
-        lines.append("allow_insecure_http = true")
-    model = _ask_required(console, dialog, "2/3  Model name, as the service lists it")
-    lines.append(f'model = "{model}"')
+        values["allow_insecure_http"] = True
+    values["model"] = _ask_required(console, dialog, "2/3  Model name, as the service lists it")
     result = SetupResult(path)
     variable = _key(console, dialog, choice, environ, result)
-    if variable:
-        lines.append(f'api_key_env = "{variable}"')
+    values["api_key_env"] = variable or None
     if choice.local or resolved.startswith("http://"):
-        lines.append("timeout_seconds = 300")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        values["timeout_seconds"] = 300
+    change(path, values=values)
     console.line(console.style(f"✓ Saved {path}", "green"))
     return result
 

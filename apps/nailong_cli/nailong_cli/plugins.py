@@ -9,6 +9,7 @@ from typing import Any
 
 from nailong_agent_sdk.starter import SkillDefinition
 
+from .places import user_directory
 from .skills import read_skill
 from .user_commands import UserCommand
 
@@ -24,7 +25,7 @@ class PluginBundle:
 
 
 def plugin_directories(home: Path, explicit: list[Path]) -> list[Path]:
-    installed = home / ".config" / "nailong" / "plugins"
+    installed = user_directory(home) / "plugins"
     found = (
         sorted(path for path in installed.iterdir() if path.is_dir()) if installed.is_dir() else []
     )

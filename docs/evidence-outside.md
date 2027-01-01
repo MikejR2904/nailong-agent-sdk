@@ -80,7 +80,7 @@ write a settings file such as `C:/Users/you/evidence/profile.json`. Use absolute
 
 Set `since_utc` to now. Runs that began earlier were never sent, and without it they fail the check.
 
-Then in `~/.config/nailong/config.toml` (a project's own file cannot set this):
+Then in `~/.nailong/config.toml` (a project's own file cannot set this):
 
 ```toml
 evidence_profile = "C:/Users/you/evidence/profile.json"

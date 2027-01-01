@@ -154,10 +154,10 @@ def test_a_user_pin_applies_in_every_project_and_forget_unpins(project, home):
         lines="/remember --user Reply in British English.\n/exit\n",
         interactive=True,
     )
-    assert "Reply in British English." in (home / ".config" / "nailong" / "pinned.md").read_text(
+    assert "Reply in British English." in (home / ".nailong" / "pinned.md").read_text(
         encoding="utf-8"
     )
-    pin_line = (home / ".config" / "nailong" / "pinned.md").read_text(encoding="utf-8")
+    pin_line = (home / ".nailong" / "pinned.md").read_text(encoding="utf-8")
     ident = pin_id("Reply in British English.")
     assert pin_line
     _, out, _, setup = run_cli(

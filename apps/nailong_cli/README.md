@@ -22,7 +22,8 @@ nailong --setup                               # choose a model service and save 
 
 ## Configure
 
-Create `.nailong/config.toml` in your project (or `~/.config/nailong/config.toml` for every
+Inside a session, `/config` shows the settings and changes them. In the shell, `nailong config set NAME
+VALUE` does the same. Or write the file yourself: create `.nailong/config.toml` in your project (or `~/.nailong/config.toml` for every
 project; flags override the project file, which overrides the user file):
 
 ```toml
@@ -55,7 +56,7 @@ Settings that run programs, `[[hooks]]` and `[mcp.NAME]`, are read **only from y
 in a project file they are ignored and `/doctor` says so.
 
 ```toml
-# ~/.config/nailong/config.toml
+# ~/.nailong/config.toml
 [[hooks]]
 event = "pre_tool"                # post_tool, session_start, session_end, prompt_submit, turn_end
 tool = "run_command"              # a glob; default *
@@ -67,9 +68,9 @@ args = ["-y", "some-mcp-server"]
 ```
 
 Put project instructions in `NAILONG.md`, `AGENTS.md` or `CLAUDE.md`; your own are in
-`~/.config/nailong/NAILONG.md`. Custom commands are `.nailong/commands/NAME.md` (with
+`~/.nailong/NAILONG.md`. Custom commands are `.nailong/commands/NAME.md` (with
 `$ARGUMENTS`), skills are `.nailong/skills/NAME.md` (the agent sees a one-line index and loads a
-skill with `use_skill` when it matches). Plugins are directories in `~/.config/nailong/plugins/` or
+skill with `use_skill` when it matches). Plugins are directories in `~/.nailong/plugins/` or
 `--plugin-dir`.
 
 ## Your own model, on your own network
@@ -77,7 +78,7 @@ skill with `use_skill` when it matches). Plugins are directories in `~/.config/n
 For confidential work, point the CLI at a server you host (vLLM, llama.cpp, Ollama, LM Studio):
 
 ```toml
-# ~/.config/nailong/config.toml
+# ~/.nailong/config.toml
 provider = "openai-compatible"
 model = "your-served-model-name"
 base_url = "vllm"                  # or ollama | lmstudio | llamacpp | http://gpu-box:8000/v1
@@ -136,7 +137,7 @@ Inside, type a message, or:
   failed tool call, so it can try something else.
 - **Plan mode** removes the write and command tools. After the plan you choose to carry it out
   accepting edits, carry it out asking each time, or stay in plan mode.
-- **Saved rules live outside the project**, in `~/.config/nailong/permissions.toml`, one set per
+- **Saved rules live outside the project**, in `~/.nailong/permissions.toml`, one set per
   project path. The project's `.nailong/` directory and `NAILONG.md` cannot be written by the
   agent's file tools.
 - **Sandboxing.** `sandbox = "auto"` uses bubblewrap on Linux or Seatbelt on macOS when present.

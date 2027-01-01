@@ -20,6 +20,7 @@ from nailong_agent_sdk.starter import (
 )
 
 from .config import PROJECT_DIRECTORY
+from .places import user_directory
 
 BUILTIN_SKILLS = Path(__file__).parent / "builtin_skills"
 ALWAYS_ALLOWED = frozenset({"use_skill", "todo_write", "ask_human_question"})
@@ -42,7 +43,7 @@ def skill_roots(project: Path, home: Path) -> list[tuple[str, Path]]:
         ("built-in", BUILTIN_SKILLS),
         ("user (~/.codex)", home / ".codex" / "skills"),
         ("user (~/.claude)", home / ".claude" / "skills"),
-        ("user", home / ".config" / "nailong" / "skills"),
+        ("user", user_directory(home) / "skills"),
         ("project (.claude)", project / ".claude" / "skills"),
         ("project", project / PROJECT_DIRECTORY / "skills"),
     ]

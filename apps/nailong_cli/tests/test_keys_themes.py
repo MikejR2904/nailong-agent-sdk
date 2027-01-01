@@ -102,7 +102,7 @@ def test_built_in_themes_resolve_and_a_theme_file_adds_one(tmp_path):
 
 def test_a_user_theme_folder_is_searched_too(tmp_path):
     home = tmp_path / "home"
-    folder = home / ".config" / "nailong" / "themes"
+    folder = home / ".nailong" / "themes"
     folder.mkdir(parents=True)
     (folder / "night.json").write_text(json.dumps({"menu": "bg:#000000 #ffffff"}))
     assert load_palette("night", tmp_path / "project", home)["menu"] == "bg:#000000 #ffffff"

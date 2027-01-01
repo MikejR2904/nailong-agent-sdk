@@ -10,6 +10,7 @@ from pathlib import Path
 from nailong_agent_sdk.starter.skill_files import parse_frontmatter
 
 from .config import PROJECT_DIRECTORY
+from .places import user_directory
 
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,40}")
 _PLACEHOLDER = re.compile(r"\$ARGUMENTS|\$([1-9])")
@@ -71,7 +72,7 @@ def fill_injections(text: str, outputs: dict[str, str]) -> str:
 
 
 def _directories(project: Path, home: Path, kind: str) -> list[Path]:
-    return [home / ".config" / "nailong" / kind, project / PROJECT_DIRECTORY / kind]
+    return [user_directory(home) / kind, project / PROJECT_DIRECTORY / kind]
 
 
 def load_commands(project: Path, home: Path) -> dict[str, UserCommand]:

@@ -11,6 +11,7 @@ from typing import Any
 
 from .console import Console
 from .paste import LABEL, PasteStore
+from .places import user_directory
 
 SKIPPED_DIRECTORIES = frozenset(
     {".git", ".venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
@@ -30,7 +31,7 @@ _PRETTY = {"c": "Ctrl+", "s": "Shift+", "escape": "Alt+"}
 def load_palette(name: str, project: Path, home: Path) -> dict[str, str]:
     if name in THEMES:
         return THEMES[name]
-    for folder in (project / ".nailong" / "themes", home / ".config" / "nailong" / "themes"):
+    for folder in (project / ".nailong" / "themes", user_directory(home) / "themes"):
         path = folder / f"{name}.json"
         if not path.is_file():
             continue
@@ -50,7 +51,7 @@ def load_palette(name: str, project: Path, home: Path) -> dict[str, str]:
     available = sorted(THEMES)
     raise ValueError(
         f'There is no theme "{name}". Built in: {available}; or put NAME.json in '
-        ".nailong/themes/ or ~/.config/nailong/themes/."
+        ".nailong/themes/ or ~/.nailong/themes/."
     )
 
 
@@ -392,6 +393,7 @@ def choose(
             parts.append(("", detail.rstrip("\n") + "\n"))
         for index, label in enumerate(options):
             if index == selected[0]:
+                parts.append(("[SetCursorPosition]", ""))
                 parts.append(("class:selected", f"❯ {index + 1}. {label}\n"))
             else:
                 parts.append(("", f"  {index + 1}. {label}\n"))

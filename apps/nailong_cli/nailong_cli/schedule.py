@@ -13,6 +13,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .places import user_directory
+
 SCHEDULE_FILE = "schedules.json"
 LOCK_FILE = "schedules.lock"
 LOCK_STALE_SECONDS = 3_600
@@ -37,7 +39,7 @@ class Scheduled:
 
 
 def schedule_path(home: Path) -> Path:
-    return home / ".config" / "nailong" / SCHEDULE_FILE
+    return user_directory(home) / SCHEDULE_FILE
 
 
 def load(home: Path) -> list[Scheduled]:

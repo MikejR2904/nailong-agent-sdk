@@ -6,9 +6,9 @@ import sys
 import time
 from pathlib import Path
 
-from .config import project_config_path, user_config_path
 from .handing_over import history_room
 from .hook_protocol import CLAUDE_NAMES
+from .settings_commands import config_command
 from .setup import SetupCancelled, run_setup
 
 _WINDOWS_GRAB = (
@@ -89,34 +89,6 @@ def _hooks(state, arguments: list[str]) -> bool:
     return True
 
 
-def _config(state, arguments: list[str]) -> bool:
-    config = state.config
-    rows = [
-        ("provider", config.provider),
-        ("model", config.model),
-        ("api key variable", config.api_key_env or "(none)"),
-        ("permission mode", config.permission_mode),
-        ("sandbox", config.sandbox),
-        ("require_sandbox", config.require_sandbox),
-        ("max steps per turn", config.max_steps),
-        ("web / search", f"{config.web} / {config.web_search}"),
-        ("autocompact", config.autocompact),
-        ("notes on old turns", config.turn_notes),
-        ("offline", config.offline),
-        ("hooks", len(config.hooks)),
-        ("mcp servers", ", ".join(config.mcp_servers) or "(none)"),
-    ]
-    for label, value in rows:
-        state.console.line(f"  {label:<20} {value}")
-    state.console.line(f"  user settings        {user_config_path(state.home)}")
-    state.console.line(f"  project settings     {project_config_path(state.project)}")
-    if config.ignored_project_keys:
-        state.console.line(
-            f"  ignored in project   {list(config.ignored_project_keys)} (see /doctor)"
-        )
-    return True
-
-
 def _login(state, arguments: list[str]) -> bool:
     if not state.console.interactive:
         state.console.line("  /login asks questions, so it needs a terminal.")
@@ -152,14 +124,14 @@ def _rename(state, arguments: list[str]) -> bool:
 
 EXTRA_HELP = {
     "hooks": "list the configured hooks and whether the project's are approved",
-    "config": "the effective settings and where they come from",
+    "config": "see and change the settings: /config, or /config list|get|set|unset|edit",
     "login": "choose a model service and save an API key (same as --setup)",
     "image": "attach the image on the clipboard to your next message",
     "rename": "/rename NAME: give this session a name you can resume it by",
 }
 EXTRA_COMMANDS = {
     "hooks": _hooks,
-    "config": _config,
+    "config": config_command,
     "login": _login,
     "image": _image,
     "rename": _rename,

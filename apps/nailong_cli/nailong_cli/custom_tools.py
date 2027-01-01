@@ -14,9 +14,10 @@ from pathlib import Path
 from nailong_agent_sdk.starter import FunctionTool, tool
 
 from .config import PROJECT_DIRECTORY
+from .places import TOOLS_DECIDED_ON as TRUST_FILE
+from .places import user_directory
 from .storage import atomic_write
 
-TRUST_FILE = "trusted-tools.json"
 OFF = "off"
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 TEMPLATE = '''"""A tool for nailong: the agent calls `{name}` and gets what it returns."""
@@ -42,14 +43,12 @@ class CustomTools:
 
 
 def tool_folders(project: Path, home: Path) -> list[tuple[str, Path]]:
-    return [
-        ("user", home / ".config" / "nailong" / "tools"),
-        ("project", project / PROJECT_DIRECTORY / "tools"),
-    ]
+    own, shared = user_directory(home) / "tools", project / PROJECT_DIRECTORY / "tools"
+    return [("user", own)] if own == shared else [("user", own), ("project", shared)]
 
 
 def trust_path(home: Path) -> Path:
-    return home / ".config" / "nailong" / TRUST_FILE
+    return user_directory(home) / TRUST_FILE
 
 
 def file_hash(path: Path) -> str:
@@ -215,9 +214,7 @@ def create_tool_file(project: Path, home: Path, name: str, *, user: bool) -> Pat
         raise ValueError(
             f'Tool name "{name}" must be letters, digits and underscores, starting with a letter.'
         )
-    folder = (
-        home / ".config" / "nailong" / "tools" if user else project / PROJECT_DIRECTORY / "tools"
-    )
+    folder = user_directory(home) / "tools" if user else project / PROJECT_DIRECTORY / "tools"
     path = folder / f"{name}.py"
     if path.exists():
         raise ValueError(f"{path} already exists; edit it or pick another name.")
