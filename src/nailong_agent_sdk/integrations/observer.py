@@ -477,13 +477,21 @@ def llm_result_attributes(response: Any) -> dict[str, Any]:
         "gen_ai.response.model": meta.get("model_name")
         or meta.get("model")
         or output.get("model_name"),
-        "gen_ai.response.id": meta.get("id") or getattr(message, "id", None),
+        "gen_ai.response.id": meta.get("id") or _provider_id(message),
         "gen_ai.response.finish_reasons": [reason] if isinstance(reason, str) else None,
         "gen_ai.usage.input_tokens": usage.get("input_tokens", totals.get("prompt_tokens")),
         "gen_ai.usage.output_tokens": usage.get("output_tokens", totals.get("completion_tokens")),
         "nailong.usage.reasoning_tokens": details.get("reasoning"),
         "nailong.usage.cached_input_tokens": cached,
     }
+
+
+def _provider_id(message: Any) -> str | None:
+    """The id of a message, unless LangChain made it up because the provider gave none."""
+
+    ident = getattr(message, "id", None)
+    made_up = isinstance(ident, str) and ident.startswith(("lc_", "lc-", "run-"))
+    return None if made_up else ident
 
 
 def _first_generation(response: Any) -> tuple[Any, dict[str, Any]]:

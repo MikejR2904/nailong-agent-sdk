@@ -165,6 +165,10 @@ def test_token_counts_and_the_stop_reason_come_from_the_provider_and_are_not_inv
         LLMResult(generations=[[ChatGeneration(message=AIMessage(content="x"))]])
     )
     assert all(value is None for value in bare.values())
+    for ident, told in (("lc_run--0199", None), ("run-7", None), ("chatcmpl-7", "chatcmpl-7")):
+        named = ChatGeneration(message=AIMessage(content="x", id=ident))
+        found = llm_result_attributes(LLMResult(generations=[[named]]))
+        assert found["gen_ai.response.id"] == told
     assert all(value is None for value in llm_result_attributes(SimpleNamespace()).values())
 
 
