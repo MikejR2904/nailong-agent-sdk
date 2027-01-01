@@ -2,6 +2,7 @@ import asyncio
 import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -240,9 +241,22 @@ def test_a_real_sandbox_lets_the_project_be_written_but_not_the_rest(real_sandbo
     project.mkdir()
     ok = run_in(real_sandbox, "echo hi > inside.txt && cat inside.txt", project)
     assert ok.successful and "hi" in ok.output and (project / "inside.txt").exists()
-    outside = tmp_path / "outside.txt"
-    blocked = run_in(real_sandbox, f"echo no > {outside}", project)
-    assert not blocked.successful and not outside.exists()
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as elsewhere:
+        outside = Path(elsewhere) / "outside.txt"
+        blocked = run_in(real_sandbox, f"echo no > {outside}", project)
+        assert not blocked.successful and not outside.exists()
+
+
+@pytest.mark.os_sandbox
+def test_what_bubblewrap_writes_in_tmp_stays_in_its_own_tmp(real_sandbox, tmp_path):
+    if not isinstance(real_sandbox, BubblewrapSandbox):
+        pytest.skip("only bubblewrap gives a command its own /tmp")
+    project = tmp_path / "project"
+    project.mkdir()
+    with tempfile.TemporaryDirectory(dir="/tmp") as shared:
+        outside = Path(shared) / "outside.txt"
+        run_in(real_sandbox, f"mkdir -p {shared}; echo no > {outside}", project)
+        assert not outside.exists()
 
 
 @pytest.mark.os_sandbox
