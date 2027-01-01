@@ -77,3 +77,15 @@ def test_a_warning_comes_once_and_never_when_the_budget_is_gone():
         spending.on_usage("b", ProviderUsage(reported_cost=9), None)
     assert warned == [1]
     assert is_finish_now(finish_now(2)) and not is_finish_now("Go on")
+
+
+def test_the_warning_leaves_room_for_a_call_as_dear_as_the_dearest_of_the_last_ones():
+    warned: list[tuple[int, Decimal]] = []
+    spending = Spending(0.0731)
+    with spending.ends_with(
+        lambda why: None, lambda calls: warned.append((calls, Decimal("0.0731") - spending.total))
+    ):
+        for cost in (0.0014, 0.0016, 0.0028, 0.0033, 0.0056, 0.0083, 0.0060, 0.0135, 0.0087):
+            assert warned == []
+            spending.on_usage("a", ProviderUsage(reported_cost=cost), None)
+    assert warned == [(2, Decimal("0.0219"))]

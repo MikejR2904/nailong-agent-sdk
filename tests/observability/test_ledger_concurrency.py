@@ -25,8 +25,17 @@ DELAY = 0.04
 
 
 class SlowCore(RecorderCore):
+    def __init__(self, *arguments):
+        super().__init__(*arguments)
+        self.at_once, self.most_at_once, self._count = 0, 0, threading.Lock()
+
     def append(self, *arguments, **keywords):
+        with self._count:
+            self.at_once += 1
+            self.most_at_once = max(self.most_at_once, self.at_once)
         time.sleep(DELAY)
+        with self._count:
+            self.at_once -= 1
         return super().append(*arguments, **keywords)
 
 
@@ -84,14 +93,14 @@ def emit(telemetry, run_id):
 def test_audit_runs_do_not_wait_for_each_others_trip_to_a_slow_recorder(slow_recorder):
     core, _, audit = slow_recorder
     runs, per_run = 6, 8
-    elapsed, errors = run_in_threads(
+    _, errors = run_in_threads(
         [
             lambda run=f"run-{n}": [audit.append(run, "e", {"i": i}) for i in range(per_run)]
             for n in range(runs)
         ]
     )
     assert errors == []
-    assert elapsed < 0.6 * runs * per_run * DELAY
+    assert core.most_at_once > runs // 2
     for n in range(runs):
         assert len(core.entries(f"run-{n}", "audit")) == per_run
 
@@ -99,11 +108,11 @@ def test_audit_runs_do_not_wait_for_each_others_trip_to_a_slow_recorder(slow_rec
 def test_telemetry_runs_do_not_wait_for_each_others_trip_to_a_slow_recorder(slow_recorder):
     core, telemetry, _ = slow_recorder
     runs, per_run = 6, 8
-    elapsed, errors = run_in_threads(
+    _, errors = run_in_threads(
         [lambda run=f"run-{n}": [emit(telemetry, run) for _ in range(per_run)] for n in range(runs)]
     )
     assert errors == []
-    assert elapsed < 0.6 * runs * per_run * DELAY
+    assert core.most_at_once > runs // 2
     for n in range(runs):
         assert len(core.entries(f"run-{n}", "telemetry")) == per_run
 

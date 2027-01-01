@@ -1402,7 +1402,8 @@ output_per_million = 15.0
 after the model call that reaches the limit, also in the middle of a turn. What the provider says it
 charged counts before the price table.
 
-When only about two more calls of the usual price fit into the budget, the agent is asked once to start nothing
+When what is left is about one call of the usual price and one as dear as the dearest of the last five, the
+agent is asked once to start nothing
 new and to give its report. One call can cost much more than the ones before it, so the budget can also
 end first. Then you are shown where the work stands, taken from the record and without a model
 call: the files changed, how the commands ended and what still fails, each open inquiry with the causes ruled

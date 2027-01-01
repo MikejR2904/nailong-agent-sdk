@@ -16,7 +16,6 @@ from nailong_agent_sdk.starter import Answer, ModelSetup
 from .config import CliConfig
 
 BUDGET_USED_UP = "BUDGET_USED_UP"
-CALLS_KEPT_FOR_THE_REPORT = 2
 CALLS_AVERAGED = 5
 
 
@@ -79,13 +78,14 @@ class Spending:
             stop(AgentFailure(code=BUDGET_USED_UP, message=self.told()))
 
     def _warnings_due(self) -> list[tuple[Callable[[int], None], int]]:
-        """Those to warn, each once, when only a few calls of the usual price are left."""
+        """Those to warn, each once, when no more is left than for one call of the usual price and
+        one as dear as the dearest of the last ones."""
 
         if self.budget is None or self.used_up or not self._latest:
             return []
         usual = sum(self._latest, Decimal(0)) / len(self._latest)
         left = self.budget - self.total
-        if left > usual * CALLS_KEPT_FOR_THE_REPORT:
+        if left > usual + max(self._latest):
             return []
         due = [(warn, max(1, int(left / usual))) for warn in self._warnings]
         self._warnings.clear()
