@@ -768,6 +768,7 @@ def _context(
     assumptions = Assumptions(
         config.project / ".nailong" / "assumptions",
         user_directory(home) / "assumptions",
+        project=config.project,
         session=lambda: recall.current(),
         status=run_status,
         events=events,

@@ -22,6 +22,30 @@ def journal(tmp_path):
     return made
 
 
+def test_things_begun_in_two_copies_keep_apart_when_they_come_together(tmp_path):
+    def made(name, *ids):
+        found = Journal(tmp_path / name / "journal.jsonl", "lessons")
+        for ident, text in ids:
+            found.append({"event": "added", "id": ident, "text": text})
+        return found
+
+    here = made("here", ("l-0001", "old"), ("l-0002", "mine"))
+    copy = made("copy", ("l-0001", "old"), ("l-0002", "theirs"), ("l-0003", "more"))
+    copy.append({"event": "accepted", "id": "l-0002", "of": ["lesson:l-0002", "see l-0002"]})
+    names = here.new_names(copy)
+    assert names == {"l-0002": "l-0004"}
+    here.take_over(copy, names)
+    found = here.require()
+    assert [(e["id"], e.get("text")) for e in found[:5]] == [
+        ("l-0001", "old"),
+        ("l-0002", "mine"),
+        ("l-0004", "theirs"),
+        ("l-0003", "more"),
+        ("l-0004", None),
+    ]
+    assert found[4]["of"] == ["lesson:l-0004", "see l-0002"]
+
+
 def lines(journal):
     return journal.path.read_text(encoding="utf-8").splitlines(keepends=True)
 

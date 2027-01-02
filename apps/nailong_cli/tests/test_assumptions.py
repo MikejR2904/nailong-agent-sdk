@@ -170,6 +170,17 @@ def test_runs_that_relied_on_a_broken_one_are_in_doubt_but_not_the_one_that_test
     assert work.store.doubtful() == {}
 
 
+def test_the_files_that_rest_on_a_broken_one_are_kept_as_they_were(tmp_path):
+    (tmp_path / "a.v").write_text("x", "utf-8")
+    store = Assumptions(tmp_path / "kept", tmp_path / "all", project=tmp_path)
+    given = {"rework_minutes": 1, "test_minutes": 1, "relied_on_by": ["a.v", "../b", "REQ-1"]}
+    ident = store.state("It is fast", "other", "it is slow", **given)["id"]
+    store.decide(ident, "held")
+    store.decide(ident, "broken")
+    held, broken = store.get(ident)["history"]
+    assert "files" not in held and list(broken["files"]) == ["a.v"]
+
+
 def inquiry(tmp_path, work):
     store = Inquiries(tmp_path / "q", session=lambda: "main", assumptions=work.store)
     causes = [Cause(cause="Late memory", wrong_if="a"), Cause(cause="Long nets", wrong_if="b")]

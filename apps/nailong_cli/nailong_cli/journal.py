@@ -14,6 +14,8 @@ same user of the computer.
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -26,6 +28,7 @@ from .storage import append_durably, atomic_write, exclusive
 
 SEAL = "seal"
 _DOMAIN = b"nailong-journal-v1\n"
+_NUMBERED = re.compile(r"([a-z]-)(\d{4,})")
 
 
 class JournalChanged(ValueError):
@@ -70,14 +73,29 @@ class Journal:
         append_durably(self.path, json.dumps(sealed, separators=(",", ":")))
         self._keep_head(len(lines) + 1, sealed[SEAL])
 
-    def take_over(self, other: Journal) -> int:
-        """Add what another file of the same kind has and this one has not, sealed anew."""
+    def new_names(self, other: Journal) -> dict[str, str]:
+        """Names for what another file began under a name that means something else here. Both
+        count on from the same number when they began as copies of each other."""
+
+        here, there = _begun(self.require()), _begun(other.require())
+        taken, names = {*here, *there}, {}
+        for name, event in there.items():
+            if name in here and here[name] != event and (numbered := _NUMBERED.fullmatch(name)):
+                kind = numbered[1]
+                used = [int(m[2]) for m in map(_NUMBERED.fullmatch, taken) if m and m[1] == kind]
+                names[name] = f"{kind}{max(used) + 1:04d}"
+                taken.add(names[name])
+        return names
+
+    def take_over(self, other: Journal, names: Mapping[str, str] | None = None) -> int:
+        """Add what another file of the same kind has and this one has not, sealed anew. ``names``
+        are the new names of things, here and in the other files that came with it."""
 
         with exclusive(self.path.parent / ".lock", wait=10.0, stale=60.0, what=self.what):
             known = {canonical_json(event) for event in self.require()}
             new = [event for event in other.require() if canonical_json(event) not in known]
             for event in new:
-                self.append(event)
+                self.append(_renamed(event, names or {}))
         return len(new)
 
     def trust(self) -> str | None:
@@ -211,6 +229,29 @@ def _event(row: str) -> dict[str, Any] | None:
     except json.JSONDecodeError:
         return None
     return event if isinstance(event, dict) else None
+
+
+def _begun(events: list[dict[str, Any]]) -> dict[str, str]:
+    """The first event of each thing."""
+
+    found: dict[str, str] = {}
+    for event in events:
+        if isinstance(name := event.get("id"), str):
+            found.setdefault(name, canonical_json(event))
+    return found
+
+
+def _renamed(value: Any, names: Mapping[str, str]) -> Any:
+    """The same with new names, where a text is a name, or a name behind what it is the name of."""
+
+    if isinstance(value, dict):
+        return {key: _renamed(item, names) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_renamed(item, names) for item in value]
+    if not isinstance(value, str):
+        return value
+    kind, colon, name = value.rpartition(":")
+    return f"{kind}{colon}{names[name]}" if name in names else value
 
 
 def _bare(line: dict[str, Any]) -> dict[str, Any]:

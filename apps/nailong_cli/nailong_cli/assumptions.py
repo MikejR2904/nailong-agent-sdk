@@ -15,7 +15,7 @@ the more of them there are.
 
 from __future__ import annotations
 
-import hashlib
+import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from datetime import datetime
@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from nailong_agent_sdk.developer_tools.assumption_match import containment, tokens
+from nailong_agent_sdk.foundations.hashing import sha256_hex
 from nailong_agent_sdk.starter import FunctionTool, tool
 
 from .discoveries import LOCK_STALE_SECONDS, LOCK_WAIT_SECONDS
@@ -110,6 +111,7 @@ class Assumptions:
         directory: Path,
         everywhere: Path,
         *,
+        project: Path | None = None,
         session: Callable[[], str | None] = lambda: None,
         status: RunStatus | None = None,
         events: EventLog | None = None,
@@ -119,7 +121,7 @@ class Assumptions:
         self._everywhere = everywhere
         self.journal = Journal(directory / "journal.jsonl", "assumptions")
         self.kinds_journal = Journal(everywhere / "journal.jsonl", "kinds of assumptions")
-        self._project = hashlib.sha256(str(directory.resolve()).encode("utf-8")).hexdigest()[:16]
+        self._root = project
         self._session = session
         self._status = status
         self._events = events
@@ -272,10 +274,11 @@ class Assumptions:
             for state in self.listing()
             if state["status"] in {"held", "broken"}
         ]
+        mine = self._projects()
         latest = {
             (line["project"], line["id"]): line
             for line in self.kinds_journal.read()
-            if line["project"] != self._project
+            if line["project"] not in mine
         }
         elsewhere = [
             (line["project"], line["kind"], line["status"] == "broken")
@@ -428,15 +431,38 @@ class Assumptions:
                 return state
         return None
 
+    def _as_they_are(self, items: list[str]) -> dict[str, str]:
+        """The digest of each item that is a file of the project, so that it can be told later
+        whether the file was changed since."""
+
+        if self._root is None:
+            return {}
+        root, found = self._root.resolve(), {}
+        for item in items:
+            path = (root / item).resolve()
+            if path.is_relative_to(root) and path.is_file():
+                found[path.relative_to(root).as_posix()] = sha256_hex(path.read_bytes())
+        return found
+
+    def _projects(self) -> list[str]:
+        """The codes this project has gone by. A copy of it keeps the code."""
+
+        return [event["id"] for event in self.journal.read() if event["event"] == "project"]
+
     def _settle(self, ident: str, status: str, why: str, by: str, **fields: Any) -> None:
         with self._locked():
             state = self.get(ident)
+            if not (known := self._projects()):
+                known = [uuid.uuid4().hex[:16]]
+                self.journal.append({"event": "project", "id": known[0]})
+            if status == "broken" and (files := self._as_they_are(state["relied_on_by"])):
+                fields["files"] = files
             self._write("settled", ident, status=status, why=why, by=by, **fields)
         self._emit("assumption.settled", ident)
         line = {
             "event": "settled",
             "at": _now(),
-            "project": self._project,
+            "project": known[0],
             "id": ident,
             "kind": state["kind"],
             "status": status,

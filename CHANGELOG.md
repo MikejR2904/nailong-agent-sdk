@@ -13,6 +13,8 @@ terminal built on it. The lists below are in order of work, newest first.
 - The agent writes down what it takes for granted, tests first what puts most work at risk, and is asked about it
   when no cause fits and before it concludes. What was built on a wrong one is marked. `/assumptions` shows
   them, looks for unstated ones and counts which kinds turn out wrong over all your projects.
+- Lessons, inquiries and assumptions begun under the same number in two copies of a project get new numbers when
+  the copies are brought together. Before, two of them were taken for one.
 - The agent learns how to investigate: finished inquiries show which check tells most for its time, how likely
   each cause is and how far its own certainty can be relied on, and a conclusion has to be held against
   another explanation. `/inquiries record` shows it.
