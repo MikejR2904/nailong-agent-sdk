@@ -241,17 +241,25 @@ def test_the_context_budget_guard_carries_both_numbers():
 def test_the_project_state_guard_carries_both_numbers():
     store = InMemoryProjectStateStore()
     store.ensure("t1", StageStateSchema(schema_id="unclassified-v1", stage="unclassified"))
-    for index in range(6):
-        store.apply(
-            "t1",
-            StateTransition(
-                kind=StateTransitionKind.QUESTION_OPENED,
-                actor=StateAuthority.HUMAN,
-                action_id=f"open-{index}",
-                payload={"question_id": f"q{index}", "content": "why " * 120, "owner": "human"},
-                evidence=[StateEvidence(evidence_id=f"open-{index}", kind="human-note")],
-            ),
-        )
+    store.apply(
+        "t1",
+        StateTransition(
+            kind=StateTransitionKind.STAGE_CHANGED,
+            actor=StateAuthority.HUMAN,
+            action_id="stage",
+            payload={
+                "stage_schema": {"schema_id": "s-v1", "stage": "s"},
+                "stage_fields": [
+                    {
+                        "field_id": "limits",
+                        "value": "long " * 600,
+                        "evidence": [{"evidence_id": "e", "kind": "human-note"}],
+                    }
+                ],
+            },
+            evidence=[StateEvidence(evidence_id="stage", kind="human-note")],
+        ),
+    )
     subject, _ = agent(
         [final()],
         project_state_store=store,

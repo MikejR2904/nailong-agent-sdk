@@ -12,7 +12,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any, Protocol
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from ..foundations.contracts import StrictModel
 from ..foundations.hashing import model_canonical_json, sha256_hex
@@ -219,6 +225,19 @@ class ProjectStateView(StrictModel):
     omitted_artifact_count: int = Field(ge=0)
     omitted_work_item_count: int = Field(ge=0)
     over_budget: bool = False
+    shortened_ids: list[str] = Field(default_factory=list)
+    omitted_ids: list[str] = Field(default_factory=list)
+    omitted_core_count: int = Field(default=0, ge=0)
+
+    @model_serializer(mode="wrap")
+    def without_empty_notes(self, serialize: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Name what was shortened or left out only when something was."""
+
+        found: dict[str, Any] = serialize(self)
+        for name in ("shortened_ids", "omitted_ids", "omitted_core_count"):
+            if not found.get(name):
+                found.pop(name, None)
+        return found
 
 
 class StateTransitionKind(StrEnum):

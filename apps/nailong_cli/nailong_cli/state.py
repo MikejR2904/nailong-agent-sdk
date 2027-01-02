@@ -39,6 +39,8 @@ class ReplState:
     plugin_names: list[str] = field(default_factory=list)
     reader: Any = None
     last_answer: Answer | None = None
+    asked: str = ""
+    shown_of_state: tuple[str, ...] = ()
     turns_run: int = 0
     mode_dirty: bool = False
     first_images: list[Path] = field(default_factory=list)

@@ -26,6 +26,7 @@ from .session_tools import export_markdown, search_sessions
 from .shell import run_shell
 from .skills import create_skill, install_skill, load_skills
 from .state import ReplState
+from .state_commands import STATE_COMMANDS, STATE_HELP
 from .token_commands import TOKEN_COMMANDS, TOKEN_HELP
 from .trust_commands import trust_project_command
 from .turns import ask_read_only, switch_agent
@@ -473,6 +474,7 @@ WORKFLOW_HELP = {
     **TOKEN_HELP,
     **LESSON_HELP,
     **ASSUMPTION_HELP,
+    **STATE_HELP,
     **CAUSE_HELP,
     **MODEL_HELP,
     **LIVE_HELP,
@@ -508,6 +510,7 @@ WORKFLOW_COMMANDS = {
     **TOKEN_COMMANDS,
     **LESSON_COMMANDS,
     **ASSUMPTION_COMMANDS,
+    **STATE_COMMANDS,
     **CAUSE_COMMANDS,
     **MODEL_COMMANDS,
     **LIVE_COMMANDS,

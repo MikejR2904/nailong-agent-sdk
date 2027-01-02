@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from nailong_agent_sdk.starter import FunctionTool, tool
@@ -13,8 +14,9 @@ _MARKS = {"pending": "[ ]", "in_progress": "[~]", "completed": "[x]"}
 
 
 class TodoList:
-    def __init__(self) -> None:
+    def __init__(self, changed: Callable[[list[dict[str, str]]], None] | None = None) -> None:
         self.items: list[dict[str, str]] = []
+        self._changed = changed
 
     def replace(self, todos: list[dict[str, Any]]) -> None:
         cleaned: list[dict[str, str]] = []
@@ -31,6 +33,8 @@ class TodoList:
         if sum(1 for item in cleaned if item["status"] == "in_progress") > 1:
             raise ValueError("Only one todo may be in_progress at a time.")
         self.items = cleaned
+        if self._changed is not None:
+            self._changed(cleaned)
 
     def render(self, console: Console) -> None:
         for item in self.items:

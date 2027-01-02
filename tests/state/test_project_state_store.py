@@ -5,7 +5,10 @@ import textwrap
 import pytest
 
 from nailong_agent_sdk.state.project_state_engine import ProjectStateProjector
-from nailong_agent_sdk.state.project_state_models import ProjectStateProjectionPolicy
+from nailong_agent_sdk.state.project_state_models import (
+    ProjectStateProjectionPolicy,
+    StateAuthority,
+)
 from nailong_agent_sdk.state.project_state_store import (
     FileProjectStateStore,
     InMemoryProjectStateStore,
@@ -152,3 +155,62 @@ def test_projection_budget_behaviour():
     assert view.artifacts[-1].relative_path == "dir/file-59.txt"
     tiny = ProjectStateProjector(ProjectStateProjectionPolicy(token_budget=128)).project(state)
     assert tiny.estimated_tokens <= 128 or tiny.over_budget
+
+
+def decided(store, numbers, words="use option"):
+    for i in numbers:
+        store.apply(
+            "p",
+            transition(
+                T.HUMAN_DECISION,
+                {
+                    "decision_id": f"d{i}",
+                    "content": f"{words} {i} " + "x y " * 50,
+                    "status": "locked",
+                },
+                action=f"d{i}",
+                actor=StateAuthority.HUMAN,
+            ),
+        )
+
+
+def test_many_decisions_never_go_over_budget_and_the_ones_on_the_task_stay_whole():
+    store = InMemoryProjectStateStore()
+    store.ensure("p", SCHEMA)
+    decided(store, [200], "the crossbar arbiter is round robin")
+    decided(store, range(120))
+    for i in range(3):
+        store.apply(
+            "p",
+            transition(
+                T.QUESTION_OPENED,
+                {"question_id": f"q{i}", "content": "why?", "owner": "human"},
+                action=f"q{i}",
+            ),
+        )
+    state = store.load("p")
+    for budget in (600, 2_000):
+        policy = ProjectStateProjectionPolicy(token_budget=budget)
+        view = ProjectStateProjector(policy).project(state, "change the crossbar arbiter")
+        assert not view.over_budget and view.estimated_tokens <= budget
+        assert len(view.open_questions) == 3
+        assert view.omitted_core_count == 124 - len(view.decisions) - len(view.open_questions)
+        assert view.omitted_ids
+        whole = [item for item in view.decisions if item.decision_id not in view.shortened_ids]
+        assert "d200" in [item.decision_id for item in whole]
+
+
+def test_only_a_few_finished_runs_are_shown_and_open_work_always_first():
+    store = InMemoryProjectStateStore()
+    store.ensure("p", SCHEMA)
+    for i in range(12):
+        status = "in-progress" if i == 0 else "completed"
+        store.apply(
+            "p",
+            transition(
+                T.AGENT_RESULT, {"task_id": f"run-{i}", "status": status}, action=f"run-{i}"
+            ),
+        )
+    view = ProjectStateProjector().project(store.load("p"))
+    assert [item.work_item_id for item in view.work_items][-3:] == ["run-9", "run-10", "run-11"]
+    assert view.omitted_work_item_count == 12 - len(view.work_items) > 0

@@ -66,6 +66,9 @@ SETTINGS: dict[str, Setting] = {
     "context_tokens": _s("how much the model is sent each step", int, now=True, common=True),
     "autocompact": _s("summarise old turns by itself", bool, now=True, common=True),
     "turn_notes": _s("send older turns as short notes", bool, now=True, common=True),
+    "project_state_tokens": _s(
+        "room for the state of the project in each message, 0 for none", int
+    ),
     "show_reasoning": _s("show the model's reasoning as it streams", bool, common=True),
     "notify": _s("ring the terminal bell when a turn ends", bool, now=True, common=True),
     "startup_art": _s("Nailong on the start screen", bool, common=True),

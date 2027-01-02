@@ -2,7 +2,7 @@
 
 This is a complete, per-file description of `src/nailong_agent_sdk`: what every module is
 for, what each class and function does, and where it sits in the end-to-end workflow. It
-covers **349 files, 1136 classes and 4,556 functions** (methods and nested closures included).
+covers **350 files, 1136 classes and 4,563 functions** (methods and nested closures included).
 The structure and signatures were extracted from the source with Python's `ast` module and
 every item carries a hand-written description; `tests/test_reference_docs.py` fails if any
 class or function lacks an entry or an entry names one that no longer exists.
@@ -81,8 +81,8 @@ import of a fresh interpreter, which the test suite checks for all of them.
    token, and the verified summaries join the projection. Emit the `context-projected`
    event (and `semantic-compaction` when a pass ran) and the context metrics.
 5. **Three guards** end the run BLOCKED before any model call: `CONTEXT_DEADLOCK` (nothing can
-   be compacted), `PROJECT_STATE_BUDGET_EXCEEDED` (the mandatory state exceeds its 2,000-token
-   view) and `CONTEXT_BUDGET_EXCEEDED` (prompt plus state exceed the context budget); each is
+   be compacted), `PROJECT_STATE_BUDGET_EXCEEDED` (the stage fields alone exceed the 2,000-token
+   view; decisions, questions and blockers are shortened or named instead) and `CONTEXT_BUDGET_EXCEEDED` (prompt plus state exceed the context budget); each is
    a typed failure carrying its numbers, as is every other FAILED or BLOCKED exit.
 6. **Call the model** under the per-turn watchdog (streaming if a listener is set and the
    adapter supports it). A transient provider error (429, 5xx, connection) is retried: it
@@ -731,6 +731,7 @@ the run options. Everything else is a parameter too:
 | [`foundations/suffix_search.py`](foundations.md#foundationssuffix_searchpy---where-a-defect-began-in-an-ordered-history-in-olog-d-probes) | 105 | where a defect began in an ordered history, in O(log d) probes |
 | [`foundations/text.py`](foundations.md#foundationstextpy---newline-only-line-splitting-and-utf-8-well-formedness-for-durable-text) | 62 | newline-only line splitting and UTF-8 well-formedness for durable text |
 | [`foundations/version.py`](foundations.md#foundationsversionpy---the-installed-package-name-and-version-and-the-identity-strings-derived-from-them) | 23 | the installed package name and version, and the identity strings derived from them |
+| [`foundations/word_rank.py`](foundations.md#foundationsword_rankpy---ranking-texts-by-the-words-of-a-question) | 67 | ranking texts by the words of a question |
 | [`integrations/__init__.py`](integrations.md#integrations__init__py---public-surface-of-the-integrations-package) | 109 | public surface of the integrations package |
 | [`integrations/_utils.py`](integrations.md#integrations_utilspy---private-sanitiser-digest-and-optional-import-helpers) | 152 | private sanitiser, digest and optional-import helpers |
 | [`integrations/contracts.py`](integrations.md#integrationscontractspy---framework-neutral-interop-contracts) | 98 | framework-neutral interop contracts |
@@ -955,7 +956,7 @@ the run options. Everything else is a parameter too:
 | [`tools/worktree_models.py`](tools.md#toolsworktree_modelspy---record-for-an-agents-git-worktree) | 20 | record for an agent's git worktree |
 | [`tools/worktrees.py`](tools.md#toolsworktreespy---git-worktree-isolation-for-concurrent-agents) | 187 | git worktree isolation for concurrent agents |
 
-*Coverage: 349 files, 1136 classes and 4556 functions (including methods and nested closures), each with a written description.*
+*Coverage: 350 files, 1136 classes and 4563 functions (including methods and nested closures), each with a written description.*
 
 ## Files outside the package
 

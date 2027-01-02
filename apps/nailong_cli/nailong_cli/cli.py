@@ -79,6 +79,7 @@ from .pins import Pins
 from .places import user_directory
 from .plugins import load_plugins, plugin_directories
 from .post_edit import PostEdit, checkers_from_table
+from .project_state import ProjectState, open_elsewhere
 from .recall import Recall
 from .render import Renderer
 from .repeat_guard import RepeatGuard
@@ -784,6 +785,18 @@ def _context(
         events=events,
         say=lambda text: console.line(console.style(f"  {text}", "yellow")),
     )
+    notes = NotesStore(config.workspace / "notes")
+    project_state = ProjectState(
+        config.project / ".nailong" / "project",
+        config.project,
+        session=lambda: recall.current(),
+        status=run_status,
+        doubtful=lambda: {**assumptions.doubtful(), **lessons.doubtful()},
+        elsewhere=lambda: open_elsewhere(inquiries, assumptions, discoveries, notes),
+        events=events,
+        say=lambda text: console.line(console.style(f"  {text}", "yellow")),
+        room=config.project_state_tokens,
+    )
     parts = Parts(
         config=config,
         policy=authorization_policy(config),
@@ -796,7 +809,8 @@ def _context(
         checkpoints=CheckpointStore(
             config.project, config.project / PROJECT_DIRECTORY / "checkpoints", extra_dirs
         ),
-        todos=TodoList(),
+        todos=TodoList(lambda items: project_state.quietly(lambda: project_state.tasks(items))),
+        project_state=project_state,
         memory=load_memory(config.project, home, config.instruction_files),
         skills=[
             skill
@@ -828,7 +842,7 @@ def _context(
         pins=Pins(config.project, home),
         plans=PlanJournal(config.project / ".nailong" / "tasks"),
         shells=make_shell_sessions(sandbox_kwargs, config.project, config.ssh_hosts),
-        notes=NotesStore(config.workspace / "notes"),
+        notes=notes,
         debug=DebugLog(args.debug_file) if args.debug_file else None,
         extra_dirs=extra_dirs,
         json_schema=schema,

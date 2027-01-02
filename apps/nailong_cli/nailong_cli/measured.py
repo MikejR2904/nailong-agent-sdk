@@ -27,6 +27,7 @@ NOT_A_RESULT = (
     "lesson_",
     "memory_",
     "notes_",
+    "project_",
     "recall_",
 )
 NOT_RESULTS = frozenset({"todo_write", "use_skill", "wiki_read", "wiki_search", "wiki_write"})

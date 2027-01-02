@@ -26,6 +26,7 @@ Layer 0 of the package: nothing here imports from another SDK folder. It holds t
 | [`foundations/suffix_search.py`](#foundationssuffix_searchpy---where-a-defect-began-in-an-ordered-history-in-olog-d-probes) | 105 | where a defect began in an ordered history, in O(log d) probes |
 | [`foundations/text.py`](#foundationstextpy---newline-only-line-splitting-and-utf-8-well-formedness-for-durable-text) | 50 | newline-only line splitting and UTF-8 well-formedness for durable text |
 | [`foundations/version.py`](#foundationsversionpy---the-installed-package-name-and-version-and-the-identity-strings-derived-from-them) | 23 | the installed package name and version, and the identity strings derived from them |
+| [`foundations/word_rank.py`](#foundationsword_rankpy---ranking-texts-by-the-words-of-a-question) | 67 | ranking texts by the words of a question |
 
 ---
 
@@ -583,3 +584,16 @@ Layer 0 of the package: nothing here imports from another SDK folder. It holds t
 
 *Module-level names:* `PACKAGE_NAME`
 
+---
+
+### `foundations/word_rank.py` - ranking texts by the words of a question
+
+*67 lines · depends on: nothing in the package · used by: `state/project_state_engine.py` · not re-exported at the package root*
+
+**Role in the workflow.** BM25 over plain words: rare words count more, and a long text gains nothing from being long. The project-state view uses it to choose what fits the task; the CLI uses it for the wiki, lessons and earlier conversations. It matches words and not meaning.
+
+**Contents**
+
+- `words(text: str) -> list[str]` - The words in lower case without a plural s; `run_id` also counts as its parts, and one-character words are left out.
+- `rank(query: str, texts: Mapping[str, str]) -> list[tuple[str, float]]` - The keys of the texts that share a word with the query, best first, with their score.
+- `best_passage(query: str, text: str, size: int) -> str` - The part of a text that answers the query best, as it is written.

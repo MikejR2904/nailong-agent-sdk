@@ -15,6 +15,7 @@ from typing import Any
 from ..foundations.contracts import ToolCall, ToolExecutionResult, ToolResultHandle
 from ..foundations.errors import AgentSdkError, mask_known_keys
 from ..foundations.hashing import canonical_hash, estimate_tokens, model_canonical_json
+from ..foundations.word_rank import rank
 from .project_state_models import (
     MAX_ARTIFACTS,
     MAX_BLOCKERS,
@@ -92,7 +93,13 @@ class ProjectStateProjector:
     def policy(self) -> ProjectStateProjectionPolicy:
         return self._policy
 
-    def project(self, state: ProjectState) -> ProjectStateView:
+    def project(self, state: ProjectState, about: str = "") -> ProjectStateView:
+        """The state within the token budget. When blockers, decisions and questions do not all fit,
+        those that share words with ``about`` come first, then the newest; the others are shortened
+        or left out, and the view names both. Only fixed fields larger than the budget are over it.
+        """
+
+        budget = self._policy.token_budget
         core = {
             "project_id": state.project_id,
             "revision": state.revision,
@@ -106,33 +113,143 @@ class ProjectStateProjector:
             "state_hash": state.state_hash,
         }
         used = estimate_tokens(core, model_canonical_json)
+        chosen: dict[str, Any] = {}
+        if used > budget:
+            used, chosen = _fitted(core, budget, about)
         artifacts: list[ProjectArtifactState] = []
         work_items: list[ProjectWorkItem] = []
-        if used <= self._policy.token_budget:
+        if used <= budget:
             for artifact in reversed(state.artifacts):
                 cost = estimate_tokens(artifact, model_canonical_json)
-                if used + cost > self._policy.token_budget:
+                if used + cost > budget:
                     continue
                 artifacts.append(artifact)
                 used += cost
-            for work_item in reversed(state.work_items):
+            for work_item in _worth_showing(state.work_items):
                 cost = estimate_tokens(work_item, model_canonical_json)
-                if used + cost > self._policy.token_budget:
+                if used + cost > budget:
                     continue
                 work_items.append(work_item)
                 used += cost
         artifacts.reverse()
-        work_items.reverse()
+        shown = {item.work_item_id for item in work_items}
         return ProjectStateView(
-            **core,
+            **{**core, **chosen},
             artifacts=artifacts,
-            work_items=work_items,
+            work_items=[item for item in state.work_items if item.work_item_id in shown],
             estimated_tokens=used,
-            token_budget=self._policy.token_budget,
+            token_budget=budget,
             omitted_artifact_count=len(state.artifacts) - len(artifacts),
             omitted_work_item_count=len(state.work_items) - len(work_items),
-            over_budget=used > self._policy.token_budget,
+            over_budget=used > budget,
         )
+
+
+SHORT_CHARS = 120
+CLOSED_WORK_SHOWN = 3
+FITS_SHOWN = 3
+NAMES_SHOWN = 20
+_NAMES_ROOM = 2 * NAMES_SHOWN * 10
+
+
+def _worth_showing(items: list[ProjectWorkItem]) -> list[ProjectWorkItem]:
+    """Work that is not closed, then the last few closed ones; the newest first in both."""
+
+    newest = list(reversed(items))
+    closed = [item for item in newest if _is_closed_work(item)][:CLOSED_WORK_SHOWN]
+    return [*(item for item in newest if not _is_closed_work(item)), *closed]
+
+
+def _fitted(core: dict[str, Any], budget: int, about: str) -> tuple[int, dict[str, Any]]:
+    """What is shown of a core that is too large, and the tokens it takes."""
+
+    last = core["last_action"]
+    fixed = {
+        **core,
+        "decisions": [],
+        "open_questions": [],
+        "blocked": [],
+        "last_action": last.model_copy(update={"summary": {}}) if last is not None else None,
+    }
+    used = estimate_tokens(fixed, model_canonical_json)
+    fields = {
+        "blocked": ("blocker_id", "reason"),
+        "decisions": ("decision_id", "content"),
+        "open_questions": ("question_id", "content"),
+    }
+    texts = {
+        (field, getattr(item, key)): (item, getattr(item, text), text)
+        for field, (key, text) in fields.items()
+        for item in core[field]
+        if not (isinstance(item, ProjectDecision) and _is_superseded(item))
+    }
+    scores = dict(rank(about, {f"{field}:{name}": row[1] for (field, name), row in texts.items()}))
+    newest = {place: number for number, place in enumerate(reversed(texts))}
+    order = sorted(
+        texts, key=lambda place: (-scores.get(f"{place[0]}:{place[1]}", 0.0), newest[place])
+    )
+    room = min(_NAMES_ROOM, max(0, budget - used) // 3)
+    shown: dict[tuple[str, str], Any] = {}
+    whole: set[tuple[str, str]] = set()
+    for place in [place for place in order if scores.get(f"{place[0]}:{place[1]}")][:FITS_SHOWN]:
+        cost = estimate_tokens(texts[place][0], model_canonical_json)
+        if used + cost <= (budget - room + used) // 2:
+            shown[place] = texts[place][0]
+            whole.add(place)
+            used += cost
+    for place in _in_turns(order):
+        if place in shown:
+            continue
+        item, text, name = texts[place]
+        short = item.model_copy(
+            update={name: _bounded_text(text, SHORT_CHARS), "evidence": item.evidence[:1]}
+        )
+        cost = estimate_tokens(short, model_canonical_json)
+        if used + cost <= budget - room:
+            shown[place] = short
+            used += cost
+    for place in order:
+        if place not in shown or place in whole:
+            continue
+        item = texts[place][0]
+        more = estimate_tokens(item, model_canonical_json) - estimate_tokens(
+            shown[place], model_canonical_json
+        )
+        if used + more <= budget - room:
+            shown[place] = item
+            whole.add(place)
+            used += more
+    left_out = [place[1] for place in order if place not in shown]
+    shortened = [place[1] for place in order if place in shown and place not in whole]
+    names = {"shortened_ids": shortened[:NAMES_SHOWN], "omitted_ids": left_out[:NAMES_SHOWN]}
+    while estimate_tokens(names, model_canonical_json) > room and any(names.values()):
+        longest = max(names, key=lambda key: len(names[key]))
+        names[longest] = names[longest][:-1]
+    used += estimate_tokens(names, model_canonical_json) if any(names.values()) else 0
+    return used, {
+        "last_action": fixed["last_action"],
+        **{
+            field: [
+                shown[(field, getattr(item, key))]
+                for item in core[field]
+                if (field, getattr(item, key)) in shown
+            ]
+            for field, (key, _) in fields.items()
+        },
+        **names,
+        "omitted_core_count": len(texts) - len(shown),
+    }
+
+
+def _in_turns(order: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The best of each field, then the second best of each, so that no field crowds out another."""
+
+    count: dict[str, int] = {}
+    rounds = {}
+    for number, place in enumerate(order):
+        count[place[0]] = count.get(place[0], 0) + 1
+        rounds[place] = (count[place[0]], number)
+    return sorted(order, key=lambda place: rounds[place])
 
 
 class ProjectStateReducer:

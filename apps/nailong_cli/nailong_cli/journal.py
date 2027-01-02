@@ -41,6 +41,7 @@ class Journal:
     def __init__(self, path: Path, what: str) -> None:
         self.path = path
         self.what = what
+        self._sealed: tuple[str, int] = ("", 0)
 
     def read(self) -> list[dict[str, Any]]:
         """The events, or none of them while ``problem`` has something to say."""
@@ -59,7 +60,7 @@ class Journal:
     def readable(self) -> list[dict[str, Any]]:
         """Every event that can be read, whether or not this program wrote it."""
 
-        return [_bare(line) for line in self._lines()[0]]
+        return [_bare(line) for line in _rows(self._text())[0]]
 
     def problem(self) -> str | None:
         return self._look()[1]
@@ -104,7 +105,7 @@ class Journal:
 
         if self.problem() is None:
             return None
-        events = [_bare(line) for line in self._lines(rescue=True)[0]]
+        events = [_bare(line) for line in _rows(self._text(), rescue=True)[0]]
         kept = None
         if self.path.is_file():
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
@@ -129,8 +130,9 @@ class Journal:
 
     def _look(self) -> tuple[list[dict[str, Any]], str | None]:
         head = self._last_known()
-        lines, unreadable = self._lines()
-        problem = self._why_not(lines, unreadable, head)
+        text = self._text()
+        lines, unreadable = _rows(text)
+        problem = self._why_not(text, lines, unreadable, head)
         if problem is not None:
             problem = (
                 f"The {self.what} in {self.path} are not used: {problem}. Look at the file; if it "
@@ -139,7 +141,11 @@ class Journal:
         return lines, problem
 
     def _why_not(
-        self, lines: list[dict[str, Any]], unreadable: int, head: dict[str, Any] | None
+        self,
+        text: str,
+        lines: list[dict[str, Any]],
+        unreadable: int,
+        head: dict[str, Any] | None,
     ) -> str | None:
         if unreadable:
             return f"line {unreadable} is not JSON"
@@ -151,14 +157,20 @@ class Journal:
             )
         if without:
             return f"line {without[0]} has no seal, so this program did not write it"
-        before = ""
-        for number, line in enumerate(lines, 1):
-            if line[SEAL] != self._seal(_bare(line), before):
+        known = 0
+        if self._sealed[1] and text.startswith(self._sealed[0]):
+            known = min(self._sealed[1], len(lines))
+        before = lines[known - 1][SEAL] if known else ""
+        signer = local_signer() if lines[known:] else None
+        for number, line in enumerate(lines[known:], known + 1):
+            if line[SEAL] != self._seal(_bare(line), before, signer):
                 return (
                     f"the seal of line {number} is wrong: it or a line before it was changed, "
                     "moved or removed, or the file is from another computer"
                 )
             before = line[SEAL]
+        if text.endswith("\n"):
+            self._sealed = (text, len(lines))
         if head is None or not head["count"]:
             return None
         count = head["count"]
@@ -166,31 +178,14 @@ class Journal:
             return f"there were {count} lines and {len(lines)} are left, or others took their place"
         return None
 
-    def _lines(self, rescue: bool = False) -> tuple[list[dict[str, Any]], int]:
-        """The events and the number of the first line that is none. A last line that a crash cut
-        off is left out. ``rescue`` finds the event behind a cut one on the same line."""
-
+    def _text(self) -> str:
         if not self.path.is_file():
-            return [], 0
-        found: list[dict[str, Any]] = []
-        unreadable = 0
-        text = self.path.read_text(encoding="utf-8", errors="replace")
-        rows = text.split("\n")
-        for number, row in enumerate(rows, 1):
-            if not row.strip():
-                continue
-            event = _event(row)
-            if event is None and rescue:
-                event = _event(row[max(row.rfind('{"event"'), row.rfind('{"at"')) :])
-            if event is not None:
-                found.append(event)
-            elif number < len(rows):
-                unreadable = unreadable or number
-        return found, unreadable
+            return ""
+        return self.path.read_text(encoding="utf-8", errors="replace")
 
-    def _seal(self, event: dict[str, Any], before: str) -> str:
+    def _seal(self, event: dict[str, Any], before: str, signer: Any = None) -> str:
         body = canonical_json([self.what, before, json.loads(json.dumps(event))])
-        return local_signer().sign(_DOMAIN + body.encode("utf-8"))
+        return (signer or local_signer()).sign(_DOMAIN + body.encode("utf-8"))
 
     def _head(self) -> Path:
         return anchor_home() / "journals" / f"{run_origin(self.path)}.json"
@@ -215,12 +210,33 @@ def project_journals(state_root: Path) -> list[Journal]:
             ("errors", "past errors"),
             ("inquiries", "inquiries"),
             ("assumptions", "assumptions"),
+            ("project", "project state"),
         )
     ]
     found.append(Journal(state_root / "status" / "withdrawn.jsonl", "withdrawn results"))
     plans = state_root / "tasks"
     names = sorted(plans.glob("plan-*.jsonl")) if plans.is_dir() else []
     return [*found, *(Journal(path, "steps of a plan") for path in names)]
+
+
+def _rows(text: str, rescue: bool = False) -> tuple[list[dict[str, Any]], int]:
+    """The events and the number of the first line that is none. A last line that a crash cut
+    off is left out. ``rescue`` finds the event behind a cut one on the same line."""
+
+    found: list[dict[str, Any]] = []
+    unreadable = 0
+    rows = text.split("\n")
+    for number, row in enumerate(rows, 1):
+        if not row.strip():
+            continue
+        event = _event(row)
+        if event is None and rescue:
+            event = _event(row[max(row.rfind('{"event"'), row.rfind('{"at"')) :])
+        if event is not None:
+            found.append(event)
+        elif number < len(rows):
+            unreadable = unreadable or number
+    return found, unreadable
 
 
 def _event(row: str) -> dict[str, Any] | None:

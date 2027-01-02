@@ -72,6 +72,7 @@ DEFAULTS: dict[str, Any] = {
     "startup_art": True,
     "autocompact": True,
     "turn_notes": True,
+    "project_state_tokens": 1_500,
     "show_reasoning": True,
     "allow_insecure_http": False,
     "require_sandbox": False,
@@ -192,6 +193,7 @@ class CliConfig:
     startup_art: bool
     autocompact: bool
     turn_notes: bool
+    project_state_tokens: int
     show_reasoning: bool
     allow_insecure_http: bool
     require_sandbox: bool
@@ -435,6 +437,7 @@ def load_config(
         startup_art=bool(merged["startup_art"]),
         autocompact=bool(merged["autocompact"]),
         turn_notes=bool(merged["turn_notes"]),
+        project_state_tokens=merged["project_state_tokens"],
         show_reasoning=bool(merged["show_reasoning"]),
         allow_insecure_http=bool(merged["allow_insecure_http"]),
         require_sandbox=bool(merged["require_sandbox"]),
@@ -603,6 +606,7 @@ def _validate(values: dict[str, Any], tables: dict[str, dict[str, Any]]) -> None
         raise ConfigError(f"invalid_output_retries must be 0 or more, not {retries!r}.")
     for key, floor, ceiling in (
         ("context_tokens", 2_000, 1_000_000),
+        ("project_state_tokens", 0, 20_000),
         ("tool_result_chars", 200, 100_000),
         ("task_attempts", 1, 5),
         ("task_copy_files", 1, 1_000_000),

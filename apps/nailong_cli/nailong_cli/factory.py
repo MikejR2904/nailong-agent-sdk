@@ -59,6 +59,7 @@ from .notes import NotesStore
 from .past_errors import PastErrors
 from .pins import Pins
 from .post_edit import PostEdit
+from .project_state import ProjectState
 from .recall import Recall
 from .repeat_guard import RepeatGuard
 from .rules import PermissionRules, Rule, rules_hook
@@ -158,6 +159,7 @@ class Parts:
     errors: PastErrors | None = None
     inquiries: Inquiries | None = None
     assumptions: Assumptions | None = None
+    project_state: ProjectState | None = None
 
 
 def authorization_policy(config: CliConfig) -> AuthorizationPolicy | None:
@@ -238,6 +240,8 @@ class AgentBuilder:
             after.append(parts.tracer.after)
         if parts.post_edit is not None and parts.post_edit.active:
             after.append(parts.post_edit.after_tool)
+        if parts.project_state is not None and parts.project_state.room:
+            after.append(parts.project_state.after_tool)
         if parts.debug is not None:
             before.append(parts.debug.before_tool)
             after.append(parts.debug.after_tool)
@@ -411,6 +415,15 @@ class AgentBuilder:
                 "builds on one with assumption_rely. In your answer, tell the user which ones you "
                 "relied on and did not test. Small or obvious ones need no note."
             )
+        if parts.project_state is not None and parts.project_state.room:
+            pieces.append(
+                "project_now says where the project stands over all conversations. Follow its "
+                "goals and decisions; when the user asks for something against one, say so. "
+                "Propose with project_propose a goal or a decision that later work must follow, "
+                "and write down with project_open what stays open when you stop. When something is "
+                "left to do, "
+                "keep it in todo_write, which the next conversation goes on from."
+            )
         if parts.discoveries is not None:
             pieces.append(
                 "Publish a finding others should build on with discovery_publish (a claim plus the "
@@ -537,6 +550,8 @@ class AgentBuilder:
             tools.extend(parts.inquiries.tools(results))
         if parts.assumptions is not None and mode != "explore":
             tools.extend(parts.assumptions.tools(results))
+        if parts.project_state is not None and parts.project_state.room:
+            tools.extend(parts.project_state.tools(changing=mode != "explore"))
         if not planning and parts.custom_tools is not None:
             tools.extend(self._custom(tools))
         tools.extend(self._subagents(setup))

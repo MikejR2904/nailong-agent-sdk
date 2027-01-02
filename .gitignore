@@ -26,6 +26,7 @@ benchmarks/*
 !benchmarks/cross_sdk/
 !benchmarks/blame_replay/
 !benchmarks/learning/
+!benchmarks/project_state/
 !benchmarks/trace_elephant/
 !benchmarks/stated_reasons/
 !benchmarks/safeguards/

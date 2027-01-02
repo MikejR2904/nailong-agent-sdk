@@ -10,6 +10,11 @@ and keeps a record of every step that others can verify, and `nailong-cli`, a co
 terminal built on it. The lists below are in order of work, newest first.
 
 ### CLI
+- One state for the whole project, shared by all its conversations: goals and decisions you accepted, tasks left,
+  open questions, files written, failed commands and turns that were cut off. A new conversation starts from it,
+  also after a crash. `/state` shows and changes it, and `project_state_tokens` sets its room.
+- Sealed files are checked faster: lines this program has already checked are not checked again while they are
+  the same.
 - The agent writes down what it takes for granted, tests first what puts most work at risk, and is asked about it
   when no cause fits and before it concludes. What was built on a wrong one is marked. `/assumptions` shows
   them, looks for unstated ones and counts which kinds turn out wrong over all your projects.

@@ -32,6 +32,9 @@ WRITES_PROSE = frozenset(
         "lesson_outcome",
         "lesson_propose",
         "notes_write",
+        "project_open",
+        "project_propose",
+        "project_settle",
         "todo_write",
         "wiki_write",
     }

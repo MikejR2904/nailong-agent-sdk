@@ -609,7 +609,26 @@ nothing the agent was given are listed without a model.
 An assumption that the agent does not state and the reader does not find stays hidden. The minutes are the
 agent's guesses, and without a bound the verdict is the agent's own; `/assumptions ID` shows which it was.
 
-**What was learned is sealed.** Lessons, past errors, inquiries, findings, withdrawn results and the steps of a
+**Where the project stands.** A conversation ends or is cut off, and the next one should go on from there. So
+the project has one state that all its conversations share, in `.nailong/project`. Each message to the agent
+carries what matters of it, in at most `project_state_tokens` tokens, and `/state` shows it to you.
+
+- From the records, without a model: the task list as it changes, the files each turn wrote and whether they are
+  still as written, commands whose last run failed, and turns that were cut off, also by a crash. What inquiries,
+  assumptions, findings and notes hold open is pointed to.
+- Goals and decisions are words, so the agent can only propose one. You are shown it after the turn, and it counts
+  once you say `/state accept ID`. `/state goal TEXT` and `/state decide TEXT` set one yourself. Helpers and
+  `/plan` teams are told the accepted ones too. One you rejected cannot be proposed again in the same words.
+- An entry is marked when a file it rests on changed since, or when the result it came from was withdrawn. A task
+  whose result was withdrawn counts as not done.
+- When there is more than fits, each part gives what fits your message and its newest entries, and says how many
+  were left out. The agent looks those up with `project_state_read`.
+
+That a task is done is the agent's own word. A task is known by its words, so the same task in other words is a
+second one. A file that a command changed in a turn that was cut off is listed, but nothing says whether it was
+changed again since.
+
+**What was learned is sealed.** The project state, lessons, past errors, inquiries, findings, withdrawn results and the steps of a
 plan are files under `.nailong`, one event a line. Each line carries a seal made with this computer's key over
 the event and the line before it, and the number of lines is also kept in your account outside the project. If
 another program or a person changes, adds or removes a line, nothing in that file is used or added to, you are
@@ -791,6 +810,7 @@ steps). The refusal is also printed.
 | `/trace WRONG TEXT` | where a wrong text in an answer came from |
 | `/inquiries [ID\|record]` | what the agent predicted, what came out and what it ruled out; `record` shows which checks tell most and how far its certainty can be relied on |
 | `/assumptions [find\|record\|ID]` `/assumptions broke\|held\|accept\|drop\|reopen ID [WHY]` | what was taken for granted and what rests on it; `find` lets the small model look for more in the last turns, `record` shows which kinds turn out wrong; the second form is your own say |
+| `/state [all\|ID]` `/state goal\|decide\|question\|blocker TEXT` `/state accept\|reject\|reached\|done\|drop\|reopen ID [WHY]` | where the project stands over all conversations; the second form writes an entry yourself, the third is your say about one |
 | `/agents` | subagents (files and settings) and the ones running in the background |
 | `/mcp` | MCP servers and their tools; `/mcp add NAME COMMAND...`, `/mcp add NAME URL`, `/mcp preset browser`, `/mcp remove NAME` |
 | `/schedule` | prompts that run on a timetable: `list`, `add WHEN -- PROMPT`, `remove ID`, `install` |
@@ -892,6 +912,7 @@ web = false
 web_search = false
 autocompact = true
 turn_notes = true                   # send older turns as short notes, written by small_model
+project_state_tokens = 1500         # room for the state of the project in each message; 0 turns it off
 show_reasoning = true             # stream the model's reasoning when it sends any
 notify = false                      # terminal bell when a turn ends
 startup_art = true                  # Nailong on the start screen, where there is colour and room

@@ -52,6 +52,8 @@ SYSTEM_PROMPT = (
     "not evidence; fetch a source handle in source_handles when its detail matters. "
     "An observation of kind user-message is something the user told you while you were "
     "working: read it and follow it from your next step. "
+    "When project_state has shortened_ids or omitted_ids, those decisions, questions and "
+    "blockers still hold: say so and look them up or ask before you act against one. "
     "The volatile message lists slowly changing sections first and project_state and "
     "iteration last."
 )

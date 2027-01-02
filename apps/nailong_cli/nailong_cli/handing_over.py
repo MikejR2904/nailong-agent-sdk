@@ -47,6 +47,7 @@ def standing_guidance(parts: Parts) -> str:
         parts.pins.text() if parts.pins is not None else "",
         memory_text(parts.memory) if parts.memory else "",
         nested or "",
+        parts.project_state.agreed() if parts.project_state is not None else "",
     ]
     return "\n\n".join(piece for piece in pieces if piece)
 
@@ -130,13 +131,18 @@ def remember_team(
         pieces.append(f"## {name} ({_how(outcome)})\n{outcome.text or outcome.reason or ''}")
         files.update(dict.fromkeys(outcome.work.files))
         commands.update({str(item): item for item in outcome.work.commands})
+    work = WorkRecord(tuple(files), tuple(commands.values()))
     state.session.add_turn(
         f"/plan {request}",
         "\n\n".join(pieces),
         status=ended,
         run_ids=[item.run_id for item in outcomes.values() if item.run_id],
-        work=WorkRecord(tuple(files), tuple(commands.values())),
+        work=work,
     )
+    kept = state.parts.project_state
+    if kept is not None and kept.room:
+        kept.quietly(lambda: kept.began(plan_id, request))
+        kept.quietly(lambda: kept.ended(plan_id, ended, work))
 
 
 def _how(outcome: TaskOutcome) -> str:

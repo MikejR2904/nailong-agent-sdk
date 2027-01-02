@@ -52,7 +52,7 @@ def test_a_prompt_larger_than_the_context_budget_blocks_before_any_model_call():
     assert model.calls == []
 
 
-def test_a_project_state_larger_than_its_budget_blocks_until_its_questions_are_closed():
+def test_more_open_questions_than_fit_are_shortened_or_named_and_the_run_goes_on():
     store = InMemoryProjectStateStore()
     store.ensure("t1", UNCLASSIFIED)
     for index in range(6):
@@ -61,10 +61,11 @@ def test_a_project_state_larger_than_its_budget_blocks_until_its_questions_are_c
     subject, model = agent(
         [final()], project_state_store=store, project_state_projection_policy=policy
     )
-    blocked = arun(subject.run(task()))
-    assert blocked.status is AgentRunStatus.BLOCKED
-    assert blocked.reason.startswith("PROJECT_STATE_BUDGET_EXCEEDED: mandatory current-state")
-    assert model.calls == []
+    assert arun(subject.run(task())).status is AgentRunStatus.COMPLETED
+    view = model.calls[0].project_state
+    assert view.estimated_tokens <= 400 and not view.over_budget
+    assert len(view.open_questions) + view.omitted_core_count == 6
+    assert len(view.shortened_ids) + len(view.omitted_ids) > 0
     for index in range(6):
         store.apply("t1", question(index, kind=StateTransitionKind.QUESTION_RESOLVED))
     resumed, resumed_model = agent(
@@ -73,6 +74,7 @@ def test_a_project_state_larger_than_its_budget_blocks_until_its_questions_are_c
     completed = arun(resumed.run(task()))
     assert completed.status is AgentRunStatus.COMPLETED
     assert len(resumed_model.calls) == 1
+    assert resumed_model.calls[0].project_state.omitted_core_count == 0
 
 
 class NeverClosingStore(InMemoryEpisodeStore):

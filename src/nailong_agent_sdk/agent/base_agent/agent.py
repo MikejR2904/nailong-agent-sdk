@@ -602,7 +602,7 @@ class BaseAgent:
 
     def _beside_the_projection(self, run: RunProgress) -> int:
         state = self._active_project_state or run.project_state
-        view = self.project_state_projector.project(state)
+        view = self.project_state_projector.project(state, run.task.instructions)
         return beside_the_projection(view, self.definition.output_schema)
 
     def _report_projection(self, run: RunProgress, projection: ContextProjection) -> None:
@@ -649,7 +649,7 @@ class BaseAgent:
         """The model's response to this step, or the end of the run when the context has no room."""
 
         run.project_state = self._active_project_state or run.project_state
-        view = self.project_state_projector.project(run.project_state)
+        view = self.project_state_projector.project(run.project_state, run.task.instructions)
         if view.over_budget:
             return self._end_blocked(
                 run,

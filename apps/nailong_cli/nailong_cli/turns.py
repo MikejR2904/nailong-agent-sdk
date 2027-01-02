@@ -8,7 +8,14 @@ import threading
 import time
 from typing import Any
 
-from nailong_agent_sdk.starter import Answer, CancelToken, ModelSetup, WorkRecord
+from nailong_agent_sdk.starter import (
+    Answer,
+    CancelToken,
+    ModelSetup,
+    WorkRecord,
+    when_run_starts,
+    work_record,
+)
 from nailong_agent_sdk.tools.supervisor import listening_to_command_output
 
 from .closing import finish_now, is_finish_now, last_words, where_it_stands
@@ -20,7 +27,9 @@ from .keys import EscapeWatcher
 from .live import BY_PERSON, MAIN
 from .live_commands import handle_typed, release_pause
 from .mentions import expand_mentions
+from .project_state import CUT_OFF
 from .state import ReplState
+from .state_commands import begin, proposals_lines
 
 NOTIFY_AFTER_SECONDS = 10.0
 
@@ -59,13 +68,34 @@ async def _run_listening(state: ReplState, text: str, images, token, span=None) 
     helpers = state.parts.bg_agents
     if helpers is not None and state.parts.mode.value != "plan" and helpers.uncollected():
         given["background_agents_finished"] = helpers.uncollected()
+    if standing := begin(state):
+        given["project_now"] = standing
     marker = events_current.set(span) if span is not None else None
+    kept, runs = state.parts.project_state, list[str]()
+
+    def note_start(run_id: str) -> None:
+        runs.append(run_id)
+        if kept is not None and kept.room:
+            kept.quietly(lambda: kept.began(run_id, state.asked))
+            kept.note_shown(run_id, state.shown_of_state)
+
+    def note_end(status: str) -> None:
+        if kept is not None and runs:
+            work = work_record(state.agent.services, runs[0])
+            kept.quietly(lambda: kept.ended(runs[0], status, work))
+
     try:
         with (
+            when_run_starts(note_start),
             listening_to_command_output(state.parts.renderer.command_output),
             state.builder.noting_what_it_was_given(state.agent),
         ):
-            return await state.session.run(text, input=given, images=images, cancellation=token)
+            answer = await state.session.run(text, input=given, images=images, cancellation=token)
+        note_end(str(answer.status))
+        return answer
+    except BaseException:
+        note_end(CUT_OFF)
+        raise
     finally:
         if marker is not None:
             events_current.reset(marker)
@@ -124,6 +154,7 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
     state.note_writer.write(state)
     if state.config.autocompact and state.session.history()["omitted_turns"] > 0:
         _autocompact(state)
+    state.asked = prompt
     prompt = delegate_to_mentioned_agent(state, _after_prompt_hooks(state, prompt))
     expanded = expand_mentions(prompt, state.project)
     if not state.config.web and re.search(r"https?://", expanded.text):
@@ -192,10 +223,10 @@ def run_turn(state: ReplState, prompt: str) -> Answer | None:
     if turn is not None:
         parts.events.end(turn, "cancelled" if token.is_cancelled() else str(answer.status))
     parts.renderer.finish_turn(answer)
+    state.last_answer = answer
     _report_created_files(state)
     _report_unsaid(state, answer)
     parts.spending.add(answer)
-    state.last_answer = answer
     state.turns_run += 1
     _after_turn_hooks(state, answer)
     if parts.exporter is not None:
@@ -217,10 +248,10 @@ def _report_unsaid(state: ReplState, answer: Answer) -> None:
     helpers = state.parts.bg_agents
     if isinstance(state.parts.renderer, JsonStream):
         return
-    lines = []
+    lines = proposals_lines(state)
     if answer.ok:
         work = WorkRecord.of(state.session.turns[-1].get("work"))
-        lines = [f"Check this: {line}" for line in unsaid_lines(work, answer.text)]
+        lines += [f"Check this: {line}" for line in unsaid_lines(work, answer.text)]
     running = [] if helpers is None else helpers.running()
     if running:
         lines.append(
